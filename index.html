@@ -1059,10 +1059,10 @@
             <label><input type="radio" name="naverSplit" value="3" /><span>3문장마다 끊기</span></label>
             <label><input type="radio" name="naverSplit" value="auto" /><span>자동 (문단 길이에 따라)</span></label>
           </div>
-          <label class="check" style="margin-top:10px"><input type="checkbox" name="naverSubheads" /><span><b>소제목으로 단락 구분</b><small>소제목 4개 + 사진 3장을 기본으로 둡니다</small></span></label>
+          <label class="check" style="margin-top:10px"><input type="checkbox" name="naverSubheads" /><span><b>소제목으로 단락 구분</b><small>소제목 3~6개 + 무료 실사 3~5장을 기본으로 둡니다</small></span></label>
         </div>
         <div class="sect">
-          <div class="note"><span class="ni">📐</span><div><b>기준</b> — 네이버는 문단이 길면 모바일에서 이탈합니다. 2~3문장마다 끊고, 첫 문단 아래 표지 사진 1장, 중간 2장을 넣습니다. 제목은 키워드를 앞에 두고 30~35자로 자릅니다.</div></div>
+          <div class="note"><span class="ni">📐</span><div><b>기준</b> — 네이버는 문단이 길면 모바일에서 이탈합니다. 2~3문장마다 끊고, 첫 문단 아래 표지 사진 1장, 중간 2장을 넣습니다. 제목은 검색어를 앞쪽 4~6자에 두고 25~38자로 자릅니다(연도는 첫 15자 뒤).</div></div>
         </div>
       </div>
       <div class="stepnav">
@@ -1129,7 +1129,7 @@
         </div>
         <div class="sect">
           <div class="note"><span class="ni">✂️</span><div><b>말투 기준</b> — 반말, 1~2줄 30~100자, 마침표 대신 <b>?</b>·<b>!</b>, 번호(1/3) 없음, 이모지는 맨 끝에 0~1개. 실제 계정에 올린 글에서 확인된 톤만 씁니다.</div></div>
-          <div class="note"><span class="ni">🔗</span><div><b>제휴 준비</b> — 링크를 달 때는 “너무 많이 물어봐서 아래 링크 달게” + 쿠팡 파트너스 고지 한 줄. 승인 전까지는 링크 자체를 넣지 않습니다.</div></div>
+          <div class="note"><span class="ni">🔗</span><div><b>제휴 준비</b> — 지금은 링크 자체를 넣지 않습니다. 해제 뒤에만 대가성 문구를 클릭 없이 보이게 본문 첫머리에 씁니다.</div></div>
         </div>
       </div>
       <div class="stepnav">
@@ -1229,10 +1229,10 @@
               <b id="instaPrevTitle">4:5 카드뉴스</b>
               <dl>
                 <dt>음악</dt><dd id="instaPrevMusic">차분한 로파이</dd>
-                <dt>이미지</dt><dd id="instaPrevImage">4:5 카드뉴스 · 6장</dd>
+                <dt>이미지</dt><dd id="instaPrevImage">4:5 카드뉴스 · 5장</dd>
                 <dt>자막</dt><dd id="instaPrevCap">핵심 1줄 크게</dd>
               </dl>
-              <p style="margin:8px 0 0">첫 문장 훅 후보 3개를 확정하기 전에는 발행하지 않습니다. 이미지에서 C2PA 메타데이터를 지워 ‘AI 콘텐츠’ 라벨을 피합니다.</p>
+              <p style="margin:8px 0 0">첫 문장 훅 후보 3개를 확정하기 전에는 발행하지 않습니다. 이미지는 상업적 이용이 가능한 무료 실사(CC0·공공누리·Unsplash/Pexels)만 쓰고 AI 생성 이미지는 0건입니다.</p>
             </div>
           </div>
         </div>
@@ -1324,7 +1324,7 @@
             <li><span class="rk">발행</span><span>초안·이미지를 올리고 <b>원영님 확인 후</b> 발행합니다. 자동 발행은 안정화 뒤로 미룹니다.</span></li>
             <li><span class="rk">5대 검수</span><span>발행 전 AdSense 승인·SEO·품질·컴플라이언스·발행자 적격 5개 기준으로 자체 검수합니다.</span></li>
             <li><span class="rk">사실 확인</span><span>날짜·금액·비율·제도 조건은 1차 공식 출처로 교차 검증하고, 확인 못 한 숫자는 쓰지 않습니다.</span></li>
-            <li><span class="rk">이미지</span><span>블로그는 가로 1200px JPEG 220KB 이하. 인스타·쇼츠는 1080px, C2PA 메타데이터 0건.</span></li>
+            <li><span class="rk">이미지</span><span>블로그는 가로 1200px JPEG 220KB 이하. 인스타·쇼츠는 1080px, EXIF 0건 · AI 생성 이미지 0건.</span></li>
             <li><span class="rk">스레드</span><span>본문 1개만. 답글 타래는 제휴 시작 때 링크 자리로만 씁니다.</span></li>
           </ul>
         </div>
@@ -1548,13 +1548,13 @@
 
   var INSTA = {
     music: [
-      { id: 'lofi', ico: '🎧', name: '차분한 로파이', short: '로파이', desc: '말 없이 깔리는 기본값 · 카드뉴스 6장' },
+      { id: 'lofi', ico: '🎧', name: '차분한 로파이', short: '로파이', desc: '말 없이 깔리는 기본값 · 카드뉴스 5장' },
       { id: 'piano', ico: '🎹', name: '감성 피아노', short: '피아노', desc: '일상·후기 톤에 어울림' },
       { id: 'acoustic', ico: '🎸', name: '밝은 어쿠스틱', short: '어쿠스틱', desc: '정보·꿀팁 톤에 어울림' },
       { id: 'mute', ico: '🔇', name: '무음 · 카드뉴스 전용', short: '무음', desc: '음악 없이 글자만으로' }
     ],
     image: [
-      { id: 'card', ico: '🃏', name: '4:5 카드뉴스', short: '4:5 카드', desc: '1080×1350 · 6장 · 깔끔한 표지' },
+      { id: 'card', ico: '🃏', name: '4:5 카드뉴스', short: '4:5 카드', desc: '1080×1350 · 5장 · 깔끔한 표지' },
       { id: 'toon', ico: '✏️', name: '손그림 인스타툰', short: '인스타툰', desc: '4컷 · 부부 대사 · 수채화풍' },
       { id: 'data', ico: '📊', name: '데이터 도표형', short: '도표형', desc: '숫자·표 중심 · 진한 배경' }
     ],
@@ -2336,7 +2336,7 @@
       }
       setText('instaPrevTitle', byId(INSTA.image, state.insta.image).name);
       setText('instaPrevMusic', byId(INSTA.music, state.insta.music).name);
-      setText('instaPrevImage', byId(INSTA.image, state.insta.image).name + (state.insta.image === 'card' ? ' · 6장' : state.insta.image === 'toon' ? ' · 4컷' : ' · 도표 3장'));
+      setText('instaPrevImage', byId(INSTA.image, state.insta.image).name + (state.insta.image === 'card' ? ' · 5장' : state.insta.image === 'toon' ? ' · 4컷' : ' · 도표 3장'));
       setText('instaPrevCap', byId(INSTA.caption, state.insta.caption).name);
     }
     var s = $('ytMockSub');
@@ -2666,8 +2666,8 @@
       }[nt.id] || '';
       m.label = '네이버 · savejeong';
       m.title = full;
-      m.meta = [nt.emoji + ' ' + nt.name, splitLabel(), state.naver.subheads ? '소제목 4개' : '소제목 없음', '1,500~1,800자', '사진 3장'];
-      m.blocks.push({ h: '제목 후보 3개 · 30~35자', kind: 'ol', items: [
+      m.meta = [nt.emoji + ' ' + nt.name, splitLabel(), state.naver.subheads ? '소제목 4개' : '소제목 없음', '2,000~2,400자', '사진 3~5장'];
+      m.blocks.push({ h: '제목 후보 3개 · 25~38자', kind: 'ol', items: [
         full,
         base + ' — 12월에 확인할 3단계',
         base + ', 숫자로 먼저 확인하기'
@@ -2675,11 +2675,11 @@
       m.blocks.push({ h: '첫 문단 (3초 훅) · 톤: ' + nt.name, kind: 'p', items: [hook, '톤 규칙 — ' + nt.rule] });
       m.blocks.push({ h: '본문 구성', kind: 'ul', items: [
         state.naver.subheads ? '소제목 4개 — ① 대상 확인 ② 숫자 계산 ③ 신청 순서 ④ 놓치기 쉬운 조건' : '소제목 없이 ' + splitLabel() + ' 문단만',
-        splitLabel() + ' · 한 문단에 정보 하나 · 1,500~1,800자',
+        splitLabel() + ' · 한 문단에 정보 하나 · 공백 제외 2,000~2,400자',
         '사진 3장 — 첫 문단 아래 표지 / ③ 중간 / ④ 마감 안내',
         '마지막 문단: 3줄 요약 + 댓글 질문 1개'
       ] });
-      m.blocks.push({ h: '태그 8개 · 3줄 요약', kind: 'p', items: [
+      m.blocks.push({ h: '태그 5~8개 · 3줄 요약', kind: 'p', items: [
         '# ' + tags.join(' # '),
         '요약 — 결론 1줄 → 조건 1줄 → 12월 마감 1줄.'
       ] });
@@ -2770,29 +2770,28 @@
     m.label = '인스타그램 · @savejeong.pick';
     m.title = base + ' · ' + ii.name;
     m.meta = [im.name, ii.name, ic.name, '4:5 · 1080×1350'];
-    m.blocks.push({ h: ii.id === 'toon' ? '4컷 인스타툰' : '카드 6장', kind: 'ol', items: ii.id === 'toon' ? [
+    m.blocks.push({ h: ii.id === 'toon' ? '4컷 인스타툰' : '카드 5장', kind: 'ol', items: ii.id === 'toon' ? [
       '1컷 — “여보, 이거 우리도 되나?” (부부 대사)',
       '2컷 — “돼. 대신 12월 안에.”',
       '3컷 — 조건 2줄 (자막 밖 처리)',
       '4컷 — 신청 순서 3단계 · 저장 유도'
     ] : [
-      '1장 표지 — ' + base,
-      '2장 문제 — 왜 12월인가',
+      '1장 표지 — ' + base + ' (훅 6단어 이하 + 약속 1줄)',
+      '2장 스테이크 — 왜 12월인가 (두 번째 표지)',
       '3장 조건 — 대상 3줄',
       '4장 숫자 — 계산 한 줄',
-      '5장 순서 — 신청 3단계',
-      '6장 마무리 — 저장·공유 유도'
+      '5장 적용 — 신청 3단계 + 저장 요청 1개'
     ] });
-    m.blocks.push({ h: '캡션 7줄 · 해시태그 8개', kind: 'p', items: [
+    m.blocks.push({ h: '캡션 7줄 · 해시태그 5개 이하', kind: 'p', items: [
       '첫 줄 훅 → 조건 → 숫자 → 순서 → 질문. 줄바꿈 유지, 이모지는 끝에만.',
-      '# ' + tags.join(' # ')
+      '# ' + tags.slice(0, 5).join(' # ')
     ] });
     m.blocks.push({ h: '음악 · 이미지 · 자막', kind: 'ul', items: [
       '음악 — ' + im.name + (state.insta.music === 'mute' ? ' (음악 없이 글자만)' : ''),
-      '이미지 — ' + ii.name + ' · 대체텍스트(alt) 6개',
+      '이미지 — ' + ii.name + ' · 대체텍스트(alt) 5개',
       '자막 — ' + ic.name
     ] });
-    m.note = '이미지에서 C2PA 메타데이터를 지워 ‘AI 콘텐츠’ 라벨을 피합니다 · 대체텍스트는 장마다 따로 씁니다.';
+    m.note = '이미지는 무료 실사만 · AI 생성 0건 · 표지 글자는 가장자리 120px 안쪽, 장마다 번호·핸들·대체텍스트를 넣습니다.';
     return m;
   }
 
@@ -3066,7 +3065,7 @@
     lines.push('[지킬 것]');
     lines.push('- 광고·제휴 ' + (state.affiliate ? '설정 ON이지만 승인 전이므로 본문 삽입 0건' : '0건') + ' · 스레드는 본문 1개만');
     lines.push('- 날짜·금액·비율은 1차 공식 출처로 확인된 값만. 확인 못 한 숫자는 넣지 않는다.');
-    lines.push('- 블로그 이미지 가로 1200px JPEG 220KB 이하, 인스타·쇼츠 1080px, C2PA 메타데이터 제거.');
+    lines.push('- 블로그 이미지 가로 1200px JPEG 220KB 이하, 인스타·쇼츠 1080px, EXIF 0건 · AI 생성 이미지 0건.');
     lines.push('- 발행 후 5채널 라이브 URL을 글목록에 기록하고, 결과를 원영님께 보고한다.');
     return lines.join('\n');
   }
@@ -3362,7 +3361,7 @@
     lines.push('- 광고·제휴: ' + (state.affiliate ? 'ON(단, 승인·안정권 전까지는 실제 삽입 금지)' : 'OFF — 본문에 광고 코드·제휴 링크·수수료 문구 0건') + '.');
     lines.push('- 발행은 초안 확인 후 수동. 주제 선정은 매일 08:00·15:00 두 번.');
     lines.push('- 스레드는 본문 1개만. 답글 타래는 제휴 링크를 넣을 때만 사용.');
-    lines.push('- 블로그 이미지는 가로 1200px JPEG 220KB 이하, 인스타·쇼츠는 1080px, C2PA 메타데이터 제거.');
+    lines.push('- 블로그 이미지는 가로 1200px JPEG 220KB 이하, 인스타·쇼츠는 1080px, EXIF 0건 · AI 생성 이미지 0건.');
     return lines.join('\n');
   }
 
@@ -3380,18 +3379,18 @@
       '',
       '2) 네이버 블로그 — ' + L.naver,
       '- 톤 규칙: ' + byId(TONES, state.naver.tone).rule,
-      '- 1,500~1,800자, ' + (state.naver.split === 'auto' ? '문단 길이에 따라 2~3문장씩' : state.naver.split + '문장마다') + ' 문단을 끊는다.' + (state.naver.subheads ? ' 소제목 4개로 구분.' : ''),
-      '- 제목 후보 3개(키워드를 앞에, 30~35자), 사진 넣을 위치 3곳, 태그 8개, 3줄 요약, 댓글 CTA.',
+      '- 공백 제외 2,000~2,400자, ' + (state.naver.split === 'auto' ? '문단 길이에 따라 2~3문장씩' : state.naver.split + '문장마다') + ' 문단을 끊는다.' + (state.naver.subheads ? ' 소제목 4개로 구분.' : ''),
+      '- 제목 후보 3개(검색어를 앞쪽 4~6자에, 25~38자), 사진 넣을 위치 3~5곳, 태그 5~8개, 3줄 요약, 댓글 CTA.',
       '',
       '3) 티스토리 — ' + L.tistory,
       '- 톤 규칙: ' + byId(TONES, state.tistory.tone).rule,
-      '- H1·H2·H3 구조, 메타 디스크립션 150자, 첫 문단에 결론.',
+      '- H1·H2·H3 구조, 공백 제외 2,200~2,800자, 메타 디스크립션 150~160자, 첫 문단에 결론.',
       '- 정보형 구성: ' + [state.tistory.table ? 'HTML 표(비교·계산·일정)' : '', state.tistory.checklist ? '체크리스트 4~6줄' : '', state.tistory.faq ? 'FAQ 3문항(질문형 소제목)' : ''].filter(Boolean).join(' + ') + '.',
       '- 네이버와 제목·도입·소제목이 겹치지 않게 다시 쓴다.',
       '',
       '4) 인스타그램 — ' + L.insta,
-      '- 4:5 카드뉴스 6장: 장마다 표지 문구 1줄 + 근거 1줄. 첫 문장 훅 후보 3개를 따로 제시.',
-      '- 캡션 7줄(줄바꿈 유지), 해시태그 8개, 대체텍스트(alt) 6개.',
+      '- 4:5 카드뉴스 5장(표지 · 스테이크 · 아이디어 2장 · 적용): 장마다 표지 문구 1줄 + 근거 1줄. 첫 문장 훅 후보 3개를 따로 제시.',
+      '- 캡션 7줄(줄바꿈 유지), 해시태그 5개 이하, 대체텍스트(alt) 5개.',
       '- 음악·이미지·자막 선택은 위 설정 그대로 표기.',
       '',
       '5) 유튜브 쇼츠 — ' + L.yt,
@@ -3425,13 +3424,13 @@
       '2) 채널별로 쓸 숫자만 뽑기',
       '- 네이버(' + L.naver + '): 1인칭 경험에 붙일 숫자 3개.',
       '- 티스토리(' + L.tistory + '): 표·체크리스트·FAQ에 넣을 조건별 숫자.',
-      '- 인스타(' + L.insta + '): 카드뉴스 6장에 넣을 숫자 6개(한 장에 하나).',
+      '- 인스타(' + L.insta + '): 카드뉴스 5장에 넣을 숫자 5개(한 장에 하나).',
       '- 유튜브(' + L.yt + '): 0~3초 훅에 쓸 숫자 1개와 20초 안에 보여줄 숫자 3개.',
       '',
       '3) 이미지·영상 소스',
-      '- 인스타 4:5 카드뉴스 6장: 장마다 한국어 문구 + 영어 이미지 프롬프트(인물·배경·색·금지 요소 포함).',
+      '- 인스타 4:5 카드뉴스 5장: 장마다 한국어 문구 + 무료 실사 사진 지정(출처·라이선스 포함).',
       '- 유튜브 5장면: 장면마다 화면 설명 + 영어 모션 프롬프트 + 자막 위치(' + L.yt + ').',
-      '- 사진을 쓰면 출처·라이선스를 적고, AI 생성 이미지는 C2PA 메타데이터를 제거한다고 명시.',
+      '- 사진은 상업적 이용이 가능한 무료 실사만 쓰고 출처·라이선스를 적는다. AI 생성 이미지는 0건.',
       '',
       '4) 리스크 점검',
       '- 법적 문제(금융상품 추천·보험·의료·세무 단정)가 될 수 있는 문장을 찾아 대체 표현을 제안한다.',
@@ -3458,14 +3457,14 @@
       '',
       '2) 네이버 — ' + L.naver,
       '- 톤: ' + byId(TONES, state.naver.tone).name + '. 규칙: ' + byId(TONES, state.naver.tone).rule,
-      '- 1,500~1,800자, ' + (state.naver.split === 'auto' ? '2~3문장' : state.naver.split + '문장') + '마다 문단, 제목 후보 3개, 사진 위치 3곳, 태그 8개.',
+      '- 공백 제외 2,000~2,400자, ' + (state.naver.split === 'auto' ? '2~3문장' : state.naver.split + '문장') + '마다 문단, 제목 후보 3개(25~38자), 사진 위치 3~5곳, 태그 5~8개.',
       '',
       '3) 티스토리 — ' + L.tistory,
       '- 같은 소재를 정보형으로 다시 쓴다. 네이버와 문장이 겹치면 안 된다.',
-      '- ' + [state.tistory.table ? '표' : '', state.tistory.checklist ? '체크리스트' : '', state.tistory.faq ? 'FAQ 3문항' : ''].filter(Boolean).join(' · ') + ' 포함, 메타 디스크립션 150자.',
+      '- ' + [state.tistory.table ? '표' : '', state.tistory.checklist ? '체크리스트' : '', state.tistory.faq ? 'FAQ 3문항' : ''].filter(Boolean).join(' · ') + ' 포함, 공백 제외 2,200~2,800자, 메타 디스크립션 150~160자.',
       '',
       '4) 인스타 캡션 — ' + L.insta,
-      '- 7줄, 첫 줄에 훅, 마지막 줄에 질문. 해시태그 8개. 이모지는 문장 끝에만.',
+      '- 7줄, 첫 줄에 훅, 마지막 줄에 질문. 해시태그 5개 이하. 이모지는 문장 끝에만.',
       '',
       '5) 유튜브 나레이션 — ' + L.yt,
       '- 20초 분량, 1초에 4~5음절. 읽었을 때 입에 붙는 문장으로.',
