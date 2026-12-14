@@ -68,10 +68,12 @@ ul,ol{margin:0;padding-left:1.15em}
 
 /* ---------- calculator list ---------- */
 .tool{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
-.tool-head{padding:18px 20px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between}
+.tool-head{padding:18px 20px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:nowrap;gap:14px;align-items:flex-start;justify-content:space-between}
+.tool-head>div:first-child{min-width:0}
 .tool-head h2{font-size:16.5px}
 .tool-head p{font-size:13px;color:var(--mut);margin-top:3px}
-.tool-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tool-actions{display:flex;gap:8px;flex-wrap:wrap;flex:none}
+@media(max-width:560px){.tool-head{flex-wrap:wrap}.tool-actions{width:100%}}
 .btn-ghost{font:inherit;font-size:12.5px;font-weight:600;color:var(--ink2);background:#fff;border:1px solid var(--line2);border-radius:999px;padding:6px 12px;cursor:pointer}
 .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
 
@@ -104,7 +106,7 @@ ul,ol{margin:0;padding-left:1.15em}
   .pz{grid-area:pz;justify-content:flex-start}
   .item select{grid-area:us}
   .group-title{padding:13px 16px 8px}
-  .tool-head{padding:16px}
+  .tool-head{padding:16px}.tool-actions{width:100%}
 }
 .addrow{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;padding:14px 20px 18px;background:#fcfbf7;border-top:1px solid var(--line)}
 .addrow input{font:inherit;font-size:14px;border:1px solid var(--line2);border-radius:9px;padding:8px 10px;background:#fff;min-width:0}
