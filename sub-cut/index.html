@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e))});addEventListener("unhandledrejection",function(e){window.__errs.push(String(e.reason))});</script>
+<title>Free Subscription Leak Estimator | Sepik Planning</title>
+<meta name="description" content="Tick the subscriptions you pay for, say how often you use them, and see what a year of the forgotten ones costs. Free, no sign-up, nothing leaves your browser." />
+<link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/sub-cut/" />
+<link rel="alternate" hreflang="en" href="https://savejeongpick-boop.github.io/content-studio/sub-cut/" />
+<link rel="alternate" hreflang="ko" href="https://savejeongpick-boop.github.io/content-studio/sub-cut-kr/" />
+<meta name="theme-color" content="#0e6b52" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Sepik Planning" />
+<meta property="og:title" content="Free Subscription Leak Estimator" />
+<meta property="og:description" content="See what a year of subscriptions you no longer use actually costs. Free, 3 minutes, no sign-up." />
+<meta property="og:url" content="https://savejeongpick-boop.github.io/content-studio/sub-cut/" />
+<meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-en.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="en_US" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Free Subscription Leak Estimator" />
+<meta name="twitter:description" content="See what a year of subscriptions you no longer use actually costs." />
+<meta name="twitter:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-en.png" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="../assets/icon-192.png" />
+<link rel="stylesheet" href="../assets/site.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "Free Subscription Leak Estimator",
+      "url": "https://savejeongpick-boop.github.io/content-studio/sub-cut/",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Web",
+      "browserRequirements": "Any modern browser",
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "description": "A free browser-based calculator that totals your recurring subscriptions and estimates how much of that spend goes to services you rarely use.",
+      "publisher": { "@type": "Organization", "name": "Sepik Planning", "url": "https://savejeongpick.gumroad.com" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Free tools", "item": "https://savejeongpick-boop.github.io/content-studio/tools/" },
+        { "@type": "ListItem", "position": 2, "name": "Subscription Leak Estimator", "item": "https://savejeongpick-boop.github.io/content-studio/sub-cut/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does anything I type get sent anywhere?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. The calculation runs in your browser. Your entries are kept in this browser's local storage so the page remembers them next time, and nothing is sent to a server. There is no sign-up and no analytics script on this page." }
+        },
+        {
+          "@type": "Question",
+          "name": "Where do the default prices come from?",
+          "acceptedAnswer": { "@type": "Answer", "text": "They are typical US list prices as published in December 2026, filled in only so you do not have to type every row. Your bill is the authority: edit any row to the amount you are actually charged, including tax and add-ons, and the totals follow." }
+        },
+        {
+          "@type": "Question",
+          "name": "How is the leak estimate calculated?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Each answer about how often you use a service carries a share of its monthly charge: rarely used counts at 100%, once or twice a month at 35%, weekly and daily at 0%. The top three are then ranked by that amount multiplied by how hard the service is to cancel. It is arithmetic on the numbers you entered, not a prediction." }
+        },
+        {
+          "@type": "Question",
+          "name": "Will this cancel anything for me?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. It does not connect to your bank, your card or any service account, and it cannot cancel or change a subscription. You cancel each one yourself in the service or in your card's recurring-payment settings." }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need the paid kit to use this?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. This page is free and stays free. The paid kit is for people who want the full 48-row calculator that tracks last-used dates, a spreadsheet version, and the guide to the cancellation conversation itself." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="../tools/">
+      <span class="mark">S</span>
+      <b>Sepik Planning</b><span>Free tools</span>
+    </a>
+    <nav class="head-nav">
+      <a href="../tools/">All tools</a>
+      <a href="../sub-cut-kr/" hreflang="ko">한국어</a>
+      <a class="cta-mini" href="https://savejeongpick.gumroad.com/l/sub-cut-kit?utm_source=githubpages&amp;utm_medium=nav&amp;utm_campaign=sub-cut-launch">The $7 kit</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <span class="kicker">Subscription audit · free</span>
+    <h1>Free Subscription<br />Leak Estimator</h1>
+    <p class="lead">Most people cannot name what they spend on subscriptions. Tick the ones you actually pay for, say how often you use them, and see what a year of the forgotten ones costs you. Three minutes, no sign-up, nothing leaves your browser.</p>
+    <div class="facts">
+      <span class="fact"><i></i>Stays in your browser</span>
+      <span class="fact"><i></i>No account, no card</span>
+      <span class="fact"><i></i>48 rows pre-filled</span>
+      <span class="fact"><i></i>Editable prices</span>
+    </div>
+    <p style="margin-top:18px;font-size:13.5px;color:var(--mut);max-width:70ch;border-left:2px solid var(--line2);padding-left:14px">
+      In a 2022 <a href="https://www.crresearch.com/blog/subscription-service-statistics-and-costs/" target="_blank" rel="noopener nofollow">C+R Research survey of 1,000 US consumers</a>, people guessed they spent $86 a month on subscriptions and were actually spending $219 — and 42% were still paying for something they had stopped using.
+    </p>
+  </div>
+</section>
+
+<div class="wrap">
+<div class="layout">
+
+  <section class="tool" aria-label="Subscription input">
+    <div class="tool-head">
+      <div>
+        <h2>What are you actually paying for?</h2>
+        <p>Five common rows start ticked as an example. Untick anything you do not pay for, and change any price to what your statement shows.</p>
+      </div>
+      <div class="tool-actions">
+        <button class="btn-ghost" type="button" id="clearAll">Clear example</button>
+      </div>
+    </div>
+    <div id="groups"></div>
+    <div class="addrow">
+      <input type="text" id="addName" placeholder="Something not listed (e.g. a club membership)" aria-label="Name of an item to add" maxlength="40" />
+      <input type="number" id="addPrice" placeholder="Monthly" aria-label="Monthly amount of the added item" inputmode="decimal" min="0" step="0.99" />
+      <button type="button" id="addItem">Add</button>
+    </div>
+  </section>
+
+  <aside>
+    <div class="result" id="result">
+      <div class="sum" aria-live="polite">
+        <div class="lbl">Recurring spend per month</div>
+        <div class="big">$<span id="sMonthly" class="num">0</span></div>
+        <div class="row"><span>Per year</span><b>$<span id="sAnnual" class="num">0</span></b></div>
+        <div class="row"><span>Spent on services you rarely use</span><b>$<span id="sLeakMonthly" class="num">0</span>/mo</b></div>
+        <div class="row"><span>That is, per year</span><b class="save">$<span id="sLeakAnnual" class="num">0</span></b></div>
+        <div class="row"><span>Over five years</span><b>$<span id="sLeak5" class="num">0</span></b></div>
+        <div class="note" id="sumNote">Tick a row to start the estimate.</div>
+      </div>
+
+      <div class="panel">
+        <h3>Cancel these first</h3>
+        <p class="sub">Ranked by amount, how little you use it, and how hard it is to leave.</p>
+        <div id="topList"></div>
+      </div>
+
+      <div class="panel" id="catPanel" hidden>
+        <h3>Where the money goes</h3>
+        <p class="sub">Monthly, across what you ticked.</p>
+        <div class="bars" id="bars"></div>
+      </div>
+
+      <div class="cta">
+        <div class="k">Next step</div>
+        <h3>The total tells you the size. The kit tells you what to do.</h3>
+        <p>This page stops at a number. The <strong>Subscription &amp; Recurring Cost Cut Kit</strong> ($7) has the full 48-row calculator with last-used tracking, a 50-row audit sheet for Excel or Google Sheets, and a 4-page guide to the cancellation itself — including the retention offers you will be handed on the way out.</p>
+        <a class="btn" href="https://savejeongpick.gumroad.com/l/sub-cut-kit?utm_source=githubpages&amp;utm_medium=tool&amp;utm_campaign=sub-cut-launch">Get the kit — $7</a>
+        <p class="tiny">Three files, instant download. If one will not open, reply to the receipt and a working copy is sent. Digital files, so purchases are not refundable once downloaded.</p>
+      </div>
+    </div>
+  </aside>
+
+</div>
+</div>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>How to use it</h2>
+    <p class="sub">This is not a budget. It is a list of charges you can stop this month.</p>
+    <div class="steps">
+      <div class="step">
+        <h3>Tick what bills you</h3>
+        <p>Think of your card statement and your phone bill. Anything on autopay belongs here, including the ones you forgot you had.</p>
+      </div>
+      <div class="step">
+        <h3>Correct the price</h3>
+        <p>The defaults are list prices. If you pay a promo rate, a family plan, or tax on top, put in the real number.</p>
+      </div>
+      <div class="step">
+        <h3>Answer one question</h3>
+        <p>How often do you actually use it? The rows you mark "once or twice a month" and "rarely" become the ranking.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>What this does — and what it refuses to do</h2>
+    <div class="cols">
+      <div class="box">
+        <h3>It does</h3>
+        <ul>
+          <li>Total what you tick, monthly and yearly</li>
+          <li>Estimate the part you pay for and rarely use</li>
+          <li>Rank three to cancel first, and say why</li>
+          <li>Show the split by category</li>
+          <li>Remember your entries in this browser</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>It does not</h3>
+        <ul>
+          <li>Connect to your bank, card, or any account</li>
+          <li>Cancel or change anything for you</li>
+          <li>Promise a saving — every figure is arithmetic on your inputs</li>
+          <li>Give financial, tax, or insurance advice</li>
+          <li>Ask for your name or email</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>Five things to check before you cancel</h2>
+    <p class="sub">Cheaper is not always cheaper. These are the places the money comes back.</p>
+    <div class="cols">
+      <div class="box">
+        <h3>1. The annual plan refund rule</h3>
+        <p>Most annual subscriptions do not refund the unused months. Cancelling a few weeks before the renewal date usually costs less than cancelling after it.</p>
+      </div>
+      <div class="box">
+        <h3>2. The family plan</h3>
+        <p>If several people use one account, cancelling can leave each of them paying separately for less. Splitting the cost or dropping a tier is often the better move.</p>
+      </div>
+      <div class="box">
+        <h3>3. The card on file</h3>
+        <p>Cancelling in the app does not always remove the recurring payment stored with your card issuer. Check the card's subscription or recurring-payment screen too.</p>
+      </div>
+      <div class="box">
+        <h3>4. The retention offer</h3>
+        <p>Many services answer a cancellation with a discount, a pause, or a cheaper tier. Decide before you click whether you want the service at a lower price or not at all.</p>
+      </div>
+      <div class="box">
+        <h3>5. The rejoin price</h3>
+        <p>If you joined on a new-customer promotion, coming back later may cost more than the price you are paying now. Compare the two numbers first.</p>
+      </div>
+      <div class="box">
+        <h3>6. Your trial end date</h3>
+        <p>A free trial is the most common way to end up on this list. Put the end date in your calendar the day you start it, not the day it charges you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div class="faq">
+      <details>
+        <summary>Does anything I type get sent anywhere?</summary>
+        <p>No. The calculation runs in your browser. Your entries are kept in this browser's local storage so the page remembers them next time, and nothing is sent to a server. There is no sign-up and no analytics script on this page.</p>
+      </details>
+      <details>
+        <summary>Where do the default prices come from?</summary>
+        <p>They are typical US list prices as published in December 2026, filled in only so you do not have to type every row. Your bill is the authority: edit any row to the amount you are actually charged, including tax and add-ons, and the totals follow.</p>
+      </details>
+      <details>
+        <summary>How is the leak estimate calculated?</summary>
+        <p>Each answer about how often you use a service carries a share of its monthly charge: rarely used counts at 100%, once or twice a month at 35%, weekly and daily at 0%. The top three are then ranked by that amount multiplied by how hard the service is to cancel. It is arithmetic on the numbers you entered, not a prediction.</p>
+      </details>
+      <details>
+        <summary>Will this cancel anything for me?</summary>
+        <p>No. It does not connect to your bank, your card or any service account, and it cannot cancel or change a subscription. You cancel each one yourself in the service or in your card's recurring-payment settings.</p>
+      </details>
+      <details>
+        <summary>Do I need the paid kit to use this?</summary>
+        <p>No. This page is free and stays free. The paid kit is for people who want the full 48-row calculator that tracks last-used dates, a spreadsheet version, and the guide to the cancellation conversation itself.</p>
+      </details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="grid">
+      <div>
+        <h4>Sepik Planning</h4>
+        <p>Practical tools for the money that leaves quietly. Free calculators and a small paid kit, made by one person.</p>
+        <p style="margin-top:8px"><a href="mailto:savejeong.pick@gmail.com">savejeong.pick@gmail.com</a></p>
+      </div>
+      <div>
+        <h4>Free tools</h4>
+        <ul>
+          <li><a href="./">Subscription Leak Estimator</a></li>
+          <li><a href="../sub-cut-kr/" hreflang="ko">구독·고정비 절약 계산기 (KR)</a></li>
+          <li><a href="../tools/">All tools</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>More</h4>
+        <ul>
+          <li><a href="https://savejeongpick.gumroad.com/l/sub-cut-kit?utm_source=githubpages&amp;utm_medium=footer&amp;utm_campaign=sub-cut-launch">The $7 kit</a></li>
+          <li><a href="https://savejeongpick.gumroad.com">Everything on Gumroad</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="disclaimer">
+      This estimator does arithmetic on the numbers you enter. Default prices are typical list prices as of December 2026 and may differ from what you are charged. It is not financial, tax, or insurance advice, and it does not guarantee a saving; what you keep depends on what you decide to cancel. Nothing you type is transmitted — it stays in your browser's local storage.
+      <br />© 2026 Sepik Planning
+    </p>
+  </div>
+</footer>
+
+<div class="mbar" id="mbar">
+  <div>
+    <div class="l">Monthly</div>
+    <div class="v">$<span id="mMonthly" class="num">0</span> · <em>$<span id="mLeak" class="num">0</span>/yr leak</em></div>
+  </div>
+  <a href="#result">Result</a>
+</div>
+
+<script src="../assets/calc.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var GROUPS = [
+    {
+      id: "video", title: "Streaming & video", note: "free trials end here",
+      items: [
+        { id: "netflix", name: "Netflix", price: 15.49 },
+        { id: "youtube", name: "YouTube Premium", price: 13.99 },
+        { id: "disney", name: "Disney+", price: 9.99 },
+        { id: "hulu", name: "Hulu", price: 9.99 },
+        { id: "max", name: "Max", price: 16.99 },
+        { id: "appletv", name: "Apple TV+", price: 9.99 },
+        { id: "paramount", name: "Paramount+", price: 7.99 },
+        { id: "peacock", name: "Peacock", price: 7.99 }
+      ]
+    },
+    {
+      id: "audio", title: "Music & audio", note: "",
+      items: [
+        { id: "spotify", name: "Spotify", price: 11.99 },
+        { id: "applemusic", name: "Apple Music", price: 10.99 },
+        { id: "audible", name: "Audible", price: 14.95 },
+        { id: "kindle", name: "Kindle Unlimited", price: 11.99 }
+      ]
+    },
+    {
+      id: "software", title: "Software & AI", note: "",
+      items: [
+        { id: "chatgpt", name: "ChatGPT Plus", price: 20 },
+        { id: "claude", name: "Claude Pro", price: 20 },
+        { id: "gemini", name: "Google AI Pro", price: 19.99 },
+        { id: "canva", name: "Canva Pro", price: 15 },
+        { id: "notion", name: "Notion Plus", price: 10 },
+        { id: "adobe", name: "Adobe Creative Cloud", price: 22.99 },
+        { id: "m365", name: "Microsoft 365", price: 6.99 },
+        { id: "1password", name: "1Password", price: 3.99 }
+      ]
+    },
+    {
+      id: "cloud", title: "Cloud & storage", note: "",
+      items: [
+        { id: "icloud", name: "iCloud+", price: 2.99 },
+        { id: "gdrive", name: "Google One", price: 2.99 },
+        { id: "dropbox", name: "Dropbox Plus", price: 11.99 }
+      ]
+    },
+    {
+      id: "everyday", title: "Memberships & everyday", note: "",
+      items: [
+        { id: "prime", name: "Amazon Prime", price: 14.99, usage: "weekly" },
+        { id: "walmart", name: "Walmart+", price: 12.95 },
+        { id: "dashpass", name: "DoorDash DashPass", price: 9.99 },
+        { id: "instacart", name: "Instacart+", price: 9.99 },
+        { id: "costco", name: "Costco (monthly share)", price: 5.42 },
+        { id: "nyt", name: "New York Times", price: 4 },
+        { id: "gym", name: "Gym", price: 45 }
+      ]
+    },
+    {
+      id: "phone", title: "Phone & internet", note: "check the contract term before you switch",
+      items: [
+        { id: "phone", name: "Phone plan", price: 60, lock: "locked", flag: "contract" },
+        { id: "internet", name: "Home internet", price: 70, lock: "locked", flag: "contract" }
+      ]
+    }
+  ];
+
+  var USAGE_OPTIONS = [
+    ["daily", "Daily"],
+    ["weekly", "A few times a week"],
+    ["monthly", "Once or twice a month"],
+    ["rare", "Rarely"]
+  ];
+
+  var STARTER = { netflix: true, youtube: true, prime: true, phone: true, gym: true };
+  var STORE_KEY = "sepick.subcut.en.v1";
+  var state = {};
+  var custom = [];
+
+  GROUPS.forEach(function (g) {
+    g.items.forEach(function (it) {
+      state[it.id] = { checked: !!STARTER[it.id], price: it.price, usage: it.usage || "daily" };
+    });
+  });
+
+  function fmt(n) {
+    var v = Math.round((n || 0) * 100) / 100;
+    var parts = v.toFixed(2).split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return parts[1] === "00" ? parts[0] : parts[0] + "." + parts[1];
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function el(id) { return document.getElementById(id); }
+
+  function rowHTML(it) {
+    var st = state[it.id];
+    var opts = USAGE_OPTIONS.map(function (o) {
+      return '<option value="' + o[0] + '"' + (st.usage === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+    }).join("");
+
+    return '<div class="item' + (st.checked ? "" : " off") + '" data-id="' + it.id + '">' +
+      '<input type="checkbox" class="cb" id="cb-' + it.id + '"' + (st.checked ? " checked" : "") + ' aria-label="' + esc(it.name) + ' paid" />' +
+      '<label class="nm" for="cb-' + it.id + '">' + esc(it.name) + (it.flag ? '<span class="flag">' + esc(it.flag) + "</span>" : "") + "</label>" +
+      '<div class="pz"><span>$</span><input class="price" type="number" inputmode="decimal" min="0" step="0.01" value="' + st.price + '" aria-label="' + esc(it.name) + ' monthly amount" /></div>' +
+      '<select class="usage" aria-label="' + esc(it.name) + ' usage">' + opts + "</select>" +
+      "</div>";
+  }
+
+  function buildGroups() {
+    var html = "";
+    GROUPS.forEach(function (g) {
+      html += '<div class="group"><div class="group-title"><h3>' + esc(g.title) + "</h3>" + (g.note ? "<small>" + esc(g.note) + "</small>" : "") + "</div>";
+      g.items.forEach(function (it) { html += rowHTML(it); });
+      html += "</div>";
+    });
+    html += '<div class="group" id="customGroup" hidden><div class="group-title"><h3>Added by you</h3></div><div id="customRows"></div></div>';
+    el("groups").innerHTML = html;
+
+    el("groups").querySelectorAll(".item").forEach(function (row) {
+      bindRow(row, row.getAttribute("data-id"));
+    });
+  }
+
+  function bindRow(row, id) {
+    var cb = row.querySelector(".cb");
+    var price = row.querySelector(".price");
+    var usage = row.querySelector(".usage");
+
+    cb.addEventListener("change", function () {
+      state[id].checked = cb.checked;
+      row.classList.toggle("off", !cb.checked);
+      update();
+    });
+    price.addEventListener("input", function () {
+      state[id].price = Math.max(0, parseFloat(price.value) || 0);
+      update();
+    });
+    price.addEventListener("blur", function () { price.value = state[id].price; });
+    usage.addEventListener("change", function () {
+      state[id].usage = usage.value;
+      update();
+    });
+  }
+
+  function allRows() {
+    var rows = [];
+    GROUPS.forEach(function (g) {
+      g.items.forEach(function (it) {
+        var st = state[it.id];
+        rows.push({
+          id: it.id, name: it.name, category: g.title, price: st.price, usage: st.usage,
+          lock: it.lock || "easy", protected: false, checked: st.checked
+        });
+      });
+    });
+    custom.forEach(function (c, i) {
+      rows.push({
+        id: "custom-" + i, name: c.name, category: "Added by you", price: c.price,
+        usage: c.usage, lock: "easy", protected: false, checked: c.checked !== false
+      });
+    });
+    return rows;
+  }
+
+  function whyFor(t) {
+    var parts = [];
+    if (t.usage === "rare") {
+      parts.push("You marked this as rarely used. $" + fmt(t.price) + " a month still goes out.");
+    } else if (t.usage === "monthly") {
+      parts.push("Once or twice a month — we counted $" + fmt(t.leak) + " of the monthly charge as avoidable.");
+    }
+    if (t.lock === "locked") parts.push("Check the contract term and any early-termination fee first.");
+    return parts.join(" ");
+  }
+
+  function render(res) {
+    el("sMonthly").textContent = fmt(res.monthly);
+    el("sAnnual").textContent = fmt(res.annual);
+    el("sLeakMonthly").textContent = fmt(res.leakMonthly);
+    el("sLeakAnnual").textContent = fmt(res.leakAnnual);
+    el("sLeak5").textContent = fmt(res.leakFiveYear);
+    el("mMonthly").textContent = fmt(res.monthly);
+    el("mLeak").textContent = fmt(res.leakAnnual);
+
+    var note = el("sumNote");
+    if (res.count === 0) {
+      note.textContent = "Tick a row to start the estimate.";
+    } else {
+      note.textContent = res.count + " rows ticked · $" + fmt(res.monthly) + " a month · $" + fmt(res.annual) + " a year";
+    }
+
+    var host = el("topList");
+    if (!res.top.length) {
+      host.innerHTML = '<p class="empty">Nothing is marked as rarely used yet. Mark the ones you keep paying for out of habit and they will appear here.</p>';
+    } else {
+      var h = "";
+      res.top.forEach(function (t, i) {
+        h += '<div class="top"><div class="rank"><span class="n">' + (i + 1) + '</span><span class="name">' + esc(t.name) + "</span>" +
+          '<span class="amt">$' + fmt(t.leak * 12) + "/yr</span></div>" +
+          '<p class="why">' + esc(whyFor(t)) + "</p></div>";
+      });
+      host.innerHTML = h;
+    }
+
+    var catPanel = el("catPanel");
+    if (res.byCategory.length) {
+      catPanel.hidden = false;
+      var max = res.byCategory[0].amount || 1;
+      var b = "";
+      res.byCategory.forEach(function (c) {
+        b += '<div class="bar"><div class="bl"><span>' + esc(c.name) + "</span><b>$" + fmt(c.amount) + "</b></div>" +
+          '<div class="track"><div class="fill" style="width:' + Math.round((c.amount / max) * 100) + '%"></div></div></div>';
+      });
+      el("bars").innerHTML = b;
+    } else {
+      catPanel.hidden = true;
+    }
+  }
+
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ state: state, custom: custom })); } catch (e) {}
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (data && data.state) {
+        Object.keys(data.state).forEach(function (k) {
+          if (state[k]) {
+            state[k].checked = !!data.state[k].checked;
+            state[k].price = Number(data.state[k].price) || 0;
+            state[k].usage = data.state[k].usage || state[k].usage;
+          }
+        });
+      }
+      if (data && Array.isArray(data.custom)) custom = data.custom.slice(0, 30);
+    } catch (e) {}
+  }
+
+  function update() {
+    render(SepikCalc.compute(allRows()));
+    save();
+  }
+
+  function addCustomRow(c, index) {
+    var node = document.createElement("div");
+    node.className = "item" + (c.checked === false ? " off" : "");
+    node.innerHTML =
+      '<input type="checkbox" class="cb"' + (c.checked === false ? "" : " checked") + ' aria-label="' + esc(c.name) + ' paid" />' +
+      '<label class="nm">' + esc(c.name) + "</label>" +
+      '<div class="pz"><span>$</span><input class="price" type="number" inputmode="decimal" min="0" step="0.01" value="' + c.price + '" aria-label="' + esc(c.name) + ' monthly amount" /></div>' +
+      '<select class="usage" aria-label="' + esc(c.name) + ' usage">' +
+      USAGE_OPTIONS.map(function (o) { return '<option value="' + o[0] + '"' + (c.usage === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") +
+      "</select>";
+
+    node.querySelector(".cb").addEventListener("change", function () {
+      custom[index].checked = this.checked;
+      node.classList.toggle("off", !this.checked);
+      update();
+    });
+    node.querySelector(".price").addEventListener("input", function () {
+      custom[index].price = Math.max(0, parseFloat(this.value) || 0);
+      update();
+    });
+    node.querySelector(".usage").addEventListener("change", function () {
+      custom[index].usage = this.value;
+      update();
+    });
+
+    el("customRows").appendChild(node);
+    el("customGroup").hidden = false;
+  }
+
+  function refreshCustom() {
+    el("customRows").innerHTML = "";
+    custom.forEach(function (c, i) { addCustomRow(c, i); });
+  }
+
+  function init() {
+    load();
+    buildGroups();
+    refreshCustom();
+    update();
+
+    el("clearAll").addEventListener("click", function () {
+      Object.keys(state).forEach(function (k) { state[k].checked = false; });
+      custom = [];
+      document.querySelectorAll(".item .cb").forEach(function (cb) { cb.checked = false; });
+      document.querySelectorAll(".item").forEach(function (r) { r.classList.add("off"); });
+      refreshCustom();
+      update();
+    });
+
+    el("addItem").addEventListener("click", function () {
+      var name = el("addName").value.trim();
+      var price = Math.max(0, parseFloat(el("addPrice").value) || 0);
+      if (!name) { el("addName").focus(); return; }
+      custom.push({ name: name.slice(0, 40), price: price, usage: "daily", checked: true });
+      refreshCustom();
+      el("addName").value = "";
+      el("addPrice").value = "";
+      update();
+    });
+
+    el("addPrice").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") el("addItem").click();
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+
+  window.__sepik = { compute: function () { return SepikCalc.compute(allRows()); }, state: state };
+})();
+</script>
+</body>
+</html>

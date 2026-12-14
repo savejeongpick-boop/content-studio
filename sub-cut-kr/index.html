@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e))});addEventListener("unhandledrejection",function(e){window.__errs.push(String(e.reason))});</script>
+<title>2027 구독·고정비 3분 절약 계산기 | 세픽기획</title>
+<meta name="description" content="넷플릭스·유튜브 프리미엄·통신·멤버십·보험까지 매달 자동으로 빠져나가는 고정지출을 체크하면 월·연 낭비액과 해지 추천 Top 3를 바로 계산합니다. 회원가입 없이 3분, 입력값은 브라우저에만 저장됩니다." />
+<link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/sub-cut-kr/" />
+<link rel="alternate" hreflang="ko" href="https://savejeongpick-boop.github.io/content-studio/sub-cut-kr/" />
+<link rel="alternate" hreflang="en" href="https://savejeongpick-boop.github.io/content-studio/sub-cut/" />
+<meta name="theme-color" content="#0e6b52" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="세픽기획 | Sepik Planning" />
+<meta property="og:title" content="2027 구독·고정비 3분 절약 계산기" />
+<meta property="og:description" content="매달 새는 고정지출을 3분 만에 확인합니다. 월·연 낭비액과 해지 추천 Top 3를 바로 계산해 드립니다." />
+<meta property="og:url" content="https://savejeongpick-boop.github.io/content-studio/sub-cut-kr/" />
+<meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-kr.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="ko_KR" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="2027 구독·고정비 3분 절약 계산기" />
+<meta name="twitter:description" content="매달 새는 고정지출을 3분 만에 확인합니다. 해지 추천 Top 3까지." />
+<meta name="twitter:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-kr.png" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="../assets/icon-192.png" />
+<link rel="stylesheet" href="../assets/site.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "2027 구독·고정비 3분 절약 계산기",
+      "url": "https://savejeongpick-boop.github.io/content-studio/sub-cut-kr/",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Web",
+      "browserRequirements": "최신 웹 브라우저",
+      "inLanguage": "ko",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+      "description": "OTT·음악·AI 구독, 통신·인터넷, 멤버십, 보험료까지 매달 나가는 고정지출을 체크해 월·연 낭비 추정액과 해지 추천 Top 3를 계산하는 무료 웹 계산기.",
+      "publisher": { "@type": "Organization", "name": "세픽기획", "url": "https://litt.ly/savejeongpick" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "무료 도구", "item": "https://savejeongpick-boop.github.io/content-studio/tools/" },
+        { "@type": "ListItem", "position": 2, "name": "구독·고정비 절약 계산기", "item": "https://savejeongpick-boop.github.io/content-studio/sub-cut-kr/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "입력한 금액이 서버로 전송되나요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "아니요. 모든 계산은 방문자의 브라우저 안에서만 이루어집니다. 입력값은 서버로 보내지 않고, 같은 기기에서 다시 열었을 때 이어서 볼 수 있도록 브라우저 저장소(localStorage)에만 남습니다. 회원가입도, 추적 스크립트도 없습니다." }
+        },
+        {
+          "@type": "Question",
+          "name": "요금 기본값은 어디서 나온 값인가요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "2026년 12월에 공개된 일반 요금제를 참고한 예시값입니다. 실제 청구액은 가입 시점의 프로모션, 결합 할인, 부가세에 따라 다르므로 청구서나 카드 명세서를 보고 각 항목의 금액을 직접 고쳐 주세요. 계산기는 고친 금액으로 다시 계산합니다." }
+        },
+        {
+          "@type": "Question",
+          "name": "낭비 추정액은 어떻게 계산하나요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "사용 빈도 답변에 따라 금액의 일부만 낭비로 봅니다. '거의 안 씀'은 100%, '월 1~2회'는 35%, '주 2~3회'와 '매일 씀'은 0%입니다. 다 쓰는 항목을 낭비로 부풀리지 않으려고 보수적으로 잡았고, 모든 값은 입력한 숫자에 대한 단순한 산술입니다." }
+        },
+        {
+          "@type": "Question",
+          "name": "보험료는 왜 해지 추천에 나오지 않나요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "보험은 해지보다 보장 점검이 먼저이기 때문입니다. 보험료만 보고 해지하면 같은 보장을 나중에 더 비싸게 다시 들어야 할 수 있습니다. 계산기에서는 보험료를 고정지출 합계에만 넣고, 해지 추천 대상에서는 뺐습니다." }
+        },
+        {
+          "@type": "Question",
+          "name": "결과를 저장하거나 다시 볼 수 있나요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "같은 브라우저로 다시 열면 마지막으로 입력한 상태가 그대로 나타납니다. 브라우저 저장 데이터를 지우면 함께 사라지며, 다른 기기와는 공유되지 않습니다." }
+        },
+        {
+          "@type": "Question",
+          "name": "2027년 요금 인상은 반영되나요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "반영하지 않습니다. 계산은 지금 화면에 적힌 금액을 기준으로 합니다. 2027년에 인상된 요금을 보고 싶다면 해당 항목의 금액을 인상된 값으로 고쳐 넣으세요. '연 고정지출'이 바뀐 값으로 다시 계산됩니다." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="../tools/">
+      <span class="mark">세</span>
+      <b>세픽기획</b><span>무료 도구</span>
+    </a>
+    <nav class="head-nav">
+      <a href="../tools/">도구 모음</a>
+      <a href="../sub-cut/" hreflang="en">English</a>
+      <a class="cta-mini" href="https://litt.ly/savejeongpick">무료 체크리스트</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <span class="kicker">2027 고정지출 점검</span>
+    <h1>2027 구독·고정비<br />3분 절약 계산기</h1>
+    <p class="lead">넷플릭스, 유튜브 프리미엄, 통신 요금, 멤버십, 보험료까지 — 매달 자동으로 빠져나가는 돈을 한 화면에 모아 봅니다. 결제 중인 항목만 체크하면 월·연 낭비액과 먼저 정리할 Top 3가 바로 나옵니다.</p>
+    <div class="facts">
+      <span class="fact"><i></i>입력값은 브라우저에만 저장</span>
+      <span class="fact"><i></i>회원가입 없음</span>
+      <span class="fact"><i></i>카드 정보 요구하지 않음</span>
+      <span class="fact"><i></i>3분</span>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+<div class="layout">
+
+  <section class="tool" aria-label="고정지출 입력">
+    <div class="tool-head">
+      <div>
+        <h2>결제 중인 항목을 체크하세요</h2>
+        <p>처음 화면에는 흔한 5개 항목이 예시로 체크되어 있습니다. 실제로 결제 중인 것만 남기고, 금액은 청구서와 맞춰 주세요.</p>
+      </div>
+      <div class="tool-actions">
+        <button class="btn-ghost" type="button" id="clearAll">예시 비우기</button>
+      </div>
+    </div>
+    <div id="groups"></div>
+    <div class="addrow">
+      <input type="text" id="addName" placeholder="목록에 없는 항목 (예: 클래스 수강료)" aria-label="직접 추가할 항목 이름" maxlength="40" />
+      <input type="number" id="addPrice" placeholder="월 금액" aria-label="직접 추가할 항목의 월 금액" inputmode="numeric" min="0" step="500" />
+      <button type="button" id="addItem">추가</button>
+    </div>
+  </section>
+
+  <aside>
+    <div class="result" id="result">
+      <div class="sum" aria-live="polite">
+        <div class="lbl">매달 나가는 고정지출</div>
+        <div class="big"><span id="sMonthly" class="num">0</span><small>원</small></div>
+        <div class="row"><span>연 고정지출</span><b><span id="sAnnual" class="num">0</span>원</b></div>
+        <div class="row"><span>지금 줄일 수 있는 금액</span><b><span id="sLeakMonthly" class="num">0</span>만 원/월</b></div>
+        <div class="row"><span>1년에 남는 돈</span><b class="save"><span id="sLeakAnnual" class="num">0</span>원</b></div>
+        <div class="row"><span>5년 누적</span><b><span id="sLeak5" class="num">0</span>원</b></div>
+        <div class="note" id="sumNote">항목을 체크하면 금액이 계산됩니다.</div>
+      </div>
+
+      <div class="panel">
+        <h3>먼저 정리할 Top 3</h3>
+        <p class="sub">금액 × 쓰지 않는 정도 × 해지 난이도 순입니다.</p>
+        <div id="topList"></div>
+      </div>
+
+      <div class="panel" id="catPanel" hidden>
+        <h3>어디에 가장 많이 쓰나</h3>
+        <p class="sub">체크한 항목의 월 금액 기준입니다.</p>
+        <div class="bars" id="bars"></div>
+      </div>
+
+      <div class="cta">
+        <div class="k">다음 단계</div>
+        <h3>찾은 돈은, 정리해 두어야 남습니다</h3>
+        <p>2027년에 놓치기 쉬운 생활비·지원금·환급 12가지를 담은 무료 체크리스트(A4 6쪽)와, 32개 항목의 신청 시기까지 정리한 9,900원 관리표가 있습니다.</p>
+        <a class="btn" href="https://litt.ly/savejeongpick">2027 생활비·환급 무료 체크리스트 &amp; 9,900원 풀 관리표 받기</a>
+        <p class="tiny">회원가입 없이 무료 체크리스트부터 받을 수 있습니다. 보험·금융상품을 권하지 않습니다.</p>
+      </div>
+    </div>
+  </aside>
+
+</div>
+</div>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>3분이면 끝나는 순서</h2>
+    <p class="sub">정확한 가계부를 만들려는 것이 아닙니다. 이번 달에 멈출 수 있는 결제를 찾는 것이 목적입니다.</p>
+    <div class="steps">
+      <div class="step">
+        <h3>결제 중인 것만 체크</h3>
+        <p>카드·휴대폰 명세서에서 정기결제로 찍히는 항목을 떠올리며 체크합니다. 쓰지 않는데 체크되어 있던 항목이 가장 좋은 신호입니다.</p>
+      </div>
+      <div class="step">
+        <h3>금액을 실제 청구액으로</h3>
+        <p>기본값은 흔한 요금 예시입니다. 결합 할인이나 프로모션이 적용된 금액이라면 그 값으로 고쳐 주세요.</p>
+      </div>
+      <div class="step">
+        <h3>사용 빈도만 고르기</h3>
+        <p>‘월 1~2회’, ‘거의 안 씀’이 몇 개인지 보세요. 결과에 해지 우선순위와 1년 금액이 함께 나옵니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>이 계산기가 하는 일과, 하지 않는 일</h2>
+    <div class="cols">
+      <div class="box">
+        <h3>하는 일</h3>
+        <ul>
+          <li>체크한 항목의 월·연 합계 계산</li>
+          <li>사용 빈도에 따른 낭비 추정액 계산</li>
+          <li>금액과 해지 난이도를 함께 본 Top 3 제시</li>
+          <li>카테고리별 지출 비중 표시</li>
+          <li>입력값을 이 브라우저에 저장</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>하지 않는 일</h3>
+        <ul>
+          <li>카드·계좌에 연결해 결제 내역을 읽어 오지 않습니다</li>
+          <li>대신 해지해 주지 않습니다</li>
+          <li>절약 금액을 보장하지 않습니다 (결과는 입력값의 산술)</li>
+          <li>금융·보험·세무 자문이 아닙니다</li>
+          <li>이름·연락처를 받지 않습니다</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>해지 버튼을 누르기 전에 확인할 다섯 가지</h2>
+    <p class="sub">같은 돈을 아끼더라도, 나중에 더 크게 새는 경우가 있습니다.</p>
+    <div class="cols">
+      <div class="box">
+        <h3>1. 약정과 위약금</h3>
+        <p>휴대폰·인터넷은 약정 할인이나 결합 할인이 걸려 있으면 해지 시 위약금과 할인 반환금이 붙습니다. 남은 기간과 금액을 먼저 확인하세요. 계산기에서 통신 항목을 해지 추천에서 낮게 잡은 이유입니다.</p>
+      </div>
+      <div class="box">
+        <h3>2. 가족 공유</h3>
+        <p>계정 하나를 여러 명이 쓰고 있다면, 해지 후 각자 결제하는 편이 더 비쌀 수 있습니다. 요금제 변경이나 공유 인원 조정이 먼저입니다.</p>
+      </div>
+      <div class="box">
+        <h3>3. 연간 결제 환불 규정</h3>
+        <p>연간 결제는 중간 해지 시 남은 기간이 환불되지 않는 경우가 많습니다. 갱신일 한 달 전에 해지하는 편이 손해가 적습니다.</p>
+      </div>
+      <div class="box">
+        <h3>4. 카드 자동결제 등록</h3>
+        <p>앱에서 구독을 해지해도 카드사에 등록된 정기결제는 남을 수 있습니다. 카드사 ‘정기결제 관리’ 메뉴에서 함께 정리하세요.</p>
+      </div>
+      <div class="box">
+        <h3>5. 다시 들 때의 조건</h3>
+        <p>신규 프로모션 가격으로 가입한 상태라면, 해지 후 재가입 시 할인을 못 받을 수 있습니다. 지금 내는 금액과 재가입 예상 금액을 비교해 보세요.</p>
+      </div>
+      <div class="box">
+        <h3>보험은 ‘해지’가 아니라 ‘점검’</h3>
+        <p>보험료가 부담스러울 때 먼저 할 일은 해지가 아니라 보장 점검입니다. 보험료만 보고 해지하면 같은 보장을 나중에 더 비싸게 다시 들어야 할 수 있습니다. 계산기에서도 보험료는 합계에만 넣고 해지 추천에서는 뺐습니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>자주 묻는 질문</h2>
+    <div class="faq">
+      <details>
+        <summary>입력한 금액이 서버로 전송되나요?</summary>
+        <p>아니요. 모든 계산은 방문자의 브라우저 안에서만 이루어집니다. 입력값은 서버로 보내지 않고, 같은 기기에서 다시 열었을 때 이어서 볼 수 있도록 브라우저 저장소에만 남습니다. 회원가입도, 추적 스크립트도 없습니다.</p>
+      </details>
+      <details>
+        <summary>요금 기본값은 어디서 나온 값인가요?</summary>
+        <p>2026년 12월에 공개된 일반 요금제를 참고한 예시값입니다. 실제 청구액은 가입 시점의 프로모션, 결합 할인, 부가세에 따라 다르므로 청구서나 카드 명세서를 보고 각 항목의 금액을 직접 고쳐 주세요. 계산기는 고친 금액으로 다시 계산합니다.</p>
+      </details>
+      <details>
+        <summary>낭비 추정액은 어떻게 계산하나요?</summary>
+        <p>사용 빈도 답변에 따라 금액의 일부만 낭비로 봅니다. ‘거의 안 씀’은 100%, ‘월 1~2회’는 35%, ‘주 2~3회’와 ‘매일 씀’은 0%입니다. 다 쓰는 항목을 낭비로 부풀리지 않으려고 보수적으로 잡았고, 모든 값은 입력한 숫자에 대한 단순한 산술입니다.</p>
+      </details>
+      <details>
+        <summary>보험료는 왜 해지 추천에 나오지 않나요?</summary>
+        <p>보험은 해지보다 보장 점검이 먼저이기 때문입니다. 보험료만 보고 해지하면 같은 보장을 나중에 더 비싸게 다시 들어야 할 수 있습니다. 계산기에서는 보험료를 고정지출 합계에만 넣고, 해지 추천 대상에서는 뺐습니다.</p>
+      </details>
+      <details>
+        <summary>결과를 저장하거나 다시 볼 수 있나요?</summary>
+        <p>같은 브라우저로 다시 열면 마지막으로 입력한 상태가 그대로 나타납니다. 브라우저 저장 데이터를 지우면 함께 사라지며, 다른 기기와는 공유되지 않습니다.</p>
+      </details>
+      <details>
+        <summary>2027년 요금 인상은 반영되나요?</summary>
+        <p>반영하지 않습니다. 계산은 지금 화면에 적힌 금액을 기준으로 합니다. 2027년 인상된 요금을 보고 싶다면 해당 항목의 금액을 인상된 값으로 고쳐 넣으세요. ‘연 고정지출’이 바뀐 값으로 다시 계산됩니다.</p>
+      </details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="grid">
+      <div>
+        <h4>세픽기획</h4>
+        <p>2027년 생활비·고정비 정리 도구를 만듭니다. 무료 도구는 계속 늘립니다.</p>
+        <p style="margin-top:8px"><a href="mailto:savejeong.pick@gmail.com">savejeong.pick@gmail.com</a></p>
+      </div>
+      <div>
+        <h4>무료 도구</h4>
+        <ul>
+          <li><a href="./">구독·고정비 절약 계산기</a></li>
+          <li><a href="../sub-cut/" hreflang="en">Subscription Leak Estimator (EN)</a></li>
+          <li><a href="../tools/">도구 모음</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>더 보기</h4>
+        <ul>
+          <li><a href="https://litt.ly/savejeongpick">2027 생활비 관리표 (리틀리)</a></li>
+          <li><a href="https://savejeongpick.gumroad.com/l/sub-cut-kit?utm_source=githubpages&amp;utm_medium=footer&amp;utm_campaign=sub-cut-launch">Subscription Cut Kit (EN, $7)</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="disclaimer">
+      이 계산기는 입력한 금액을 더하고 곱하는 산술 도구입니다. 요금 예시는 2026년 12월 공개된 일반 요금제를 참고한 값으로, 실제 청구액과 다를 수 있습니다. 금융·보험·세무 자문이 아니며, 해지·가입 결정과 그 결과는 이용자 본인에게 있습니다. 보험은 해지 전에 보장 내용을 먼저 확인하세요. 입력값은 서버로 전송되지 않고 브라우저에만 저장됩니다.
+      <br />© 2026 세픽기획 · Sepik Planning
+    </p>
+  </div>
+</footer>
+
+<div class="mbar" id="mbar">
+  <div>
+    <div class="l">월 고정지출</div>
+    <div class="v"><span id="mMonthly" class="num">0</span>원 · <em><span id="mLeak" class="num">0</span>원/년 절약</em></div>
+  </div>
+  <a href="#result">결과 보기</a>
+</div>
+
+<script src="../assets/calc.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var GROUPS = [
+    {
+      id: "ott", title: "OTT · 영상", note: "무료 체험 후 자동 결제가 많은 곳",
+      items: [
+        { id: "netflix", name: "넷플릭스", price: 13500 },
+        { id: "youtube", name: "유튜브 프리미엄", price: 14900 },
+        { id: "tving", name: "티빙", price: 13900 },
+        { id: "wavve", name: "웨이브", price: 13900 },
+        { id: "disney", name: "디즈니+", price: 9900 },
+        { id: "watcha", name: "왓챠", price: 7900 },
+        { id: "appletv", name: "애플 TV+", price: 6500 }
+      ]
+    },
+    {
+      id: "music", title: "음악 · 도서", note: "",
+      items: [
+        { id: "melon", name: "멜론", price: 10900 },
+        { id: "genie", name: "지니뮤직", price: 8000 },
+        { id: "spotify", name: "스포티파이", price: 10900 },
+        { id: "millie", name: "밀리의서재", price: 9900 },
+        { id: "ridi", name: "리디 셀렉트", price: 4900 }
+      ]
+    },
+    {
+      id: "ai", title: "AI · 생산성", note: "달러 결제라 환율에 따라 달라집니다",
+      items: [
+        { id: "chatgpt", name: "ChatGPT Plus", price: 29000 },
+        { id: "claude", name: "Claude Pro", price: 29000 },
+        { id: "gemini", name: "Google AI Pro", price: 29000 },
+        { id: "canva", name: "Canva Pro", price: 15000 },
+        { id: "notion", name: "Notion Plus", price: 12000 },
+        { id: "icloud", name: "iCloud+", price: 3300 },
+        { id: "gdrive", name: "Google One", price: 2900 }
+      ]
+    },
+    {
+      id: "telecom", title: "통신 · 인터넷", note: "약정이 걸려 있으면 위약금을 먼저 확인하세요",
+      items: [
+        { id: "mobile", name: "휴대폰 요금제", price: 55000, lock: "locked", flag: "약정 확인" },
+        { id: "internet", name: "인터넷 + IPTV", price: 33000, lock: "locked", flag: "약정 확인" },
+        { id: "watch", name: "추가 회선 · 워치", price: 11000 }
+      ]
+    },
+    {
+      id: "membership", title: "멤버십 · 생활", note: "",
+      items: [
+        { id: "coupang", name: "쿠팡 와우", price: 7890, usage: "weekly" },
+        { id: "naverplus", name: "네이버플러스", price: 4900 },
+        { id: "baemin", name: "배민클럽", price: 3900 },
+        { id: "kurly", name: "컬리멤버스", price: 3900 },
+        { id: "gym", name: "헬스장 · 운동", price: 60000 },
+        { id: "delivery", name: "정기배송 (생수 · 커피)", price: 19900 },
+        { id: "game", name: "게임 구독", price: 11900 }
+      ]
+    },
+    {
+      id: "insurance", title: "보험료", note: "합계에만 넣고, 해지 추천에서는 뺍니다",
+      items: [
+        { id: "silson", name: "실손의료보험", price: 20000, protected: true },
+        { id: "car", name: "자동차보험 (월 환산)", price: 70000, protected: true },
+        { id: "driver", name: "운전자보험", price: 5000, protected: true },
+        { id: "cancer", name: "암보험", price: 30000, protected: true }
+      ]
+    }
+  ];
+
+  var USAGE_OPTIONS = [
+    ["daily", "매일 씀"],
+    ["weekly", "주 2~3회"],
+    ["monthly", "월 1~2회"],
+    ["rare", "거의 안 씀"]
+  ];
+
+  var STARTER = { netflix: true, youtube: true, coupang: true, mobile: true, gym: true };
+  var STORE_KEY = "sepick.subcut.kr.v1";
+  var state = {};
+
+  GROUPS.forEach(function (g) {
+    g.items.forEach(function (it) {
+      state[it.id] = {
+        checked: !!STARTER[it.id],
+        price: it.price,
+        usage: it.usage || "daily"
+      };
+    });
+  });
+
+  var custom = [];
+
+  function fmt(n) {
+    var v = Math.round(n || 0);
+    return v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function el(id) { return document.getElementById(id); }
+
+  function buildGroups() {
+    var host = el("groups");
+    var html = "";
+
+    GROUPS.forEach(function (g) {
+      html += '<div class="group" data-g="' + g.id + '">';
+      html += '<div class="group-title"><h3>' + esc(g.title) + "</h3>" + (g.note ? "<small>" + esc(g.note) + "</small>" : "") + "</div>";
+      g.items.forEach(function (it) {
+        html += rowHTML(it);
+      });
+      html += "</div>";
+    });
+
+    html += '<div class="group" id="customGroup" hidden><div class="group-title"><h3>직접 추가한 항목</h3></div><div id="customRows"></div></div>';
+    host.innerHTML = html;
+
+    host.querySelectorAll(".item").forEach(function (row) {
+      var id = row.getAttribute("data-id");
+      bindRow(row, id);
+    });
+  }
+
+  function rowHTML(it) {
+    var st = state[it.id];
+    var opts = USAGE_OPTIONS.map(function (o) {
+      return '<option value="' + o[0] + '"' + (st.usage === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+    }).join("");
+
+    var usageHTML = it.protected
+      ? '<select disabled aria-label="보험은 점검 대상"><option>점검 대상</option></select>'
+      : '<select class="usage" aria-label="' + esc(it.name) + ' 사용 빈도">' + opts + "</select>";
+
+    return '<div class="item' + (st.checked ? "" : " off") + '" data-id="' + it.id + '">' +
+      '<input type="checkbox" class="cb" id="cb-' + it.id + '"' + (st.checked ? " checked" : "") + ' aria-label="' + esc(it.name) + ' 결제 중" />' +
+      '<label class="nm" for="cb-' + it.id + '">' + esc(it.name) + (it.flag ? '<span class="flag">' + esc(it.flag) + "</span>" : "") + "</label>" +
+      '<div class="pz"><input class="price" type="number" inputmode="numeric" min="0" step="100" value="' + st.price + '" aria-label="' + esc(it.name) + ' 월 금액" /><span>원</span></div>' +
+      usageHTML +
+      "</div>";
+  }
+
+  function bindRow(row, id) {
+    var cb = row.querySelector(".cb");
+    var price = row.querySelector(".price");
+    var usage = row.querySelector(".usage");
+
+    cb.addEventListener("change", function () {
+      state[id].checked = cb.checked;
+      row.classList.toggle("off", !cb.checked);
+      update();
+    });
+    price.addEventListener("input", function () {
+      state[id].price = price.value === "" ? 0 : Math.max(0, parseFloat(price.value) || 0);
+      update();
+    });
+    price.addEventListener("blur", function () {
+      price.value = state[id].price;
+    });
+    if (usage && !usage.disabled) {
+      usage.addEventListener("change", function () {
+        state[id].usage = usage.value;
+        update();
+      });
+    }
+  }
+
+  function allRows() {
+    var rows = [];
+    GROUPS.forEach(function (g) {
+      g.items.forEach(function (it) {
+        var st = state[it.id];
+        rows.push({
+          id: it.id,
+          name: it.name,
+          category: g.title,
+          price: st.price,
+          usage: st.usage,
+          lock: it.lock || "easy",
+          protected: !!it.protected,
+          checked: st.checked
+        });
+      });
+    });
+    custom.forEach(function (c, i) {
+      rows.push({
+        id: "custom-" + i,
+        name: c.name,
+        category: "직접 추가",
+        price: c.price,
+        usage: c.usage,
+        lock: "easy",
+        protected: false,
+        checked: c.checked !== false
+      });
+    });
+    return rows;
+  }
+
+  function usageLabel(u) {
+    for (var i = 0; i < USAGE_OPTIONS.length; i++) if (USAGE_OPTIONS[i][0] === u) return USAGE_OPTIONS[i][1];
+    return "";
+  }
+
+  function whyFor(t) {
+    var parts = [];
+    if (t.usage === "rare") {
+      parts.push("‘거의 안 씀’으로 표시한 항목입니다. 월 " + fmt(t.price) + "원이 그대로 나가고 있습니다.");
+    } else if (t.usage === "monthly") {
+      parts.push("‘월 1~2회’ 사용. 남는 금액을 월 " + fmt(t.leak) + "원으로 잡았습니다.");
+    }
+    if (t.lock === "locked") parts.push("약정이 걸려 있다면 위약금을 먼저 확인하세요.");
+    return parts.join(" ");
+  }
+
+  function render(res) {
+    el("sMonthly").textContent = fmt(res.monthly);
+    el("sAnnual").textContent = fmt(res.annual);
+    el("sLeakMonthly").textContent = fmt(res.leakMonthly);
+    el("sLeakAnnual").textContent = fmt(res.leakAnnual);
+    el("sLeak5").textContent = fmt(res.leakFiveYear);
+    el("mMonthly").textContent = fmt(res.monthly);
+    el("mLeak").textContent = fmt(res.leakAnnual);
+
+    var note = el("sumNote");
+    if (res.count === 0) {
+      note.textContent = "항목을 체크하면 금액이 계산됩니다.";
+    } else {
+      note.textContent = "체크 " + res.count + "개 · 구독 " + fmt(res.subscriptionMonthly) + "원 + 보험 " + fmt(res.protectedMonthly) + "원 = 월 " + fmt(res.monthly) + "원";
+    }
+
+    var host = el("topList");
+    if (!res.top.length) {
+      host.innerHTML = '<p class="empty">사용 빈도를 ‘월 1~2회’나 ‘거의 안 씀’으로 표시한 항목이 아직 없습니다. 실제로 잘 안 쓰는 항목을 표시해 보세요.</p>';
+    } else {
+      var h = "";
+      res.top.forEach(function (t, i) {
+        h += '<div class="top">' +
+          '<div class="rank"><span class="n">' + (i + 1) + "</span><span class=\"name\">" + esc(t.name) + "</span>" +
+          '<span class="amt">연 ' + fmt(t.leak * 12) + "원</span></div>" +
+          '<p class="why">' + esc(whyFor(t)) + "</p></div>";
+      });
+      host.innerHTML = h;
+    }
+
+    var catPanel = el("catPanel");
+    if (res.byCategory.length) {
+      catPanel.hidden = false;
+      var max = res.byCategory[0].amount || 1;
+      var b = "";
+      res.byCategory.forEach(function (c) {
+        var pct = Math.round((c.amount / max) * 100);
+        b += '<div class="bar"><div class="bl"><span>' + esc(c.name) + '</span><b>' + fmt(c.amount) + "원</b></div>" +
+          '<div class="track"><div class="fill" style="width:' + pct + '%"></div></div></div>';
+      });
+      el("bars").innerHTML = b;
+    } else {
+      catPanel.hidden = true;
+    }
+  }
+
+  function save() {
+    try {
+      var payload = { state: state, custom: custom };
+      localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+    } catch (e) { /* 저장소를 못 쓰는 브라우저는 그냥 넘어갑니다 */ }
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return false;
+      var data = JSON.parse(raw);
+      if (data && data.state) {
+        Object.keys(data.state).forEach(function (k) {
+          if (state[k]) {
+            state[k].checked = !!data.state[k].checked;
+            state[k].price = Number(data.state[k].price) || 0;
+            state[k].usage = data.state[k].usage || state[k].usage;
+          }
+        });
+      }
+      if (data && Array.isArray(data.custom)) custom = data.custom.slice(0, 30);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function update() {
+    render(SepikCalc.compute(allRows()));
+    save();
+  }
+
+  function addCustomRow(c, index) {
+    var wrap = el("customRows");
+    var node = document.createElement("div");
+    node.className = "item";
+    node.setAttribute("data-idx", String(index));
+    node.innerHTML =
+      '<input type="checkbox" class="cb" checked aria-label="' + esc(c.name) + ' 결제 중" />' +
+      '<label class="nm">' + esc(c.name) + "</label>" +
+      '<div class="pz"><input class="price" type="number" inputmode="numeric" min="0" step="100" value="' + c.price + '" aria-label="' + esc(c.name) + ' 월 금액" /><span>원</span></div>' +
+      '<select class="usage" aria-label="' + esc(c.name) + ' 사용 빈도">' +
+      USAGE_OPTIONS.map(function (o) { return '<option value="' + o[0] + '"' + (c.usage === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") +
+      "</select>";
+
+    node.querySelector(".cb").addEventListener("change", function () {
+      custom[index].checked = this.checked;
+      node.classList.toggle("off", !this.checked);
+      update();
+    });
+    node.querySelector(".price").addEventListener("input", function () {
+      custom[index].price = Math.max(0, parseFloat(this.value) || 0);
+      update();
+    });
+    node.querySelector(".usage").addEventListener("change", function () {
+      custom[index].usage = this.value;
+      update();
+    });
+
+    wrap.appendChild(node);
+    el("customGroup").hidden = false;
+  }
+
+  function refreshCustom() {
+    el("customRows").innerHTML = "";
+    custom.forEach(function (c, i) { addCustomRow(c, i); });
+  }
+
+  function init() {
+    load();
+    buildGroups();
+    refreshCustom();
+    update();
+
+    el("clearAll").addEventListener("click", function () {
+      Object.keys(state).forEach(function (k) { state[k].checked = false; });
+      custom = [];
+      document.querySelectorAll(".item .cb").forEach(function (cb) { cb.checked = false; });
+      document.querySelectorAll(".item").forEach(function (r) { r.classList.add("off"); });
+      refreshCustom();
+      update();
+    });
+
+    el("addItem").addEventListener("click", function () {
+      var name = el("addName").value.trim();
+      var price = Math.max(0, parseFloat(el("addPrice").value) || 0);
+      if (!name) { el("addName").focus(); return; }
+      custom.push({ name: name.slice(0, 40), price: price, usage: "daily", checked: true });
+      refreshCustom();
+      el("addName").value = "";
+      el("addPrice").value = "";
+      update();
+    });
+
+    el("addPrice").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") el("addItem").click();
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+
+  // 노출용: 계산 로직을 그대로 검사할 수 있게 열어 둡니다.
+  window.__sepik = { compute: function () { return SepikCalc.compute(allRows()); }, state: state };
+})();
+</script>
+</body>
+</html>

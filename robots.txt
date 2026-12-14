@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://savejeongpick-boop.github.io/content-studio/sitemap.xml
