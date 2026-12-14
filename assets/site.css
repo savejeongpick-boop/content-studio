@@ -103,7 +103,7 @@ ul,ol{margin:0;padding-left:1.15em}
   .item{grid-template-columns:auto minmax(0,1fr) 92px;grid-template-areas:"cb nm nm" ". pz us";row-gap:6px;padding:11px 16px}
   .item input[type=checkbox]{grid-area:cb}
   .item label.nm{grid-area:nm}
-  .pz{grid-area:pz;justify-content:flex-start}
+  .pz{grid-area:pz;justify-content:flex-end}
   .item select{grid-area:us}
   .group-title{padding:13px 16px 8px}
   .tool-head{padding:16px}.tool-actions{width:100%}
