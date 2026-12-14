@@ -92,10 +92,10 @@ ul,ol{margin:0;padding-left:1.15em}
 .item input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .item label.nm{font-size:14.5px;font-weight:550;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
 .item .flag{font-size:10.5px;font-weight:650;letter-spacing:.02em;color:var(--warn);background:var(--warn-s);border-radius:5px;padding:1px 6px}
-.pz{display:flex;align-items:center;gap:5px;justify-content:flex-end}
-.pz input{width:78px;text-align:right;font:inherit;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink);border:1px solid transparent;background:#f7f5ef;border-radius:7px;padding:5px 7px}
-.pz input:hover{border-color:var(--line2)}
-.pz input:focus{outline:none;border-color:var(--accent);background:#fff}
+.pz{display:flex;align-items:center;gap:2px;justify-content:flex-end;background:#f7f5ef;border:1px solid transparent;border-radius:7px;padding:0 7px}
+.pz:focus-within{background:#fff;border-color:var(--accent)}
+.pz input{width:64px;text-align:right;font:inherit;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink);border:0;background:transparent;padding:6px 0}
+.pz input:focus{outline:none}
 .pz span{font-size:12px;color:var(--mut)}
 .item select{font:inherit;font-size:13px;color:var(--ink);background:#f7f5ef;border:1px solid transparent;border-radius:7px;padding:5px 6px;width:100%;cursor:pointer}
 .item select:focus{outline:none;border-color:var(--accent);background:#fff}
