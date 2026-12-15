@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e))});addEventListener("unhandledrejection",function(e){window.__errs.push(String(e.reason))});</script>
+<title>Free 2027 9-Color Mandalart Maker — nine goals, one page | Sepik Planning</title>
+<meta name="description" content="Fill in nine goals and their action steps in a 9-color mandalart grid, right in the browser, then save it as a PNG or print it. Free, no sign-up, nothing leaves your device." />
+<link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/mandalart-2027-en/" />
+<link rel="alternate" hreflang="en" href="https://savejeongpick-boop.github.io/content-studio/mandalart-2027-en/" />
+<link rel="alternate" hreflang="ko" href="https://savejeongpick-boop.github.io/content-studio/tools/" />
+<meta name="theme-color" content="#333F52" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Sepik Planning" />
+<meta property="og:title" content="Free 2027 9-Color Mandalart Maker" />
+<meta property="og:description" content="Nine goals, eight steps each, one page. Fill it in the browser and save a PNG or print it." />
+<meta property="og:url" content="https://savejeongpick-boop.github.io/content-studio/mandalart-2027-en/" />
+<meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-mandalart-en.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="en_US" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Free 2027 9-Color Mandalart Maker" />
+<meta name="twitter:description" content="Nine goals, eight steps each, one page. Free, in the browser." />
+<meta name="twitter:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-mandalart-en.png" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="../assets/icon-192.png" />
+<link rel="stylesheet" href="../assets/site.css?v=1" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "2027 9-Color Mandalart Maker",
+      "url": "https://savejeongpick-boop.github.io/content-studio/mandalart-2027-en/",
+      "applicationCategory": "LifestyleApplication",
+      "operatingSystem": "Web",
+      "browserRequirements": "Any modern browser",
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "description": "A free browser tool that turns nine goals and their action steps into a 9-color mandalart grid you can save as an image or print.",
+      "publisher": { "@type": "Organization", "name": "Sepik Planning", "url": "https://savejeongpick.gumroad.com" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Free tools", "item": "https://savejeongpick-boop.github.io/content-studio/tools/" },
+        { "@type": "ListItem", "position": 2, "name": "2027 9-Color Mandalart Maker", "item": "https://savejeongpick-boop.github.io/content-studio/mandalart-2027-en/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is a mandalart?",
+          "acceptedAnswer": { "@type": "Answer", "text": "A mandalart is a 9x9 grid built from nine 3x3 blocks. One goal sits in the middle of each block and eight action steps sit around it. Nine blocks therefore hold nine goals and 72 steps, on a single page." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does anything I type get sent anywhere?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. The grid is drawn in your browser and your text is kept in this browser's local storage so the page remembers it next time. There is no sign-up, no analytics script and no server copy of what you write." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I keep it?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Press Save PNG for a 2400x2400 image you can set as a wallpaper or drop into notes, or press Print for a clean A4 page. Both come from the same grid you see on screen." }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need the paid planner?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. This page is free and stays free. The paid planner adds the 33-page GoodNotes and A4 version with monthly and weekly pages, a 2027 calendar, and the Excel or Google Sheets dashboard that calculates progress for you." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  .mm-wrap{max-width:1180px}
+  .mm-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:32px;align-items:start}
+  @media (max-width:980px){.mm-layout{grid-template-columns:1fr}}
+
+  .mm-editor{display:grid;gap:14px}
+  .mm-block{border:1px solid var(--line2);border-radius:12px;background:#fff;overflow:hidden}
+  .mm-head{display:flex;align-items:center;gap:10px;padding:9px 12px;color:#fff}
+  .mm-dot{width:10px;height:10px;border-radius:3px;background:rgba(255,255,255,.85);flex:none}
+  .mm-no{font-size:12px;font-weight:700;letter-spacing:.08em;opacity:.9;flex:none}
+  .mm-theme{flex:1;min-width:0;background:transparent;border:0;color:#fff;font:inherit;font-size:14px;font-weight:600;padding:2px 0}
+  .mm-theme:focus{outline:2px solid rgba(255,255,255,.7);outline-offset:2px;border-radius:4px}
+  .mm-body{padding:10px 12px 12px}
+  .mm-goal{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line2);border-radius:8px;
+    padding:9px 11px;font:inherit;font-size:15px;font-weight:600;color:#2C333A;background:#FCFAF4}
+  .mm-goal:focus{outline:2px solid #333F52;outline-offset:1px}
+  .mm-steps{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .mm-steps input{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--line2);
+    padding:5px 2px;font:inherit;font-size:13px;color:#3b434b;background:transparent}
+  .mm-steps input:focus{outline:0;border-bottom-color:#333F52}
+  @media (max-width:520px){.mm-steps{grid-template-columns:1fr}}
+
+  .mm-side{position:sticky;top:16px}
+  .mm-card{border:1px solid var(--line2);border-radius:14px;background:#FAF6ED;padding:16px}
+  .mm-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:1px;background:#DCD1BD;
+    border:1px solid #333F52;border-radius:6px;overflow:hidden;aspect-ratio:1/1}
+  .mm-cell{background:#fff;display:flex;align-items:center;justify-content:center;text-align:center;
+    padding:3px;font-size:10.5px;line-height:1.2;color:#2C333A;overflow:hidden;word-break:break-word}
+  .mm-cell.center{color:#fff;font-weight:700;font-size:11px}
+  .mm-cell b{font-weight:600}
+  .mm-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .mm-tools .btn,.mm-tools .btn-ghost{font-size:13px;padding:9px 14px}
+  .mm-hint{margin:10px 0 0;font-size:12.5px;color:var(--mut);line-height:1.5}
+  .mm-name{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--line2);background:transparent;
+    font:inherit;font-size:13px;padding:4px 0;margin-bottom:10px;color:#2C333A}
+  .mm-name:focus{outline:0;border-bottom-color:#333F52}
+  .mm-legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;font-size:11.5px;color:var(--mut)}
+  .mm-legend span{display:inline-flex;align-items:center;gap:4px}
+  .mm-legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .mm-cta{border-left:3px solid #333F52;padding:2px 0 2px 14px;margin-top:16px;font-size:13.5px;color:#3b434b}
+  .mm-cta a{color:#333F52;font-weight:600}
+  @media print{
+    .site-head,.site-foot,.mm-tools,.mm-hint,.mm-cta,.mm-editor,.sect,.hero .lead,.hero .facts{display:none!important}
+    .mm-side{position:static}
+    .mm-layout{display:block}
+    .mm-card{border:0;padding:0;background:#fff}
+    .mm-grid{width:100%;max-width:190mm;margin:0 auto}
+    body{background:#fff}
+  }
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="../tools/">
+      <span class="mark">S</span>
+      <b>Sepik Planning</b><span>Free tools</span>
+    </a>
+    <nav class="head-nav">
+      <a href="../tools/">All tools</a>
+      <a href="../leave-2027/">Leave planner</a>
+      <a class="cta-mini" href="https://savejeongpick.gumroad.com/l/mandalart-2027?utm_source=githubpages&amp;utm_medium=nav&amp;utm_campaign=mandalart-en-launch">The full planner</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap mm-wrap">
+    <span class="kicker">Goal planner · free · 2027</span>
+    <h1>Nine goals.<br />One page.</h1>
+    <p class="lead">A mandalart puts one goal in the middle of each of nine blocks and eight action steps around it. That is nine goals and 72 steps you can see at once. Write them here, then save the page as an image or print it. Nothing is sent anywhere.</p>
+    <div class="facts">
+      <span class="fact"><i></i>Stays in your browser</span>
+      <span class="fact"><i></i>No sign-up</span>
+      <span class="fact"><i></i>PNG or print</span>
+      <span class="fact"><i></i>72 steps</span>
+    </div>
+  </div>
+</section>
+
+<div class="wrap mm-wrap">
+<div class="mm-layout">
+
+  <section class="mm-editor" aria-label="Your nine goals">
+    <div id="blocks"></div>
+  </section>
+
+  <aside class="mm-side">
+    <div class="mm-card">
+      <input class="mm-name" id="ownerName" type="text" maxlength="24" placeholder="Name on the page (optional)" aria-label="Name to print on the page" />
+      <div class="mm-grid" id="grid" aria-live="polite" aria-label="Your mandalart grid"></div>
+      <div class="mm-tools">
+        <button class="btn" type="button" id="savePng">Save PNG</button>
+        <button class="btn-ghost" type="button" id="printBtn">Print A4</button>
+        <button class="btn-ghost" type="button" id="fillExample">Fill example</button>
+        <button class="btn-ghost" type="button" id="clearAll">Clear all</button>
+      </div>
+      <p class="mm-hint">Your entries stay in this browser and come back next time you open the page. Clearing your browser data clears them too.</p>
+      <div class="mm-legend" id="legend"></div>
+      <p class="mm-cta">This free grid stops at the map. The <strong>2027 9-Color Mandalart Planner</strong> ($7) turns it into a year: a 33-page GoodNotes and A4 planner with a page per block, twelve monthly logs, weekly rows and the 2027 calendar, plus an Excel and Google Sheets dashboard that calculates progress as you tick things off. <a href="https://savejeongpick.gumroad.com/l/mandalart-2027?utm_source=githubpages&amp;utm_medium=tool&amp;utm_campaign=mandalart-en-launch">See what is inside</a></p>
+    </div>
+  </aside>
+
+</div>
+</div>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>How a mandalart works</h2>
+    <p class="sub">It is one page, so a year that is going well looks different from one that is not. That is the point.</p>
+    <div class="steps">
+      <div class="step">
+        <h3>Nine areas, not ninety</h3>
+        <p>Work, family, health, money, learning, mind, people, home — plus the one goal that outranks the rest. Nine is small enough to hold in your head and wide enough to cover a life.</p>
+      </div>
+      <div class="step">
+        <h3>The middle sets the direction</h3>
+        <p>Each block has one goal in its dark center box. If you cannot say it in one line with a number in it, it is not a goal yet.</p>
+      </div>
+      <div class="step">
+        <h3>The eight around it are the work</h3>
+        <p>Action steps are what actually happens on a Tuesday. Eight is enough to make progress visible and few enough to keep on one page.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>What this page does and does not do</h2>
+    <div class="cols">
+      <div class="box">
+        <h3>Free, and private</h3>
+        <p>Everything is drawn by your own browser. There is no account, no card, no analytics script, and no copy of your goals on a server. The page remembers your text locally so you can close it and come back.</p>
+      </div>
+      <div class="box">
+        <h3>An image, not an app</h3>
+        <p>Save PNG gives you a 2400×2400 image; Print gives you one clean A4 page. What it does not do is track progress, count completions or remind you — that is what the spreadsheet and the planner below are for.</p>
+      </div>
+      <div class="box">
+        <h3>Yours to change</h3>
+        <p>The nine colors are a sorting aid, not a rule. Rename any area by tapping its name. If your year is lopsided, fill five boxes in one block and leave the rest light.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sect">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div class="faq">
+      <div>
+        <h3>What is a mandalart?</h3>
+        <p>A 9×9 grid built from nine 3×3 blocks. One goal sits in the middle of each block and eight action steps sit around it, so nine blocks hold nine goals and 72 steps on a single page.</p>
+      </div>
+      <div>
+        <h3>Does anything I type get sent anywhere?</h3>
+        <p>No. The grid is drawn in your browser and your text is kept in this browser's local storage so the page remembers it next time. There is no sign-up, no analytics script and no server copy.</p>
+      </div>
+      <div>
+        <h3>How do I keep it?</h3>
+        <p>Press Save PNG for a 2400×2400 image you can set as a wallpaper or drop into notes, or press Print for a clean A4 page. Both come from the grid you see on screen.</p>
+      </div>
+      <div>
+        <h3>Do I need the paid planner?</h3>
+        <p>No. This page is free and stays free. The paid planner adds the printable 33-page planner with monthly and weekly pages, the 2027 calendar, a filled example, and the Excel or Google Sheets dashboard that calculates progress for you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="grid">
+      <div>
+        <h4>Sepik Planning</h4>
+        <p>Free tools for a year that is easier to see. The paid planners go deeper.</p>
+        <p style="margin-top:8px"><a href="mailto:savejeong.pick@gmail.com">savejeong.pick@gmail.com</a></p>
+      </div>
+      <div>
+        <h4>Free tools</h4>
+        <ul>
+          <li><a href="../leave-2027/">2027 leave planner (KR)</a></li>
+          <li><a href="../sub-cut/">Subscription leak estimator (EN)</a></li>
+          <li><a href="../mandalart-2027-en/">9-Color Mandalart maker (EN)</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>More</h4>
+        <ul>
+          <li><a href="https://savejeongpick.gumroad.com/l/mandalart-2027?utm_source=githubpages&amp;utm_medium=footer&amp;utm_campaign=mandalart-en-launch">2027 Mandalart Planner ($7)</a></li>
+          <li><a href="https://savejeongpick.gumroad.com">All products on Gumroad</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="disclaimer">
+      This page is a grid and a text field. It does not give financial, medical or legal advice, and it does not store anything on a server. Your entries stay in this browser.
+      <br />© 2026 Sepik Planning
+    </p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var BLOCKS = [
+    {no:1,name:"Olive",theme:"Work & Career",strong:"#8A8F62",light:"#EEEFDF"},
+    {no:2,name:"Dusty Rose",theme:"Family",strong:"#B08086",light:"#F6E9E8"},
+    {no:3,name:"Terracotta",theme:"Health",strong:"#BE7B5E",light:"#F8E9E1"},
+    {no:4,name:"Mustard",theme:"Money",strong:"#BC9748",light:"#F7EFD9"},
+    {no:5,name:"Slate",theme:"2027 Center",strong:"#333F52",light:"#E3E6EC"},
+    {no:6,name:"Sky",theme:"Learning",strong:"#6D8FA8",light:"#E7EEF3"},
+    {no:7,name:"Lavender",theme:"Mind",strong:"#857DA0",light:"#EDEAF4"},
+    {no:8,name:"Sage Mint",theme:"People",strong:"#5E8E84",light:"#E2EFEA"},
+    {no:9,name:"Camel",theme:"Home",strong:"#A9855A",light:"#F4ECDE"}
+  ];
+  var KEY = "sepik.mandalart.2027.en.v1";
+  var EXAMPLE = [
+    ["Meet 120 clients",["30 referred clients","120 client meetings","60 proposals sent","24 new contracts","200 follow-up notes","20 meeting write-ups","4 workshops attended","12 monthly reviews"]],
+    ["Dinner together 3x a week",["156 dinners together","24 weekend outings","100 bedtime stories","52 calls to my parents","2 family trips","6 birthdays celebrated","12 family photos","12 monthly check-ins"]],
+    ["72 kg to 65 kg",["4 workouts a week","250 days of 8,000 steps","300 protein-rich meals","300 days of 2 L water","200 nights asleep by 11","1 annual checkup","48 weeks, one drink max","52 weigh-ins logged"]],
+    ["12 months of runway",["12 automatic transfers","12 fixed-cost reviews","6 subscriptions cancelled","12 months of side income","300 days of spending log","4 insurance reviews","12 statement checks","1 tax file ready"]],
+    ["SEPIK, $500 a month",["3 digital products live","150 posts (3 a week)","100 short videos","100 social posts","12 sales page reviews","30 reviews collected","52 revenue checks","100 support replies"]],
+    ["24 books, 12 notes",["300 days of 30-min reading","12 book notes","2 online courses","1 certification","150 study sessions","6 live workshops","52 note cleanups","12 ideas put to work"]],
+    ["Ten quiet minutes a day",["200 meditations","300 gratitude entries","52 solo walks","100 phone-free hours","12 essays read","200 quiet prayers","52 Sundays at church","100 kind notes to myself"]],
+    ["100 real conversations",["50 friends met","100 thank-you notes","24 volunteer shifts","24 gatherings joined","100 talks I started","24 birthdays remembered","12 letters or gifts","50 talks written down"]],
+    ["A home that runs itself",["300 calm mornings","100 tidy-ups","300 sinks cleared","200 loads of laundry","12 deep cleans","48 planned grocery runs","4 car services","12 boxes let go"]]
+  ];
+
+  var state = load();
+  var editor = document.getElementById("blocks");
+  var grid = document.getElementById("grid");
+  var legend = document.getElementById("legend");
+  var nameInput = document.getElementById("ownerName");
+
+  function blank(){
+    return BLOCKS.map(function(b){
+      return {theme:b.theme, goal:"", steps:["","","","","","","",""]};
+    });
+  }
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(!raw) return {name:"",blocks:blank()};
+      var o = JSON.parse(raw);
+      var base = blank();
+      if(o && o.blocks && o.blocks.length === 9){
+        o.blocks.forEach(function(b,i){
+          if(!b) return;
+          base[i].theme = typeof b.theme === "string" && b.theme ? b.theme : base[i].theme;
+          base[i].goal = typeof b.goal === "string" ? b.goal : "";
+          if(b.steps && b.steps.length === 8){
+            base[i].steps = b.steps.map(function(s){ return typeof s === "string" ? s : ""; });
+          }
+        });
+      }
+      return {name:(o && typeof o.name === "string") ? o.name : "", blocks:base};
+    }catch(e){ return {name:"",blocks:blank()}; }
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  function buildEditor(){
+    editor.innerHTML = "";
+    state.blocks.forEach(function(blk,i){
+      var meta = BLOCKS[i];
+      var sec = document.createElement("section");
+      sec.className = "mm-block";
+
+      var head = document.createElement("div");
+      head.className = "mm-head";
+      head.style.background = meta.strong;
+      head.innerHTML = '<span class="mm-dot"></span><span class="mm-no">BLOCK ' + meta.no + '</span>';
+      var theme = document.createElement("input");
+      theme.className = "mm-theme";
+      theme.type = "text";
+      theme.maxLength = 28;
+      theme.value = blk.theme;
+      theme.setAttribute("aria-label", "Name of block " + meta.no);
+      theme.addEventListener("input", function(){
+        state.blocks[i].theme = theme.value;
+        render(); save();
+      });
+      head.appendChild(theme);
+      sec.appendChild(head);
+
+      var body = document.createElement("div");
+      body.className = "mm-body";
+      var goal = document.createElement("input");
+      goal.className = "mm-goal";
+      goal.type = "text";
+      goal.maxLength = 60;
+      goal.placeholder = "The one goal for this block";
+      goal.value = blk.goal;
+      goal.setAttribute("aria-label", "Core goal for block " + meta.no);
+      goal.addEventListener("input", function(){
+        state.blocks[i].goal = goal.value;
+        render(); save();
+      });
+      body.appendChild(goal);
+
+      var steps = document.createElement("div");
+      steps.className = "mm-steps";
+      for(var k=0;k<8;k++){
+        (function(k){
+          var inp = document.createElement("input");
+          inp.type = "text";
+          inp.maxLength = 34;
+          inp.placeholder = "Step " + (k+1);
+          inp.value = blk.steps[k];
+          inp.setAttribute("aria-label", "Step " + (k+1) + " of block " + meta.no);
+          inp.addEventListener("input", function(){
+            state.blocks[i].steps[k] = inp.value;
+            render(); save();
+          });
+          steps.appendChild(inp);
+        })(k);
+      }
+      body.appendChild(steps);
+      sec.appendChild(body);
+      editor.appendChild(sec);
+    });
+  }
+
+  function buildGrid(){
+    grid.innerHTML = "";
+    var order = [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]];
+    BLOCKS.forEach(function(meta,bi){
+      var br = Math.floor(bi/3), bc = bi%3;
+      var blk = state.blocks[bi];
+      order.forEach(function(pos,idx){
+        var r = br*3 + pos[0], c = bc*3 + pos[1];
+        var cell = document.createElement("div");
+        cell.className = "mm-cell";
+        cell.style.gridRow = String(r+1);
+        cell.style.gridColumn = String(c+1);
+        cell.style.background = meta.light;
+        if(idx === 4){
+          cell.className += " center";
+          cell.style.background = meta.strong;
+          cell.dataset.kind = "goal";
+          cell.dataset.block = String(bi);
+        } else {
+          var k = idx > 4 ? idx-1 : idx;
+          cell.dataset.kind = "step";
+          cell.dataset.block = String(bi);
+          cell.dataset.step = String(k);
+        }
+        grid.appendChild(cell);
+      });
+    });
+  }
+
+  function render(){
+    var cells = grid.children;
+    for(var i=0;i<cells.length;i++){
+      var cell = cells[i];
+      var bi = parseInt(cell.dataset.block,10);
+      var blk = state.blocks[bi], meta = BLOCKS[bi];
+      if(cell.dataset.kind === "goal"){
+        cell.textContent = blk.goal.trim() || meta.theme;
+      } else {
+        var s = blk.steps[parseInt(cell.dataset.step,10)] || "";
+        cell.textContent = s.trim();
+      }
+    }
+    legend.innerHTML = BLOCKS.map(function(b){
+      return '<span><i style="background:' + b.strong + '"></i>' + b.no + " " + b.name + "</span>";
+    }).join("");
+  }
+
+  function fillExample(){
+    state.blocks = BLOCKS.map(function(b,i){
+      return {theme:b.theme, goal:EXAMPLE[i][0], steps:EXAMPLE[i][1].slice()};
+    });
+    if(!nameInput.value) nameInput.value = "2027";
+    state.name = nameInput.value;
+    buildEditor(); var inputs = editor.querySelectorAll(".mm-goal");
+    render(); save();
+  }
+
+  function clearAll(){
+    if(!confirm("Clear every goal and step on this page?")) return;
+    state = {name:"", blocks:blank()};
+    nameInput.value = "";
+    buildEditor(); render(); save();
+  }
+
+  /* ---------- image export ---------- */
+  function wrapLines(ctx, text, maxWidth){
+    var words = String(text).split(/\s+/).filter(Boolean);
+    var lines = [], line = "";
+    for(var i=0;i<words.length;i++){
+      var trial = line ? line + " " + words[i] : words[i];
+      if(ctx.measureText(trial).width <= maxWidth || !line){ line = trial; }
+      else { lines.push(line); line = words[i]; }
+    }
+    if(line) lines.push(line);
+    return lines;
+  }
+
+  function drawSquare(px, mode){
+    var S = 2400;
+    var c = document.createElement("canvas");
+    c.width = c.height = S;
+    var ctx = c.getContext("2d");
+    ctx.fillStyle = "#FAF6ED";
+    ctx.fillRect(0,0,S,S);
+
+    var pad = 96, head = 250, foot = 130;
+    var gridW = S - pad*2;
+    var cell = gridW/9;
+    var top = head;
+
+    ctx.fillStyle = "#333F52";
+    ctx.font = "500 30px Helvetica, Arial, sans-serif";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("SEPIK", pad, 96);
+    ctx.fillStyle = "#2C333A";
+    ctx.font = "600 62px Georgia, 'Times New Roman', serif";
+    ctx.fillText("2027 9-Color Mandalart", pad, 168);
+    ctx.fillStyle = "#55606B";
+    ctx.font = "400 26px Helvetica, Arial, sans-serif";
+    var nm = (state.name || "").trim();
+    ctx.fillText(nm ? ("Nine goals, 72 steps · " + nm) : "Nine goals, 72 steps, one page", pad, 212);
+
+    var order = [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]];
+    BLOCKS.forEach(function(meta,bi){
+      var br = Math.floor(bi/3), bc = bi%3;
+      var blk = state.blocks[bi];
+      order.forEach(function(pos,idx){
+        var x = pad + (bc*3 + pos[1])*cell;
+        var y = top + (br*3 + pos[0])*cell;
+        var isCenter = (idx === 4);
+        ctx.fillStyle = isCenter ? meta.strong : meta.light;
+        ctx.fillRect(x, y, cell, cell);
+        ctx.strokeStyle = "rgba(44,51,58,0.14)";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x, y, cell, cell);
+
+        var text = isCenter
+          ? (blk.goal.trim() || meta.theme)
+          : (blk.steps[idx > 4 ? idx-1 : idx] || "");
+        if(!text) return;
+
+        var fs = isCenter ? 26 : 23;
+        var maxW = cell - 26;
+        ctx.font = (isCenter ? "600 " : "400 ") + fs + "px Helvetica, Arial, sans-serif";
+        var lines = wrapLines(ctx, text, maxW);
+        var maxLines = isCenter ? 4 : 3;
+        if(lines.length > maxLines){
+          lines = lines.slice(0, maxLines);
+          lines[maxLines-1] = lines[maxLines-1].replace(/\s+\S*$/,"") + "…";
+        }
+        var lh = fs*1.22;
+        var startY = y + cell/2 - (lines.length-1)*lh/2 + fs*0.36;
+        ctx.fillStyle = isCenter ? "#FFFFFF" : "#2C333A";
+        ctx.textAlign = "center";
+        for(var li=0; li<lines.length; li++){
+          ctx.fillText(lines[li], x + cell/2, startY + li*lh);
+        }
+        ctx.textAlign = "left";
+      });
+      var bx = pad + bc*3*cell, by = top + br*3*cell;
+      ctx.strokeStyle = meta.strong;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bx, by, cell*3, cell*3);
+    });
+
+    ctx.strokeStyle = "#333F52";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(pad, top, gridW, gridW);
+
+    ctx.fillStyle = "#8C8676";
+    ctx.font = "400 22px Helvetica, Arial, sans-serif";
+    ctx.fillText("SEPIK · Sepik Planning · free map made in the browser", pad, S - 56);
+    ctx.textAlign = "right";
+    ctx.fillText("2027", S - pad, S - 56);
+    ctx.textAlign = "left";
+    return c;
+  }
+
+  function savePng(){
+    var c = drawSquare();
+    var a = document.createElement("a");
+    a.download = "2027-9-color-mandalart.png";
+    a.href = c.toDataURL("image/png");
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  nameInput.value = state.name || "";
+  nameInput.addEventListener("input", function(){ state.name = nameInput.value; save(); });
+
+  buildEditor();
+  buildGrid();
+  render();
+  legend.innerHTML = BLOCKS.map(function(b){
+    return '<span><i style="background:' + b.strong + '"></i>' + b.no + " " + b.name + "</span>";
+  }).join("");
+
+  document.getElementById("savePng").addEventListener("click", savePng);
+  document.getElementById("printBtn").addEventListener("click", function(){ window.print(); });
+  document.getElementById("fillExample").addEventListener("click", fillExample);
+  document.getElementById("clearAll").addEventListener("click", clearAll);
+})();
+</script>
+
+</body>
+</html>
