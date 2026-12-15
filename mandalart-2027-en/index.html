@@ -80,7 +80,7 @@
 </script>
 <style>
   .mm-wrap{max-width:1180px}
-  .mm-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:32px;align-items:start}
+  .mm-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,500px);gap:32px;align-items:start}
   @media (max-width:980px){.mm-layout{grid-template-columns:1fr}}
 
   .mm-editor{display:grid;gap:14px}
@@ -102,14 +102,17 @@
 
   .mm-side{position:sticky;top:16px}
   .mm-card{border:1px solid var(--line2);border-radius:14px;background:#FAF6ED;padding:16px}
-  .mm-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:1px;background:#DCD1BD;
-    border:1px solid #333F52;border-radius:6px;overflow:hidden;aspect-ratio:1/1}
+  .mm-frame{position:relative;width:100%;overflow:hidden}
+  .mm-grid{display:grid;grid-template-columns:repeat(9,64px);grid-template-rows:repeat(9,64px);gap:1px;
+    background:#DCD1BD;border:1px solid #333F52;border-radius:6px;overflow:hidden;
+    width:578px;height:578px;transform-origin:top left}
   .mm-cell{background:#fff;display:flex;align-items:center;justify-content:center;text-align:center;
-    padding:3px;font-size:10.5px;line-height:1.2;color:#2C333A;overflow:hidden;word-break:break-word}
-  .mm-cell.center{color:#fff;font-weight:700;font-size:11px}
+    padding:4px;font-size:10px;line-height:1.15;color:#2C333A;overflow:hidden;
+    word-break:break-word;hyphens:auto}
+  .mm-cell.center{color:#fff;font-weight:700;font-size:10.5px}
   .mm-cell b{font-weight:600}
   .mm-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-  .mm-tools .btn,.mm-tools .btn-ghost{font-size:13px;padding:9px 14px}
+  .mm-tools .btn,.mm-tools .btn-ghost{font-size:13px;padding:9px 14px;width:auto}
   .mm-hint{margin:10px 0 0;font-size:12.5px;color:var(--mut);line-height:1.5}
   .mm-name{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--line2);background:transparent;
     font:inherit;font-size:13px;padding:4px 0;margin-bottom:10px;color:#2C333A}
@@ -124,7 +127,11 @@
     .mm-side{position:static}
     .mm-layout{display:block}
     .mm-card{border:0;padding:0;background:#fff}
-    .mm-grid{width:100%;max-width:190mm;margin:0 auto}
+    .mm-frame{height:auto!important;overflow:visible}
+    .mm-grid{transform:none!important;width:190mm;height:190mm;
+      grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);margin:0 auto}
+    .mm-cell{font-size:11.5px}
+    .mm-cell.center{font-size:12px}
     body{background:#fff}
   }
 </style>
@@ -170,7 +177,7 @@
   <aside class="mm-side">
     <div class="mm-card">
       <input class="mm-name" id="ownerName" type="text" maxlength="24" placeholder="Name on the page (optional)" aria-label="Name to print on the page" />
-      <div class="mm-grid" id="grid" aria-live="polite" aria-label="Your mandalart grid"></div>
+      <div class="mm-frame" id="frame"><div class="mm-grid" id="grid" aria-live="polite" aria-label="Your mandalart grid"></div></div>
       <div class="mm-tools">
         <button class="btn" type="button" id="savePng">Save PNG</button>
         <button class="btn-ghost" type="button" id="printBtn">Print A4</button>
@@ -311,8 +318,18 @@
   ];
 
   var state = load();
+  function fitGrid(){
+    if(!frame || !grid) return;
+    var w = frame.clientWidth || 0;
+    if(!w) return;
+    var scale = Math.min(1, w / 578);
+    grid.style.transform = "scale(" + scale + ")";
+    frame.style.height = (578 * scale) + "px";
+  }
+  window.addEventListener("resize", fitGrid);
   var editor = document.getElementById("blocks");
   var grid = document.getElementById("grid");
+  var frame = document.getElementById("frame");
   var legend = document.getElementById("legend");
   var nameInput = document.getElementById("ownerName");
 
@@ -442,10 +459,13 @@
       var bi = parseInt(cell.dataset.block,10);
       var blk = state.blocks[bi], meta = BLOCKS[bi];
       if(cell.dataset.kind === "goal"){
-        cell.textContent = blk.goal.trim() || meta.theme;
+        var g = blk.goal.trim() || meta.theme;
+        cell.textContent = g;
+        cell.title = g;
       } else {
-        var s = blk.steps[parseInt(cell.dataset.step,10)] || "";
-        cell.textContent = s.trim();
+        var s = (blk.steps[parseInt(cell.dataset.step,10)] || "").trim();
+        cell.textContent = s;
+        cell.title = s;
       }
     }
     legend.innerHTML = BLOCKS.map(function(b){
@@ -584,6 +604,7 @@
     return '<span><i style="background:' + b.strong + '"></i>' + b.no + " " + b.name + "</span>";
   }).join("");
 
+  fitGrid();
   document.getElementById("savePng").addEventListener("click", savePng);
   document.getElementById("printBtn").addEventListener("click", function(){ window.print(); });
   document.getElementById("fillExample").addEventListener("click", fillExample);
