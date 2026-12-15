@@ -122,6 +122,15 @@
   .mm-legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
   .mm-cta{border-left:3px solid #333F52;padding:2px 0 2px 14px;margin-top:16px;font-size:13.5px;color:#3b434b}
   .mm-cta a{color:#333F52;font-weight:600}
+  .mm-viewer{position:fixed;inset:0;background:rgba(30,26,20,.72);display:none;
+    align-items:flex-start;justify-content:center;padding:24px;overflow:auto;z-index:60}
+  .mm-viewer.on{display:flex}
+  .mm-viewer figure{margin:0;max-width:960px;width:100%}
+  .mm-viewer img{width:100%;height:auto;display:block;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .mm-viewer figcaption{display:flex;justify-content:space-between;align-items:center;gap:12px;
+    color:#F6F1E4;font-size:13px;margin-top:10px}
+  .mm-viewer button{background:#FAF6ED;color:#333F52;border:0;border-radius:8px;padding:8px 14px;
+    font:inherit;font-size:13px;cursor:pointer}
   @media print{
     .site-head,.site-foot,.mm-tools,.mm-hint,.mm-cta,.mm-editor,.sect,.hero .lead,.hero .facts{display:none!important}
     .mm-side{position:static}
@@ -180,6 +189,7 @@
       <div class="mm-frame" id="frame"><div class="mm-grid" id="grid" aria-live="polite" aria-label="Your mandalart grid"></div></div>
       <div class="mm-tools">
         <button class="btn" type="button" id="savePng">Save PNG</button>
+        <button class="btn-ghost" type="button" id="viewFull">View full size</button>
         <button class="btn-ghost" type="button" id="printBtn">Print A4</button>
         <button class="btn-ghost" type="button" id="fillExample">Fill example</button>
         <button class="btn-ghost" type="button" id="clearAll">Clear all</button>
@@ -258,6 +268,16 @@
   </div>
 </section>
 </main>
+
+<div class="mm-viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Full size preview">
+  <figure>
+    <img id="viewerImg" alt="Your mandalart page at full size" />
+    <figcaption>
+      <span>This is exactly the image Save PNG gives you.</span>
+      <button type="button" id="closeViewer">Close</button>
+    </figcaption>
+  </figure>
+</div>
 
 <footer class="site-foot">
   <div class="wrap">
@@ -603,6 +623,18 @@
   legend.innerHTML = BLOCKS.map(function(b){
     return '<span><i style="background:' + b.strong + '"></i>' + b.no + " " + b.name + "</span>";
   }).join("");
+
+  var viewer = document.getElementById("viewer");
+  var viewerImg = document.getElementById("viewerImg");
+  function openViewer(){
+    viewerImg.src = drawSquare().toDataURL("image/png");
+    viewer.classList.add("on");
+  }
+  function closeViewer(){ viewer.classList.remove("on"); }
+  document.getElementById("viewFull").addEventListener("click", openViewer);
+  document.getElementById("closeViewer").addEventListener("click", closeViewer);
+  viewer.addEventListener("click", function(e){ if(e.target === viewer) closeViewer(); });
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeViewer(); });
 
   fitGrid();
   document.getElementById("savePng").addEventListener("click", savePng);
