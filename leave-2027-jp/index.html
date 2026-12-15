@@ -191,6 +191,40 @@ table.ht td{font-size:13px;font-weight:700}
 .toplink span{font-size:12.5px;color:var(--slate2);line-height:1.6}
 .toplink b{font-size:12.5px;font-weight:800;color:var(--clay);white-space:nowrap}
 .toplink:active{transform:translateY(1px)}
+/* オフライン版：プラン保存・印刷 */
+.savebtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;
+  font-weight:700;color:var(--slate2);cursor:pointer;font-family:inherit;white-space:nowrap;align-self:center}
+.savebtn:active{transform:translateY(1px)}
+.savebtn.done{background:var(--sage-soft);border-color:#CBD8C6;color:var(--sage)}
+.planrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:13px}
+.planrow:last-child{border-bottom:0}
+.planrow .p1{flex:1;min-width:0;font-weight:700}
+.planrow .p1 small{display:block;font-size:11.5px;color:var(--slate2);font-weight:500}
+.planrow .p2{font-weight:800;white-space:nowrap}
+.planrow .del{border:0;background:transparent;color:#B4766A;font-size:12px;cursor:pointer;font-family:inherit;padding:4px}
+.planempty{font-size:12.5px;color:var(--slate2);line-height:1.8}
+.printbtn{display:flex;align-items:center;justify-content:center;background:var(--slate);color:#FFF9EE;
+  border:0;border-radius:12px;padding:13px;font-weight:800;font-size:14px;font-family:inherit;cursor:pointer;width:100%;margin-top:12px}
+#printsheet{display:none}
+@media print{
+  html.offline body>*:not(#printsheet){display:none!important}
+  html.offline #printsheet{display:block!important;color:#2C3941;font-size:11pt;padding:14mm 12mm}
+  html.offline #printsheet h1{font-size:18pt;margin:0 0 3mm}
+  html.offline #printsheet .ps-sub{font-size:9pt;color:#5B6B75;margin-bottom:5mm}
+  html.offline #printsheet table{width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:6mm}
+  html.offline #printsheet th{background:#F6EFE1;font-size:8.5pt;text-align:left;padding:2mm}
+  html.offline #printsheet td{padding:2.2mm;border-bottom:.4pt solid #E7DECB}
+  html.offline #printsheet .pcal{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm}
+  html.offline #printsheet .pmon{border:.5pt solid #DDD3C1;border-radius:1.5mm;padding:1.6mm}
+  html.offline #printsheet .pmon h5{font-size:8pt;margin:0 0 1mm}
+  html.offline #printsheet .pmon .pg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:6.4pt}
+  html.offline #printsheet .pmon .pg i{font-style:normal;color:#A9A091;font-size:5.6pt}
+  html.offline #printsheet .pmon .pg .d{padding:.3mm 0;border-radius:.6mm}
+  html.offline #printsheet .pmon .pg .h{background:#F6E9D6;font-weight:700}
+  html.offline #printsheet .pmon .pg .s{color:#B4766A}
+  html.offline #printsheet .pmon .pg .p{background:#2C3941;color:#FFF9EE;font-weight:700}
+  html.offline #printsheet .pmon .pg .e{visibility:hidden}
+}
 .foot{font-size:11.5px;color:#9AA3A8;line-height:1.9;margin-top:24px;text-align:center}
 @media(max-width:520px){
   h1{font-size:24px}
@@ -330,7 +364,15 @@ table.ht td{font-size:13px;font-weight:700}
     このページは計算の目安です。有給の付与日数と取得できる日は、勤務先の就業規則と人事の判断によります。
   </div>
 
+  <section class="card" id="plansec" hidden>
+    <h2>保存した予定</h2>
+    <p class="sub">「＋予定に入れる」で保存すると、ここに溜まります。A4で印刷して、そのまま申請に使えます。</p>
+    <div id="planlist"></div>
+    <button class="printbtn" id="printbtn">保存した予定をA4で印刷する</button>
+  </section>
+
 </div>
+<div id="printsheet"></div>
 <script>
 /* 2027年（令和9年）日本の祝日・有給休暇 連休計算エンジン
    出典：内閣府「国民の祝日」（令和9年）／国立天文台「暦要項 令和9年(2027)」
@@ -583,6 +625,8 @@ table.ht td{font-size:13px;font-weight:700}
 (function () {
   "use strict";
   var S = window.SepikJP;
+  var OFFLINE = !!window.SEPIK_OFFLINE;
+  var PKEY = "sepik2027jp.plans.v1";
   var state = { leave: 3, obon: false, nenmatsu: false };
 
   function $(id) { return document.getElementById(id); }
@@ -652,6 +696,7 @@ table.ht td{font-size:13px;font-weight:700}
     html += '<div class="meta">' + esc(labelOf(top, o)) + " · 土日祝 " + (top.len - used) + "日 ＋ 有給 " + used + "日";
     if (n > used) html += " ／ 残り " + (n - used) + "日は、下の分けて使うプランか、ほかの連休に足せます";
     html += "</div>";
+    if (OFFLINE) html += saveBtn(top, labelOf(top, o));
     box.innerHTML = html;
 
     renderSplit(o, n);
@@ -695,7 +740,8 @@ table.ht td{font-size:13px;font-weight:700}
       return '<div class="alt"><div class="no">' + (i + 2) + '</div><div class="txt">' +
         '<div class="t1">' + S.fmt(w.s) + " 〜 " + S.fmt(w.e) + "</div>" +
         '<div class="t2">' + esc(labelOf(w, o)) + " · 有給 " + w.cost + "日</div></div>" +
-        '<div class="t3">' + w.len + "連休</div></div>";
+        '<div class="t3">' + w.len + "連休</div>" +
+        (OFFLINE ? saveBtn(w, labelOf(w, o)) : "") + "</div>";
     }).join("");
   }
 
@@ -783,9 +829,114 @@ table.ht td{font-size:13px;font-weight:700}
     });
   }
 
+  /* ---- オフライン版：予定の保存と印刷 ---- */
+  function saveBtn(w, label) {
+    var done = getPlans().some(function (x) { return x.s === w.s && x.e === w.e; });
+    return '<button class="savebtn' + (done ? " done" : "") + '" data-s="' + w.s + '" data-e="' + w.e +
+      '" data-len="' + w.len + '" data-cost="' + w.cost + '" data-label="' + esc(label || "") + '">' +
+      (done ? "保存済み" : "＋予定に入れる") + "</button>";
+  }
+
+  function getPlans() {
+    try { var a = JSON.parse(localStorage.getItem(PKEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function setPlans(a) { try { localStorage.setItem(PKEY, JSON.stringify(a)); } catch (e) { } }
+
+  function renderPlans() {
+    var list = $("planlist"), ps = $("plansec");
+    if (!ps) return;
+    ps.hidden = false;
+    var a = getPlans();
+    if (!a.length) {
+      list.innerHTML = '<div class="planempty">まだありません。上の「＋予定に入れる」を押すと、ここに溜まります。</div>';
+    } else {
+      list.innerHTML = a.map(function (p) {
+        return '<div class="planrow"><div class="p1">' + S.fmt(p.s) + " 〜 " + S.fmt(p.e) +
+          "<small>" + esc(p.label || "") + " · 有給 " + p.cost + "日</small></div>" +
+          '<div class="p2">' + p.len + "連休</div>" +
+          '<button class="del" data-del="' + p.s + "-" + p.e + '">削除</button></div>';
+      }).join("");
+    }
+    var tot = a.reduce(function (s, p) { return s + p.cost; }, 0);
+    $("printbtn").textContent = a.length ? "保存した予定をA4で印刷する（有給 " + tot + "日）" : "保存した予定をA4で印刷する";
+  }
+
+  function planDays() {
+    var set = {}, a = getPlans(), o = off();
+    a.forEach(function (p) { for (var k = p.s; k <= p.e; k++) set[k] = true; });
+    return set;
+  }
+
+  function printCalendar(set) {
+    var h = '<div class="pcal">';
+    for (var m = 0; m < 12; m++) {
+      var fd = new Date(Date.UTC(2027, m, 1)).getUTCDay();
+      var last = new Date(Date.UTC(2027, m + 1, 0)).getUTCDate();
+      h += '<div class="pmon"><h5>' + (m + 1) + '月</h5><div class="pg">';
+      ["日", "月", "火", "水", "木", "金", "土"].forEach(function (w) { h += "<i>" + w + "</i>"; });
+      for (var b = 0; b < fd; b++) h += '<span class="d e"></span>';
+      for (var d = 1; d <= last; d++) {
+        var t = Date.UTC(2027, m, d);
+        var idx = Math.round((t - S.D0) / S.DAY);
+        var c = "d";
+        if (S.isHoliday(t)) c += " h"; else if (S.dow(t) === 0) c += " s";
+        if (set && set[idx]) c += " p";
+        h += '<span class="' + c + '">' + d + "</span>";
+      }
+      h += "</div></div>";
+    }
+    return h + "</div>";
+  }
+
+  function printSheets() {
+    var a = getPlans();
+    if (!a.length) { alert("先に「＋予定に入れる」で予定を保存してください。"); return; }
+    var tot = a.reduce(function (s, p) { return s + p.cost; }, 0);
+    var rows = a.map(function (p, i) {
+      var leave = [];
+      for (var k = p.s; k <= p.e; k++) if (!S.buildOff(state)[k]) leave.push(S.fmt(k));
+      return "<tr><td>" + (i + 1) + "</td><td>" + S.fmtLong(p.s) + "〜" + S.fmtLong(p.e) +
+        "</td><td>" + p.len + "連休</td><td>有給 " + p.cost + "日</td><td>" + leave.join("、") + "</td></tr>";
+    }).join("");
+    var html = '<h1>2027年 有給休暇 予定表</h1>' +
+      '<div class="ps-sub">セピック｜2027 有給休暇プランナー　有給合計 ' + tot + '日／' + a.length + '件　作成日 ' +
+      new Date().toLocaleDateString("ja-JP") + '</div>' +
+      '<table><thead><tr><th>#</th><th>期間</th><th>連休</th><th>有給</th><th>休む日</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="ps-sub" style="margin:2mm 0 3mm">2027年の祝日（色つき）と、保存した予定（濃い色）</div>' + printCalendar(planDays());
+    $("printsheet").innerHTML = html;
+    window.print();
+  }
+
+  function bindPlan() {
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".savebtn") : null;
+      if (b) {
+        var w = { s: +b.dataset.s, e: +b.dataset.e, len: +b.dataset.len, cost: +b.dataset.cost };
+        var a = getPlans();
+        if (!a.some(function (x) { return x.s === w.s && x.e === w.e; })) {
+          a.push({ s: w.s, e: w.e, len: w.len, cost: w.cost, label: b.dataset.label || "" });
+          a.sort(function (x, y) { return x.s - y.s; });
+          setPlans(a);
+        }
+        renderPlans();
+        render();
+        return;
+      }
+      var d = e.target.closest ? e.target.closest(".del") : null;
+      if (d) {
+        var key = d.dataset.del.split("-");
+        setPlans(getPlans().filter(function (p) { return !(p.s === +key[0] && p.e === +key[1]); }));
+        renderPlans();
+        render();
+      }
+    });
+    $("printbtn").addEventListener("click", printSheets);
+  }
+
   renderFacts();
   bind();
   render();
+  if (OFFLINE) { bindPlan(); renderPlans(); }
 })();
 </script>
 </body>
