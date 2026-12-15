@@ -531,8 +531,8 @@
     ctx.fillStyle = "#FAF6ED";
     ctx.fillRect(0,0,S,S);
 
-    var pad = 96, head = 250, foot = 130;
-    var gridW = S - pad*2;
+    var pad = 96, head = 250, foot = 140;
+    var gridW = Math.min(S - pad*2, S - head - foot);
     var cell = gridW/9;
     var top = head;
 
@@ -567,8 +567,8 @@
           : (blk.steps[idx > 4 ? idx-1 : idx] || "");
         if(!text) return;
 
-        var fs = isCenter ? 26 : 23;
-        var maxW = cell - 26;
+        var fs = isCenter ? 24 : 21;
+        var maxW = cell - 34;
         ctx.font = (isCenter ? "600 " : "400 ") + fs + "px Helvetica, Arial, sans-serif";
         var lines = wrapLines(ctx, text, maxW);
         var maxLines = isCenter ? 4 : 3;
@@ -597,9 +597,9 @@
 
     ctx.fillStyle = "#8C8676";
     ctx.font = "400 22px Helvetica, Arial, sans-serif";
-    ctx.fillText("SEPIK · Sepik Planning · free map made in the browser", pad, S - 56);
+    ctx.fillText("SEPIK · Sepik Planning · made free in the browser", pad, S - 52);
     ctx.textAlign = "right";
-    ctx.fillText("2027", S - pad, S - 56);
+    ctx.fillText("2027", S - pad, S - 52);
     ctx.textAlign = "left";
     return c;
   }
