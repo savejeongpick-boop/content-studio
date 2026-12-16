@@ -113,10 +113,14 @@ a{color:inherit}
 .pin{
   position:absolute;transform:translate(-50%,-50%);
   background:none;border:0;padding:0;cursor:pointer;
-  width:26px;height:26px;display:grid;place-items:center;
+  width:26px;height:26px;display:block;
+}
+.pinner{
+  position:absolute;inset:0;transform:scale(var(--iz,1));transform-origin:50% 50%;
+  transition:transform .25s;
 }
 .pin .dot{
-  width:8px;height:8px;border-radius:50%;background:#9fd6f5;
+  position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#9fd6f5;
   box-shadow:0 0 0 3px rgba(120,200,240,.12),0 0 10px rgba(120,200,240,.5);
   transition:.18s;
 }
@@ -136,10 +140,11 @@ a{color:inherit}
 .pin.is-active .lab{color:#fff}
 .pin.is-visited .dot{background:#ffe6ad}
 .pin .ring{position:absolute;inset:2px;border-radius:50%;border:1.5px solid rgba(255,207,107,.6);opacity:0;transition:.2s}
+.pin .lab{left:auto}
 .pin.is-visited .ring{opacity:1}
-.pin.is-active::after{
-  content:"";position:absolute;width:26px;height:26px;border-radius:50%;
-  border:1px solid rgba(255,207,107,.5);animation:ping 2.2s infinite;
+.pin.is-active .pinner::after{
+  content:"";position:absolute;inset:0;border-radius:50%;
+  border:1px solid rgba(255,207,107,.5);animation:ping 2.2s infinite;pointer-events:none;
 }
 @keyframes ping{0%{transform:scale(.5);opacity:.8}100%{transform:scale(1.6);opacity:0}}
 @media(max-width:620px){
@@ -798,10 +803,10 @@ function buildMap(){
   CITIES.forEach(function(c){
     pins += '<button class="pin" type="button" data-id="' + c.id + '" data-anchor="' + c.anchor + '" ' +
       'style="left:' + pctX(c.p.x) + ';top:' + pctY(c.p.y) + '" aria-label="' + esc(cname(c)) + '">' +
-      '<span class="ring"></span><span class="dot"></span>' +
-      '<span class="lab" style="left:calc(var(--u) * ' + c.dx + ');top:calc(var(--u) * ' + c.dy + ')">' +
-      esc(cname(c)) + (S.lang === 'ko' ? '<em>' + c.air + '</em>' : '<em>' + c.air + '</em>') +
-      '</span></button>';
+      '<span class="pinner"><span class="ring"></span><span class="dot"></span>' +
+      '<span class="lab" style="left:calc(50% + var(--u) * ' + c.dx + ');top:calc(50% + var(--u) * ' + c.dy + ')">' +
+      esc(cname(c)) + '<em>' + c.air + '</em>' +
+      '</span></span></button>';
   });
   $('pins').innerHTML = pins;
   syncPins();
@@ -817,10 +822,14 @@ function setZoom(z, cityId){
     var oy = Math.max(18, Math.min(82, c.p.y / H * 100));
     inner.style.transformOrigin = ox.toFixed(2) + '% ' + oy.toFixed(2) + '%';
     inner.style.transform = 'scale(' + z + ')';
+    inner.style.setProperty('--iz', (1 / z).toFixed(4));
     if(btn){ btn.textContent = t('zoomOut'); btn.classList.add('on'); }
+    drawNight();
   } else {
     inner.style.transform = 'none';
+    inner.style.setProperty('--iz', '1');
     if(btn){ btn.textContent = t('zoomIn'); btn.classList.remove('on'); }
+    drawNight();
   }
 }
 function syncPins(){
@@ -956,7 +965,7 @@ function drawNight(){
     nightCv.style.zIndex = '1';
     var inner = $('mapinner') || stage; inner.appendChild(nightCv);
   }
-  var res = 5;
+  var res = Math.max(2, Math.round(5 / (UI.zoom || 1)));
   var w = stage.clientWidth, h = stage.clientHeight;
   var cw = Math.ceil(w / res), ch = Math.ceil(h / res);
   var ctx = nightCv.getContext('2d');
@@ -1002,7 +1011,8 @@ function setTraveler(pos, mode){
   el.style.left = pctX(pos.x);
   el.style.top = pctY(pos.y);
   el.textContent = mode === 'train' ? '🚄' : '✈️';
-  el.style.transform = 'translate(-50%,-50%) rotate(' + (mode === 'train' ? 0 : pos.ang + 45) + 'deg)';
+  var iz = 1 / (UI.zoom || 1);
+  el.style.transform = 'translate(-50%,-50%) rotate(' + (mode === 'train' ? 0 : pos.ang + 45) + 'deg) scale(' + iz + ')';
 }
 
 /* ---------------- 장면(하늘/날씨) ---------------- */
