@@ -163,6 +163,7 @@ h2 .num{font-family:var(--sans);font-size:10.5px;color:var(--brass);letter-spaci
 .wtag{font-size:10px;letter-spacing:.04em;color:#dfe7f3;background:rgba(8,13,22,.66);border:1px solid rgba(233,240,251,.18);
   border-radius:999px;padding:3px 8px;backdrop-filter:blur(4px)}
 .wtag b{color:var(--brass)}
+.wtag.room{font-size:9px;letter-spacing:.06em;color:#cdd7e6;background:rgba(8,13,22,.5);border-color:rgba(233,240,251,.12);opacity:.72}
 .progressline{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:11.5px;color:var(--muted)}
 .bar{flex:1;height:4px;border-radius:999px;background:rgba(201,164,92,.14);overflow:hidden}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#8d6f36,#e0c184);transition:width .35s ease}
@@ -1819,8 +1820,11 @@ function pickAt(ix,iy){
   if(best) return best;
   var bc=null, bcd=999;
   CLUES.forEach(function(c){
-    var p=P(c.x,c.y,c.h/2), d=Math.sqrt(Math.pow(p.x-ix,2)+Math.pow(p.y-iy,2));
-    if(d<Math.max(15,c.r) && d<bcd){ bcd=d; bc=c; }
+    var a=P(c.x,c.y,c.h/2), b=P(c.x,c.y,c.h+11);
+    var da=Math.sqrt(Math.pow(a.x-ix,2)+Math.pow(a.y-iy,2));
+    var db=Math.sqrt(Math.pow(b.x-ix,2)+Math.pow(b.y-iy,2));
+    var d=Math.min(da,db*0.9);
+    if(d<Math.max(16,c.r) && d<bcd){ bcd=d; bc=c; }
   });
   if(bc) return {type:"clue",c:bc};
   return null;
@@ -1870,9 +1874,9 @@ function ensureBubbles(){
   [["로비",1.7,6.2],["식당·주방",5.9,6.4],["서재",9.9,6.6],["마당",4.3,10.8],["테라스",13.0,7.4]].forEach(function(r){
     var p=P(r[1],r[2],0);
     var d=document.createElement("div");
-    d.className="wtag"; d.style.position="absolute"; d.style.transform="translate(-50%,-50%)";
+    d.className="wtag room"; d.style.position="absolute"; d.style.transform="translate(-50%,-50%)";
     d.style.left=(p.x/MW*100)+"%"; d.style.top=(p.y/MH*100)+"%";
-    d.textContent=r[0]; d.style.opacity=".78"; d.style.pointerEvents="none";
+    d.textContent=r[0]; d.style.pointerEvents="none";
     box.appendChild(d);
   });
 }
