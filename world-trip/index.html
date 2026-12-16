@@ -4,14 +4,14 @@
 <meta charset="UTF-8" />
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e))});addEventListener("unhandledrejection",function(e){window.__errs.push(String(e.reason))});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>세계여행 라이브 — 실제 날씨·시차로 떠나는 웹게임 | 세픽기획</title>
-<meta name="description" content="실제 세계 지도 위에서 현재 날씨와 시차를 그대로 반영해 떠나는 세계여행 웹게임. 16개 도시의 실시간 기온·습도·강수·풍속과 비행·기차 소요 시간, 시차 적응까지 무료로 체험하세요." />
+<title>88일 세계일주 — 실제 날씨·시차로 떠나는 세계여행 웹게임 | 세픽기획</title>
+<meta name="description" content="서울에서 출발해 6개 대륙을 돌아 88일 안에 서울로 돌아오는 무료 웹게임. 16개 도시의 실시간 날씨·실제 비행·기차 시간·시차를 반영해 짐을 싸고, 예산 대신 일수와 체력을 관리하며 완주합니다. 결과는 공유 카드로 저장할 수 있습니다." />
 <link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/world-trip/" />
 <meta name="theme-color" content="#06101a" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="세픽기획 | Sepik Planning" />
-<meta property="og:title" content="세계여행 라이브 — 실제 날씨·시차로 떠나는 웹게임" />
-<meta property="og:description" content="지금 파리는 몇 도일까? 실제 현재 날씨와 시차를 그대로 반영한 16개 도시 세계여행 웹게임." />
+<meta property="og:title" content="88일 세계일주 — 실제 날씨로 떠나는 세계여행 웹게임" />
+<meta property="og:description" content="지금 파리는 몇 도일까? 실제 날씨·시차로 6개 대륙을 돌아 88일 안에 서울로. 너는 며칠 걸릴까?" />
 <meta property="og:url" content="https://savejeongpick-boop.github.io/content-studio/world-trip/" />
 <meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-tools.png" />
 <meta property="og:locale" content="ko_KR" />
@@ -28,6 +28,7 @@
   --r:20px;
 }
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 html,body{margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
 body{
@@ -285,6 +286,73 @@ a{color:inherit}
 .act:disabled{opacity:.38;cursor:not-allowed}
 .act.done{border-color:rgba(67,226,189,.4);background:rgba(67,226,189,.1);opacity:1}
 
+/* ---------- 88일 세계일주 모드 ---------- */
+.pill.day{border-color:rgba(255,207,107,.45);background:rgba(255,207,107,.1);color:#ffe6ad}
+.pill.day b{color:#fff}
+.pill.day.late{border-color:rgba(255,128,128,.55);background:rgba(255,128,128,.12);color:#ffd7d7}
+.mswitch{display:flex;gap:7px;margin-bottom:12px}
+.mswitch button{
+  flex:1;border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:12px;
+  padding:9px 6px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;white-space:nowrap;
+}
+.mswitch button.on{border-color:var(--gold);background:linear-gradient(140deg,rgba(255,207,107,.2),rgba(255,207,107,.07));color:#fff;box-shadow:0 0 0 1px rgba(255,207,107,.25) inset}
+.mswitch button:hover:not(.on){background:rgba(255,255,255,.08)}
+.chbar{padding:9px 13px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(255,207,107,.1),rgba(9,26,41,.6))}
+.chrow{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:800;flex-wrap:wrap}
+.chrow .chk{display:inline-flex;align-items:baseline;gap:3px;color:var(--muted);font-variant-numeric:tabular-nums}
+.chrow .chk b{color:var(--ink);font-size:14px;font-weight:900}
+.chrow .chk.day b{color:var(--gold)}
+.chrow .chk small{font-size:10.5px;font-weight:700;color:var(--dim);margin-left:5px}
+.chrow .chk.warn b{color:var(--rose)}
+.chprog{position:relative;height:5px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:7px;overflow:hidden}
+.chprog i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,var(--teal),var(--gold));transition:width .45s ease}
+.chprog.late i{background:linear-gradient(90deg,var(--gold),#ff9b6b 60%,var(--rose))}
+.contdots{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.cd{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;color:var(--dim);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:2px 7px}
+.cd.on{color:#0b1a12;background:linear-gradient(140deg,#8ff0d5,var(--teal));border-color:transparent}
+.mission{border:1px solid rgba(255,207,107,.26);background:linear-gradient(150deg,rgba(255,207,107,.1),rgba(255,255,255,.02));border-radius:14px;padding:11px 12px;margin-bottom:12px}
+.mission .mtop{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:900}
+.mission .mtop em{font-style:normal;font-size:11px;color:var(--gold);font-weight:800}
+.mission .msteps{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.mission .mhint{font-size:11px;color:var(--muted);font-weight:600;line-height:1.5;margin-top:7px}
+.mission .mhint b{color:#fff}
+.conv{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;color:var(--dim);border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:2px 6px}
+.conv.on{color:#0b1a12;background:var(--teal);border-color:transparent}
+.chline{font-size:11px;font-weight:700;color:var(--muted);background:rgba(255,207,107,.08);border:1px solid rgba(255,207,107,.2);border-radius:10px;padding:7px 9px;margin-top:7px}
+.chline .cr{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.chline .cw{font-size:10.5px;color:var(--gold);font-weight:800;margin-top:4px}
+.chline b{color:#ffe6ad;font-weight:900}
+.packitem .ph{display:block;font-size:9px;font-weight:700;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.packitem.on .ph{color:#ffe6ad}
+.reshero{text-align:center;padding:6px 0 2px}
+.reshero .em{font-size:44px;line-height:1;filter:drop-shadow(0 6px 16px rgba(255,207,107,.3))}
+.reshero.ko .em{animation:stampin .6s cubic-bezier(.2,1.4,.4,1)}
+.reshero h3{margin:7px 0 2px;font-size:20px;font-weight:900;letter-spacing:-.02em}
+.reshero p{margin:0;font-size:12px;color:var(--muted);font-weight:700}
+.resday{display:flex;align-items:baseline;justify-content:center;gap:5px;margin-top:9px;font-variant-numeric:tabular-nums}
+.resday b{font-size:38px;font-weight:900;color:var(--gold);letter-spacing:-.03em;line-height:1}
+.resday span{font-size:13px;font-weight:800;color:var(--muted)}
+.gradebig{display:inline-flex;align-items:center;gap:6px;margin-top:9px;border:1px solid rgba(255,207,107,.4);background:rgba(255,207,107,.12);border-radius:99px;padding:5px 13px;font-size:12px;font-weight:900;color:#ffe6ad}
+.restats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}
+.resstat{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:12px;padding:8px 9px;text-align:center}
+.resstat .k{font-size:10px;color:var(--muted);font-weight:700}
+.resstat .v{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;margin-top:1px}
+.share-wrap{margin-top:13px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#050d16}
+.share-wrap canvas{display:block;width:100%;height:auto}
+.rescta{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.rescta a{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;font-weight:800;text-decoration:none;background:rgba(255,255,255,.035)}
+.rescta a span:last-child{color:var(--muted);font-weight:700;font-size:11px}
+.bestnote{font-size:11px;color:var(--muted);font-weight:700;text-align:center;margin-top:9px}
+@media(max-width:600px){
+  .chbar{padding:8px 11px 9px}
+  .chrow{gap:9px;font-size:11px}
+  .chrow .chk b{font-size:13px}
+  .contdots{gap:4px}
+  .cd{font-size:9px;padding:2px 6px}
+  .restats{grid-template-columns:repeat(3,1fr);gap:6px}
+  .resstat .v{font-size:13.5px}
+}
+
 .toast{
   position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);
   background:rgba(10,24,37,.96);border:1px solid var(--line2);border-radius:12px;
@@ -375,6 +443,10 @@ a{color:inherit}
   .brand #brandTitle{font-size:13px}
   .pill .em{display:none}
 }
+@media(max-width:430px){
+  body.challenge .hud .pill.mute{display:none}
+  body.challenge .brand #brandTitle{font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -385,6 +457,7 @@ a{color:inherit}
     <span class="sub" id="brandSub">세픽기획</span>
   </a>
   <div class="hud">
+    <span class="pill day" id="hudDay" hidden title="88일 세계일주"><span aria-hidden="true">🗓</span><b id="hudDayNum">1</b><span id="hudDayOf">/88</span></span>
     <span class="pill" title="여행 점수"><span aria-hidden="true">⭐</span><b id="hudScore">0</b><span id="hudScoreUnit">점</span></span>
     <span class="pill mute" title="도장"><span aria-hidden="true">🛂</span><b id="hudStamps">0</b>/16</span>
     <button class="iconbtn" id="langBtn" type="button" aria-label="언어 전환">EN</button>
@@ -400,6 +473,16 @@ a{color:inherit}
           <span class="hint" id="mapHint">도시를 눌러 목적지를 고르세요</span>
           <button class="iconbtn" id="zoomBtn" type="button">🔍 확대</button>
         </div>
+      </div>
+      <div class="chbar" id="chBar" hidden>
+        <div class="chrow">
+          <span class="chk day"><b id="chDay">D+1</b><small id="chLeft">87일 남음</small></span>
+          <span class="chk" id="chCondWrap">💪 <b id="chCond">100</b></span>
+          <span class="chk">🌐 <b id="chCont">1</b>/6</span>
+          <span class="chk">🛂 <b id="chStamps">0</b></span>
+        </div>
+        <div class="chprog" id="chProgWrap"><i id="chProg" style="width:1%"></i></div>
+        <div class="contdots" id="contDots"></div>
       </div>
       <div class="stage" id="stage">
        <div class="mapinner" id="mapinner">
@@ -467,16 +550,18 @@ a{color:inherit}
 
 <footer class="foot">
   <div id="footKo">
+    <p><b>놀이 방법</b> · 자유 여행은 원하는 도시로 계속 떠나는 모드, <b>88일 세계일주</b>는 서울에서 출발해 6개 대륙에 도장을 찍고 88일 안에 서울로 돌아오는 타임어택 모드입니다. 이동일은 실제 소요 시간을 8시간당 1일로 환산하고, 도시마다 체류 3일이 붙습니다. 남은 일수와 체력이 최종 점수가 됩니다.</p>
     <p><b>데이터 출처</b> · 날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 실시간 현재 날씨(기온·습도·강수·강설·풍속·현지 시각). 도시를 고를 때마다 실제로 다시 받아옵니다.</p>
     <p><b>이동 시간</b> · 기차는 실제 운행 소요 시간(도쿄↔오사카 신칸센, 런던↔파리 유로스타, 파리↔취리히 TGV, 취리히↔로마 유로시티), 비행은 주요 노선의 실제 운항 시간과 그 외 직선거리 기반 예상치입니다. 실제 항공편 스케줄·지연과는 다를 수 있습니다.</p>
     <p><b>세이브</b> · 여권 도장과 여행 일지는 이 브라우저(localStorage)에만 저장되며 서버로 보내지 않습니다. 진행 중인 여행은 앱을 닫아도 이어집니다.</p>
-    <p>© 세픽기획 · <a href="../">홈으로</a> · <a href="../tools/">무료 도구</a></p>
+    <p>© 세픽기획 · <a href="../">홈으로</a> · <a href="../tools/">무료 도구</a> · <a href="https://litt.ly/savejeongpick" target="_blank" rel="noopener">여행 준비 템플릿·스토어</a></p>
   </div>
   <div id="footEn" hidden>
+    <p><b>How to play</b> · Free travel lets you hop between cities freely. <b>88-day round the world</b> is a time attack: leave Seoul, stamp 6 continents and be back in Seoul within 88 days. Travel days convert real durations at 8 hours per day, plus a 3-day stay per city. Days left and remaining energy become your final score.</p>
     <p><b>Data</b> · Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> live current conditions (temperature, humidity, precipitation, snowfall, wind, local time), re-fetched every time you pick a city.</p>
     <p><b>Travel time</b> · Trains use real timetable durations (Tokaido Shinkansen, Eurostar, TGV Lyria, EuroCity). Flights use real block times on major routes and distance-based estimates elsewhere, so actual schedules and delays may differ.</p>
     <p><b>Save</b> · Stamps and the journal stay in this browser (localStorage) and are never sent to a server. A trip in progress continues after you close the app.</p>
-    <p>© Sepik Planning · <a href="../">Home</a> · <a href="../tools/">Free tools</a></p>
+    <p>© Sepik Planning · <a href="../">Home</a> · <a href="../tools/">Free tools</a> · <a href="https://litt.ly/savejeongpick" target="_blank" rel="noopener">Store</a></p>
   </div>
 </footer>
 
@@ -509,22 +594,22 @@ function pctY(y){ return (y / H * 100).toFixed(3) + '%'; }
 
 /* ---------------- 도시 ---------------- */
 var CITIES = [
-  { id:'seoul',    ko:'서울',      en:'Seoul',        cko:'대한민국', cen:'South Korea', lat:37.5665, lon:126.9780, tz:9,  air:'ICN', flag:'🇰🇷', dx:0,   dy:-14, anchor:'middle' },
-  { id:'tokyo',    ko:'도쿄',      en:'Tokyo',        cko:'일본',     cen:'Japan',       lat:35.6762, lon:139.6503, tz:9,  air:'HND', flag:'🇯🇵', dx:10,  dy:2,   anchor:'start' },
-  { id:'osaka',    ko:'오사카',    en:'Osaka',        cko:'일본',     cen:'Japan',       lat:34.6937, lon:135.5023, tz:9,  air:'KIX', flag:'🇯🇵', dx:-10, dy:6,   anchor:'end' },
-  { id:'taipei',   ko:'타이베이',  en:'Taipei',       cko:'대만',     cen:'Taiwan',      lat:25.0330, lon:121.5654, tz:8,  air:'TPE', flag:'🇹🇼', dx:-9, dy:11,  anchor:'end' },
-  { id:'bangkok',  ko:'방콕',      en:'Bangkok',      cko:'태국',     cen:'Thailand',    lat:13.7563, lon:100.5018, tz:7,  air:'BKK', flag:'🇹🇭', dx:-10, dy:-3,  anchor:'end' },
-  { id:'singapore',ko:'싱가포르',  en:'Singapore',    cko:'싱가포르', cen:'Singapore',   lat:1.3521,  lon:103.8198, tz:8,  air:'SIN', flag:'🇸🇬', dx:10,  dy:6,   anchor:'start' },
-  { id:'sydney',   ko:'시드니',    en:'Sydney',       cko:'호주',     cen:'Australia',   lat:-33.8688,lon:151.2093, tz:11, air:'SYD', flag:'🇦🇺', dx:-10, dy:8,   anchor:'end' },
-  { id:'paris',    ko:'파리',      en:'Paris',        cko:'프랑스',   cen:'France',      lat:48.8566, lon:2.3522,   tz:1,  air:'CDG', flag:'🇫🇷', dx:-10, dy:11,  anchor:'end' },
-  { id:'london',   ko:'런던',      en:'London',       cko:'영국',     cen:'United Kingdom', lat:51.5074, lon:-0.1278, tz:0, air:'LHR', flag:'🇬🇧', dx:-10, dy:-7, anchor:'end' },
-  { id:'rome',     ko:'로마',      en:'Rome',         cko:'이탈리아', cen:'Italy',       lat:41.9028, lon:12.4964,  tz:1,  air:'FCO', flag:'🇮🇹', dx:10,  dy:10,  anchor:'start' },
-  { id:'zurich',   ko:'취리히',    en:'Zurich',       cko:'스위스',   cen:'Switzerland', lat:47.3769, lon:8.5417,   tz:1,  air:'ZRH', flag:'🇨🇭', dx:10,  dy:5,   anchor:'start' },
-  { id:'cairo',    ko:'카이로',    en:'Cairo',        cko:'이집트',   cen:'Egypt',       lat:30.0444, lon:31.2357,  tz:2,  air:'CAI', flag:'🇪🇬', dx:10,  dy:4,   anchor:'start' },
-  { id:'newyork',  ko:'뉴욕',      en:'New York',     cko:'미국',     cen:'United States', lat:40.7128, lon:-74.0060, tz:-5, air:'JFK', flag:'🇺🇸', dx:10, dy:3,   anchor:'start' },
-  { id:'la',       ko:'로스앤젤레스', en:'Los Angeles', cko:'미국',   cen:'United States', lat:34.0522, lon:-118.2437, tz:-8, air:'LAX', flag:'🇺🇸', dx:-10, dy:8, anchor:'end' },
-  { id:'reykjavik',ko:'레이캬비크', en:'Reykjavik',   cko:'아이슬란드', cen:'Iceland',   lat:64.1466, lon:-21.9426, tz:0,  air:'KEF', flag:'🇮🇸', dx:-10, dy:-5, anchor:'end' },
-  { id:'rio',      ko:'리우데자네이루', en:'Rio de Janeiro', cko:'브라질', cen:'Brazil', lat:-22.9068, lon:-43.1729, tz:-3, air:'GIG', flag:'🇧🇷', dx:10, dy:2, anchor:'start' }
+  { id:'seoul',    ko:'서울',      en:'Seoul',        cko:'대한민국', cen:'South Korea', lat:37.5665, lon:126.9780, tz:9,  air:'ICN', flag:'🇰🇷', cont:'asia', dx:0,   dy:-14, anchor:'middle' },
+  { id:'tokyo',    ko:'도쿄',      en:'Tokyo',        cko:'일본',     cen:'Japan',       lat:35.6762, lon:139.6503, tz:9,  air:'HND', flag:'🇯🇵', cont:'asia', dx:10,  dy:2,   anchor:'start' },
+  { id:'osaka',    ko:'오사카',    en:'Osaka',        cko:'일본',     cen:'Japan',       lat:34.6937, lon:135.5023, tz:9,  air:'KIX', flag:'🇯🇵', cont:'asia', dx:-10, dy:6,   anchor:'end' },
+  { id:'taipei',   ko:'타이베이',  en:'Taipei',       cko:'대만',     cen:'Taiwan',      lat:25.0330, lon:121.5654, tz:8,  air:'TPE', flag:'🇹🇼', cont:'asia', dx:-9, dy:11,  anchor:'end' },
+  { id:'bangkok',  ko:'방콕',      en:'Bangkok',      cko:'태국',     cen:'Thailand',    lat:13.7563, lon:100.5018, tz:7,  air:'BKK', flag:'🇹🇭', cont:'asia', dx:-10, dy:-3,  anchor:'end' },
+  { id:'singapore',ko:'싱가포르',  en:'Singapore',    cko:'싱가포르', cen:'Singapore',   lat:1.3521,  lon:103.8198, tz:8,  air:'SIN', flag:'🇸🇬', cont:'asia', dx:10,  dy:6,   anchor:'start' },
+  { id:'sydney',   ko:'시드니',    en:'Sydney',       cko:'호주',     cen:'Australia',   lat:-33.8688,lon:151.2093, tz:11, air:'SYD', flag:'🇦🇺', cont:'oceania', dx:-10, dy:8,   anchor:'end' },
+  { id:'paris',    ko:'파리',      en:'Paris',        cko:'프랑스',   cen:'France',      lat:48.8566, lon:2.3522,   tz:1,  air:'CDG', flag:'🇫🇷', cont:'europe', dx:-10, dy:11,  anchor:'end' },
+  { id:'london',   ko:'런던',      en:'London',       cko:'영국',     cen:'United Kingdom', lat:51.5074, lon:-0.1278, tz:0, air:'LHR', flag:'🇬🇧', cont:'europe', dx:-10, dy:-7, anchor:'end' },
+  { id:'rome',     ko:'로마',      en:'Rome',         cko:'이탈리아', cen:'Italy',       lat:41.9028, lon:12.4964,  tz:1,  air:'FCO', flag:'🇮🇹', cont:'europe', dx:10,  dy:10,  anchor:'start' },
+  { id:'zurich',   ko:'취리히',    en:'Zurich',       cko:'스위스',   cen:'Switzerland', lat:47.3769, lon:8.5417,   tz:1,  air:'ZRH', flag:'🇨🇭', cont:'europe', dx:10,  dy:5,   anchor:'start' },
+  { id:'cairo',    ko:'카이로',    en:'Cairo',        cko:'이집트',   cen:'Egypt',       lat:30.0444, lon:31.2357,  tz:2,  air:'CAI', flag:'🇪🇬', cont:'africa', dx:10,  dy:4,   anchor:'start' },
+  { id:'newyork',  ko:'뉴욕',      en:'New York',     cko:'미국',     cen:'United States', lat:40.7128, lon:-74.0060, tz:-5, air:'JFK', flag:'🇺🇸', cont:'north', dx:10, dy:3,   anchor:'start' },
+  { id:'la',       ko:'로스앤젤레스', en:'Los Angeles', cko:'미국',   cen:'United States', lat:34.0522, lon:-118.2437, tz:-8, air:'LAX', flag:'🇺🇸', cont:'north', dx:-10, dy:8, anchor:'end' },
+  { id:'reykjavik',ko:'레이캬비크', en:'Reykjavik',   cko:'아이슬란드', cen:'Iceland',   lat:64.1466, lon:-21.9426, tz:0,  air:'KEF', flag:'🇮🇸', cont:'europe', dx:-10, dy:-5, anchor:'end' },
+  { id:'rio',      ko:'리우데자네이루', en:'Rio de Janeiro', cko:'브라질', cen:'Brazil', lat:-22.9068, lon:-43.1729, tz:-3, air:'GIG', flag:'🇧🇷', cont:'south', dx:10, dy:2, anchor:'start' }
 ];
 var BY = {};
 CITIES.forEach(function(c){ c.p = proj(c.lon, c.lat); BY[c.id] = c; });
@@ -579,7 +664,26 @@ var STR = {
     stampGot:'도장 획득!', travelScore:'여행 점수', backToMap:'지도 보기',
     modeFast:'압축', modeReal:'실시간', simClock:'경과', planeNo:'편명', noData:'—',
     speedFast:'압축 모드', speedFastS:'1시간 = 5초', speedReal:'실시간 1:1', speedRealS:'실제 시간 그대로',
-    zoomIn:'🔍 확대', zoomOut:'🌐 전체'
+    zoomIn:'🔍 확대', zoomOut:'🌐 전체',
+    modeFree:'🧳 자유 여행', modeCh:'🌍 88일 세계일주',
+    chDay:'D+{n}', chLeft:'{n}일 남음', chOut:'일수 초과', chCond:'컨디션', chCont:'대륙',
+    chMission:'지구 한 바퀴 미션', chMissionHint:'6개 대륙에 도장을 찍고 88일 안에 서울로 돌아오세요',
+    chStartAsk:'88일 세계일주를 시작할까요? 지금 여권 도장은 그대로 두고 새 도전이 시작됩니다.',
+    chRestartAsk:'새 도전을 시작할까요? 이번 기록은 최고 기록에 남습니다.',
+    chRec:'다음 추천', chGoRec:'추천 루트로', chAllConts:'모든 대륙 방문 완료 — 서울로 귀환!',
+    dayMove:'이동', dayStay:'체류', dayTotal:'총', dayLeft:'남는 일수', dayShort:'일',
+    delayDay:'+1일 결항', fatigueDay:'+1일 피로', onTime:'정시',
+    chSuccTitle:'88일 세계일주 완주!', chSuccSub:'{day}일 만에 지구 한 바퀴를 돌았어요',
+    chFailTitle:'도전 실패', chFailTime:'88일이 지나 버렸어요', chFailCond:'체력이 바닥났어요',
+    chGrade:'등급', chStatDays:'걸린 일수', chStatLeft:'남은 일수', chStatStamps:'도장', chStatKm:'이동 거리', chStatCond:'남은 체력',
+    gradeS:'S · 세계일주 마스터', gradeA:'A · 베테랑 여행자', gradeB:'B · 완주 성공', gradeC:'C · 아쉬운 완주',
+    shareSave:'카드 이미지 저장', shareGo:'공유하기', shareCopy:'문구 복사', shareCopied:'공유 문구를 복사했어요',
+    retry:'다시 도전', toFree:'자유 여행으로',
+    shareText:'나 {day}일 만에 88일 세계일주 성공! {cont}개 대륙 · 도장 {n}개 · {score}점 — 세계여행 라이브',
+    shareTextFail:'88일 세계일주 도전 중 — {day}일째, {cont}/6 대륙. 너도 해볼래? 세계여행 라이브',
+    ctaTools:'여행 준비 무료 도구 보기', ctaStore:'세픽기획 스토어', bestLabel:'최고 기록',
+    packHintRain:'비 가능', packHintDry:'강수 없음', packHintCold:'한파', packHintMild:'온화', packHintSun:'햇빛', packHintNight:'밤 도착', packHintTz:'시차 {n}h', packHintTzLow:'시차 적음',
+    chIntro:'서울에서 출발해 6개 대륙에 도장을 찍고 88일 안에 서울로 돌아오는 타임어택. 남은 일수와 체력이 점수로 바뀝니다.'
   },
   en:{
     brandSub:'Sepik Planning', appName:'World Trip Live', mapTitle:'Live world map', mapHint:'Tap a city to choose your destination',
@@ -613,7 +717,26 @@ var STR = {
     stampGot:'Stamp collected!', travelScore:'Travel score', backToMap:'Back to map',
     modeFast:'Fast', modeReal:'Real', simClock:'Elapsed', planeNo:'Flight', noData:'—',
     speedFast:'Fast mode', speedFastS:'1h = 5s', speedReal:'Real time 1:1', speedRealS:'true duration',
-    zoomIn:'🔍 Zoom', zoomOut:'🌐 World'
+    zoomIn:'🔍 Zoom', zoomOut:'🌐 World',
+    modeFree:'🧳 Free travel', modeCh:'🌍 88-day trip',
+    chDay:'D+{n}', chLeft:'{n} days left', chOut:'Out of days', chCond:'Condition', chCont:'Continents',
+    chMission:'Round-the-world mission', chMissionHint:'Stamp 6 continents and be back in Seoul within 88 days',
+    chStartAsk:'Start the 88-day round-the-world trip? Your passport stamps stay, a new attempt begins.',
+    chRestartAsk:'Start a new attempt? This run stays as your best record.',
+    chRec:'Next up', chGoRec:'Go to suggested', chAllConts:'All continents done — head home to Seoul!',
+    dayMove:'Travel', dayStay:'Stay', dayTotal:'Total', dayLeft:'Days left', dayShort:'d',
+    delayDay:'+1 day delay', fatigueDay:'+1 day jet lag', onTime:'On time',
+    chSuccTitle:'88-day trip complete!', chSuccSub:'{day} days around the world',
+    chFailTitle:'Attempt failed', chFailTime:'The 88 days ran out', chFailCond:'You ran out of energy',
+    chGrade:'Grade', chStatDays:'Days used', chStatLeft:'Days left', chStatStamps:'Stamps', chStatKm:'Distance', chStatCond:'Energy left',
+    gradeS:'S · Globe master', gradeA:'A · Veteran traveller', gradeB:'B · Finished the loop', gradeC:'C · Just made it',
+    shareSave:'Save card image', shareGo:'Share', shareCopy:'Copy text', shareCopied:'Share text copied',
+    retry:'Try again', toFree:'Free travel',
+    shareText:'I made it around the world in {day} days! {cont} continents · {n} stamps · {score} pts — World Trip Live',
+    shareTextFail:'88-day round-the-world attempt — day {day}, {cont}/6 continents. Want a go? World Trip Live',
+    ctaTools:'Free trip-prep tools', ctaStore:'Sepik Planning store', bestLabel:'Best run',
+    packHintRain:'Rain likely', packHintDry:'Dry', packHintCold:'Cold', packHintMild:'Mild', packHintSun:'Sunny', packHintNight:'Night arrival', packHintTz:'Jet lag {n}h', packHintTzLow:'Little jet lag',
+    chIntro:'Leave Seoul, stamp 6 continents and be back within 88 days. Days left and energy become your score.'
   }
 };
 function t(k, p){
@@ -647,8 +770,25 @@ function wxMeta(code){ return WX[code] || { ko:'구름', en:'Cloudy', ic:'☁️
 var KEY = 'sepik_worldtrip_v1';
 var S = {
   v:1, lang:'ko', boost:1, loc:'seoul',
-  stamps:{}, log:[], score:0, transit:null, arrival:null, wx:{}
+  stamps:{}, log:[], score:0, transit:null, arrival:null, wx:{},
+  mode:'free', ch:null, best:null
 };
+/* 88일 세계일주 모드 */
+var CH_DAYS = 88, CH_STAY = 3, CH_COND0 = 100;
+var CONTS = [
+  { id:'asia',    ko:'아시아',   en:'Asia',        ic:'🌏' },
+  { id:'oceania', ko:'오세아니아', en:'Oceania',   ic:'🏝️' },
+  { id:'europe',  ko:'유럽',     en:'Europe',      ic:'🏰' },
+  { id:'africa',  ko:'아프리카', en:'Africa',      ic:'🐘' },
+  { id:'north',   ko:'북아메리카', en:'N. America', ic:'🗽' },
+  { id:'south',   ko:'남아메리카', en:'S. America', ic:'🦜' }
+];
+function contMeta(id){ for(var i=0;i<CONTS.length;i++) if(CONTS[i].id === id) return CONTS[i]; return CONTS[0]; }
+function contName(id){ var c = contMeta(id); return S.lang === 'ko' ? c.ko : c.en; }
+function chNew(){
+  return { day:1, cond:CH_COND0, start:true, over:false, result:null,
+    conts:{ asia:1 }, route:['seoul'], km:0, legs:0, events:0, stamps0:Object.keys(S.stamps).length };
+}
 function load(){
   try{
     var raw = localStorage.getItem(KEY);
@@ -664,6 +804,9 @@ function load(){
         S.transit = o.transit || null;
         S.arrival = o.arrival || null;
         S.wx = o.wx || {};
+        S.mode = o.mode === 'challenge' ? 'challenge' : 'free';
+        S.ch = (o.ch && typeof o.ch.day === 'number') ? o.ch : null;
+        S.best = o.best || null;
       }
     }
   }catch(e){}
@@ -672,7 +815,8 @@ function save(){
   try{
     localStorage.setItem(KEY, JSON.stringify({
       v:1, lang:S.lang, boost:S.boost, loc:S.loc, stamps:S.stamps,
-      log:S.log.slice(-40), score:S.score, transit:S.transit, arrival:S.arrival, wx:S.wx
+      log:S.log.slice(-40), score:S.score, transit:S.transit, arrival:S.arrival, wx:S.wx,
+      mode:S.mode, ch:S.ch, best:S.best
     }));
   }catch(e){}
 }
@@ -1253,19 +1397,26 @@ function render(){
   var p = $('panelInner');
   if(sceneRAF){ cancelAnimationFrame(sceneRAF); sceneRAF = 0; }
   if(UI.view === 'transit' && S.transit) p.innerHTML = viewTransit();
+  else if(UI.view === 'result' && S.ch && S.ch.result) p.innerHTML = viewResult();
   else if(UI.view === 'arrival' && S.arrival) p.innerHTML = viewArrival();
   else if(UI.view === 'stamped' && S.arrival) p.innerHTML = viewStamped();
   else p.innerHTML = viewSelect();
 
   syncHud();
+  syncChBar();
   syncPins();
   syncChipsSel();
   drawRoutes();
   if(UI.view === 'select') mountScene(S.wx[UI.sel], UI.sel);
+  else if(UI.view === 'result') mountScene(S.wx[S.loc], S.loc);
   else if(UI.view === 'arrival' && S.arrival) mountScene(S.wx[S.arrival.city], S.arrival.city);
   else if(UI.view === 'stamped' && S.arrival) mountScene(S.wx[S.arrival.city], S.arrival.city);
   else if(S.transit) mountScene(S.wx[S.transit.to], S.transit.to);
   if(UI.view === 'transit') tickTransit(true);
+  if(UI.view === 'result' && S.ch && S.ch.result){
+    var cv = $('shareCv');
+    if(cv) drawShareCard(cv, S.ch.result);
+  }
 }
 
 function sceneHead(cityId, badgeText, badgeRight){
@@ -1313,6 +1464,8 @@ function viewSelect(){
   var html = sceneHead(id, s ? s.label : t('loading'));
 
   html += '<div class="pbody">';
+  html += modeSwitch();
+  if(chOn()) html += missionBox();
 
   if(here){
     html += '<div class="sect"><div id="wxwrap">' + wxGrid(id) + '</div></div>';
@@ -1330,6 +1483,7 @@ function viewSelect(){
   var info = routeInfo(S.loc, id, mode);
   var diff = tzDiffHours(S.loc, id);
   var arriveMs = Date.now() + info.min * 60000;
+  var plan = chOn() ? chLegPlan(id, mode) : null;
 
   html += '<div class="sect"><div id="wxwrap">' + wxGrid(id) + '</div></div>';
 
@@ -1351,10 +1505,12 @@ function viewSelect(){
     '</div>' +
   '</div></div>';
 
+  if(plan) html += '<div class="sect">' + chDayLine(plan) + '</div>';
+
   html += '<div class="sect"><div class="sect-t">' + t('packTitle') + '<span>' + t('packCount', { n:UI.pack.length }) + '</span></div>' +
     '<div class="packitems">' + PACKS.map(function(it){
       return '<button class="packitem' + (UI.pack.indexOf(it.id) >= 0 ? ' on' : '') + '" data-act="pack" data-v="' + it.id + '" type="button">' +
-        '<span class="ic">' + it.ic + '</span>' + t(it.k) + '</button>';
+        '<span class="ic">' + it.ic + '</span>' + t(it.k) + '<small class="ph">' + esc(packHint(it, id)) + '</small></button>';
     }).join('') + '</div>' +
     '<div class="packnote">' + t('packHint') + '</div></div>';
 
@@ -1462,7 +1618,8 @@ function depart(){
 
   var diff = Math.abs(tzDiffHours(S.loc, id));
   var evt = dailyEvent(S.loc, id, mode);
-  var delay = evt ? evt.min : 0;
+  var chPlan = chOn() ? chLegPlan(id, mode, evt) : null;
+  var delay = (evt && !chPlan) ? evt.min : 0;
   var total = info.min + delay;
 
   S.transit = {
@@ -1474,8 +1631,15 @@ function depart(){
     speedMode:UI.speed || 'fast', evtKey:evt ? evt.key : '',
     pack:UI.pack.slice(),
     destWx:S.wx[id] ? JSON.parse(JSON.stringify(S.wx[id])) : null,
-    tz:diff
+    tz:diff,
+    ch: chPlan ? { travel:chPlan.travel, weather:chPlan.weather, fatigue:chPlan.fatigue, total:chPlan.total } : null
   };
+  if(chPlan){
+    S.ch.day += chPlan.total;
+    S.ch.km = (S.ch.km || 0) + info.km;
+    S.ch.legs = (S.ch.legs || 0) + 1;
+    if(chPlan.weather) S.ch.events = (S.ch.events || 0) + 1;
+  }
   S.boost = 1;
   UI.view = 'transit';
   UI.speed = 'fast';
@@ -1486,7 +1650,7 @@ function depart(){
   if(delay) pushLog({ t:'delay', at:Date.now(), city:id, min:delay, evt:evt.key });
   save();
   render();
-  toast(evt ? (S.lang === 'ko' ? evtText(evt.key) : evtText(evt.key)) : t('fineEvt'));
+  toast(chPlan ? ('🗓 +' + chPlan.total + t('dayShort') + ' · D+' + S.ch.day) : (evt ? (S.lang === 'ko' ? evtText(evt.key) : evtText(evt.key)) : t('fineEvt')));
   setTimeout(function(){ if(UI.view === 'transit') tickTransit(); }, 200);
 }
 function evtText(k){
@@ -1545,6 +1709,7 @@ function finishTransit(){
   travelPts = null;
   setTraveler(null);
   UI.view = 'arrival';
+  if(tr.ch && S.ch && S.mode === 'challenge' && !S.ch.over) applyChallengeArrival(tr, S.arrival);
   save();
   fetchCity(tr.to, true).then(function(){ if(UI.view === 'arrival') render(); }).catch(function(){});
   render();
@@ -1571,6 +1736,11 @@ function viewArrival(){
   var html = sceneHead(a.city, t('arrived'), s ? s.ic + ' ' + tempStr(s.w.temp) : '');
   html += '<div class="pbody">';
 
+  if(chOn()){
+    html += '<div class="chline"><div class="cr"><span>🗓 ' + t('chDay', { n:S.ch.day }) + ' / ' + CH_DAYS + '</span>' +
+      '<span>💪 ' + t('chCond') + ' <b>' + Math.round(S.ch.cond) + '</b> · ' + t('dayLeft') + ' <b>' + Math.max(0, CH_DAYS - S.ch.day) + t('dayShort') + '</b></span></div></div>';
+  }
+
   if(visited){
     html += '<div class="sect"><div class="routebox"><div class="r1"><span>🛂 ' + t('visited') + '</span></div>' +
       '<div class="r2"><span>' + t('reVisit') + '</span></div></div></div>';
@@ -1595,7 +1765,8 @@ function viewArrival(){
     '<div class="packnote">' + t('adaptHint') + '</div>' +
     '<div class="acts" style="margin-top:9px">' + actList(a).map(function(x){
       var used = a.acts[x.k] || 0;
-      var dis = (!x.ok || used >= 2 || a.jetlag <= 0) ? ' disabled' : '';
+      var chCap = chOn() && chActTotal(a) >= 2;
+      var dis = (!x.ok || used >= 2 || a.jetlag <= 0 || chCap) ? ' disabled' : '';
       return '<button class="act' + (used >= 2 ? ' done' : '') + '" data-act="adapt" data-v="' + x.k + '" type="button"' + dis + '>' +
         '<span class="ic">' + x.ic + '</span><span>' + t(x.name) + '<small>' + t(x.sub) + (used ? ' · ' + used + '/2' : '') + '</small></span></button>';
     }).join('') + '</div></div>';
@@ -1649,6 +1820,348 @@ function nextCity(){
   render();
 }
 
+/* ============================================================
+   88일 세계일주 모드
+   - 이동일 = 8시간당 1일 · 체류 3일 · 기상 결항/시차 피로는 +1일
+   - 핵심 자원: 일수(88) + 컨디션(0~100)
+   - 6개 대륙 도장 + 서울 귀환 = 완주
+   ============================================================ */
+function chOn(){ return S.mode === 'challenge' && !!S.ch && !S.ch.over; }
+function chConts(){ var n = 0; if(!S.ch || !S.ch.conts) return 0; for(var k in S.ch.conts) if(S.ch.conts[k]) n++; return n; }
+function chTravelDays(min){ return Math.max(1, Math.round(min / 480)); }
+function chActTotal(a){ var n = 0; for(var k in (a && a.acts ? a.acts : {})) n += a.acts[k]; return n; }
+function chLegPlan(to, mode, evt){
+  var info = routeInfo(S.loc, to, mode);
+  var e = (evt === undefined) ? dailyEvent(S.loc, to, mode) : evt;
+  var td = chTravelDays(info.min);
+  var wd = e ? 1 : 0;
+  var fd = (S.arrival && S.arrival.jetlag >= 60) ? 1 : 0;
+  return { info:info, travel:td, weather:wd, fatigue:fd, total:td + wd + fd, evt:e };
+}
+function chRecommend(){
+  var best = null, bd = 1e9;
+  CITIES.forEach(function(c){
+    if(c.id === S.loc) return;
+    if(S.ch && S.ch.conts && S.ch.conts[c.cont]) return;
+    var d = haversine(BY[S.loc], c);
+    if(d < bd){ bd = d; best = c; }
+  });
+  return best;
+}
+function chStart(){
+  if(S.transit){ toast(S.lang === 'ko' ? '이동 중에는 모드를 바꿀 수 없어요' : 'Cannot switch mode in transit'); return; }
+  var base = S.score;
+  S.ch = chNew();
+  S.ch.score0 = base;
+  S.mode = 'challenge';
+  S.loc = 'seoul'; S.arrival = null; S.transit = null;
+  UI.view = 'select'; UI.sel = 'seoul'; UI.pack = []; UI.speed = 'fast'; UI.mode = 'flight';
+  travelPts = null; setTraveler(null);
+  save();
+  render(); renderChips(); syncChipsSel(); renderStamps(); renderLog(); syncHud(); syncChBar();
+  toast(S.lang === 'ko' ? '서울에서 88일 세계일주를 시작합니다' : '88-day trip started in Seoul');
+}
+function setMode(v){
+  if(S.transit){ toast(S.lang === 'ko' ? '이동 중에는 모드를 바꿀 수 없어요' : 'Cannot switch mode in transit'); return; }
+  if(v === 'challenge'){
+    if(!S.ch || S.ch.over){
+      if(S.ch && S.ch.over && !confirm(t('chRestartAsk'))) return;
+      chStart();
+      return;
+    }
+    S.mode = 'challenge';
+    UI.view = S.ch.result ? 'result' : 'select';
+    UI.sel = S.loc;
+    save(); render(); renderChips(); syncChipsSel(); syncHud(); syncChBar();
+    toast(t('modeCh'));
+    return;
+  }
+  S.mode = 'free';
+  UI.view = 'select';
+  UI.sel = S.loc;
+  save(); render(); renderChips(); syncChipsSel(); syncHud(); syncChBar();
+}
+function chEnd(ok, reason){
+  if(!S.ch) return;
+  var ch = S.ch;
+  ch.over = true;
+  var left = Math.max(0, CH_DAYS - ch.day);
+  var gain = Math.max(0, S.score - (ch.score0 || 0));
+  var conts = chConts();
+  var res = {
+    ok:!!ok, reason:reason || '', day:ch.day, left:left, conts:conts,
+    stamps:Object.keys(S.stamps).length, km:Math.round(ch.km || 0),
+    cond:Math.max(0, Math.round(ch.cond)),
+    score:gain + (ok ? left * 8 + conts * 20 : 0),
+    grade:ok ? (ch.day <= 50 ? 'S' : ch.day <= 70 ? 'A' : ch.day <= 88 ? 'B' : 'C') : '',
+    at:Date.now()
+  };
+  ch.result = res;
+  if(ok && (!S.best || !S.best.ok || res.day < S.best.day)) S.best = res;
+  pushLog({ t:ok ? 'chdone' : 'chfail', at:Date.now(), day:res.day, reason:res.reason, conts:conts });
+  UI.view = 'result';
+  save();
+  render(); syncHud(); syncChBar();
+}
+function applyChallengeArrival(tr, arr){
+  var ch = S.ch;
+  var hrs = tr.totalMin / 60;
+  var dmg = Math.max(1, Math.round(Math.abs(tr.tz) * 1.2 + hrs * 0.35));
+  ch.cond -= dmg;
+  if(arr.packScore > 0) ch.cond += 3;
+  else if(arr.packScore < 0) ch.cond -= 3;
+  ch.cond = Math.max(0, Math.min(100, ch.cond));
+  ch.lastDmg = dmg;
+  ch.conts[BY[tr.to].cont] = 1;
+  if(ch.route[ch.route.length - 1] !== tr.to) ch.route.push(tr.to);
+  if(ch.cond <= 0){ chEnd(false, 'cond'); return; }
+  if(ch.day > CH_DAYS){ chEnd(false, 'time'); return; }
+  if(tr.to === 'seoul' && chConts() >= 6){ chEnd(true, ''); return; }
+  ch.day += CH_STAY;
+  if(ch.day > CH_DAYS){ chEnd(false, 'time'); return; }
+  save();
+}
+function gradeLabel(g){
+  if(g === 'S') return t('gradeS');
+  if(g === 'A') return t('gradeA');
+  if(g === 'B') return t('gradeB');
+  return t('gradeC');
+}
+function modeSwitch(){
+  var free = S.mode !== 'challenge';
+  return '<div class="mswitch">' +
+    '<button type="button" data-act="cmode" data-v="free" class="' + (free ? 'on' : '') + '">' + t('modeFree') + '</button>' +
+    '<button type="button" data-act="cmode" data-v="challenge" class="' + (free ? '' : 'on') + '">' + t('modeCh') + '</button>' +
+  '</div>';
+}
+function missionBox(){
+  var ch = S.ch || {};
+  var left = Math.max(0, CH_DAYS - (ch.day || 1));
+  var out = '<div class="mission"><div class="mtop"><span>🌍 ' + t('chMission') + '</span><em>' + t('chDay', { n:ch.day || 1 }) + ' / ' + CH_DAYS + '</em></div>' +
+    '<div class="msteps">' + CONTS.map(function(c){
+      return '<span class="conv' + (ch.conts && ch.conts[c.id] ? ' on' : '') + '">' + c.ic + ' ' + (S.lang === 'ko' ? c.ko : c.en) + '</span>';
+    }).join('') + '</div>';
+  var rec = chRecommend();
+  if(rec){
+    var plan = chLegPlan(rec.id, 'flight');
+    out += '<div class="mhint">' + t('chRec') + ': <b>' + rec.flag + ' ' + esc(cname(rec)) + '</b> · ' + esc(contName(rec.cont)) +
+      ' · ' + t('dayTotal') + ' <b>' + plan.total + t('dayShort') + '</b> · ' + t('dayLeft') + ' <b>' + left + t('dayShort') + '</b></div>' +
+      '<button class="btn ghost" type="button" data-act="contgo" data-id="' + rec.id + '" style="width:100%;margin-top:8px;padding:9px">' + t('chGoRec') + ' →</button>';
+  } else {
+    out += '<div class="mhint">' + t('chAllConts') + '</div>';
+  }
+  return out + '</div>';
+}
+function chDayLine(plan){
+  var left = Math.max(0, CH_DAYS - (S.ch.day || 1));
+  var over = plan.total > left;
+  var warn = '';
+  if(plan.evt) warn += (S.lang === 'ko' ? '⚠️ ' + evtText(plan.evt.key) + ' — ' + t('delayDay') : '⚠️ ' + evtText(plan.evt.key) + ' — ' + t('delayDay'));
+  if(plan.fatigue) warn += (warn ? ' · ' : '') + '😵 ' + t('fatigueDay');
+  return '<div class="chline" style="' + (over ? 'border-color:rgba(255,128,128,.45);background:rgba(255,128,128,.1)' : '') + '">' +
+    '<div class="cr"><span>' + t('dayMove') + ' <b>' + plan.travel + t('dayShort') + '</b> · ' + t('dayStay') + ' <b>' + CH_STAY + t('dayShort') + '</b></span>' +
+    '<span>' + t('dayTotal') + ' <b>' + plan.total + t('dayShort') + '</b> · ' + t('dayLeft') + ' <b style="color:' + (over ? 'var(--rose)' : '#ffe6ad') + '">' + left + t('dayShort') + '</b></span></div>' +
+    (warn ? '<div class="cw">' + esc(warn) + (over ? ' · ' + (S.lang === 'ko' ? '88일을 넘기면 도전 실패!' : 'past 88 days = failed run') : '') + '</div>' : '') +
+  '</div>';
+}
+function packHint(it, destId){
+  var w = S.wx[destId];
+  if(!w) return '';
+  var m = wxMeta(w.code), g = m.g;
+  var tzh = Math.abs(tzDiffHours(S.loc, destId));
+  var night = !dayWord(localParts(offSec(destId)).hour);
+  if(it.id === 'umbrella') return (g === 'rain' || g === 'storm' || (w.precip || 0) > 0.2) ? t('packHintRain') : t('packHintDry');
+  if(it.id === 'puffer') return (w.temp <= 8 || g === 'snow') ? t('packHintCold') + ' ' + tempStr(w.temp) : t('packHintMild') + ' ' + tempStr(w.temp);
+  if(it.id === 'sunglasses') return (g === 'clear' && !night) ? t('packHintSun') : t('packHintNight');
+  return tzh >= 5 ? t('packHintTz', { n:tzh }) : t('packHintTzLow');
+}
+function viewResult(){
+  var r = S.ch.result;
+  var ok = !!r.ok;
+  var html = sceneHead(S.loc, ok ? t('chSuccTitle') : t('chFailTitle'), t('chDay', { n:r.day }));
+  html += '<div class="pbody">';
+  html += '<div class="reshero' + (ok ? ' ko' : '') + '"><div class="em">' + (ok ? '🌍' : '💤') + '</div>' +
+    '<h3>' + (ok ? t('chSuccTitle') : t('chFailTitle')) + '</h3>' +
+    '<p>' + (ok ? t('chSuccSub', { day:r.day }) : (r.reason === 'cond' ? t('chFailCond') : t('chFailTime'))) + '</p>' +
+    '<div class="resday"><b>D+' + r.day + '</b><span>/ ' + CH_DAYS + t('dayShort') + '</span></div>' +
+    (ok ? '<div class="gradebig">' + t('chGrade') + ' ' + gradeLabel(r.grade) + '</div>' : '') +
+  '</div>';
+  html += '<div class="restats">' +
+    '<div class="resstat"><div class="k">' + t('chStatStamps') + '</div><div class="v">' + r.stamps + '</div></div>' +
+    '<div class="resstat"><div class="k">' + t('chCont') + '</div><div class="v">' + r.conts + '/6</div></div>' +
+    '<div class="resstat"><div class="k">' + t('travelScore') + '</div><div class="v">' + r.score + '</div></div>' +
+    '<div class="resstat"><div class="k">' + t('chStatKm') + '</div><div class="v">' + Math.round(r.km).toLocaleString('en-US') + '</div></div>' +
+    '<div class="resstat"><div class="k">' + t('chStatCond') + '</div><div class="v">' + r.cond + '</div></div>' +
+    '<div class="resstat"><div class="k">' + t('chStatLeft') + '</div><div class="v">' + r.left + t('dayShort') + '</div></div>' +
+  '</div>';
+  html += '<div class="share-wrap"><canvas id="shareCv" width="1080" height="1350" aria-label="공유 카드"></canvas></div>';
+  html += '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="savecard" type="button">💾 ' + t('shareSave') + '</button>' +
+    '<button class="btn primary" data-act="sharecard" type="button">📤 ' + t('shareGo') + '</button></div>';
+  html += '<button class="btn ghost" data-act="copytext" type="button" style="margin-top:8px">🔗 ' + t('shareCopy') + '</button>';
+  html += '<div class="rescta">' +
+    '<a href="https://savejeongpick-boop.github.io/content-studio/tools/" target="_blank" rel="noopener"><span>🧰 ' + t('ctaTools') + '</span><span>/tools/</span></a>' +
+    '<a href="https://litt.ly/savejeongpick" target="_blank" rel="noopener"><span>🛍 ' + t('ctaStore') + '</span><span>litt.ly/savejeongpick</span></a>' +
+  '</div>';
+  html += '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="retry" type="button">🔄 ' + t('retry') + '</button>' +
+    '<button class="btn ghost" data-act="tofree" type="button">🧳 ' + t('toFree') + '</button></div>';
+  if(S.best && S.best.ok) html += '<div class="bestnote">🏅 ' + t('bestLabel') + ': D+' + S.best.day + ' · ' + S.best.score + t('scoreUnit') + '</div>';
+  html += '</div>';
+  return html;
+}
+
+/* ---------------- 결과 공유 카드 ---------------- */
+var PAGE_URL = 'https://savejeongpick-boop.github.io/content-studio/world-trip/';
+function rrPath(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+function ctext(ctx, s, x, y, font, color){
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(String(s), x, y);
+}
+function drawShareCard(cv, r){
+  try{
+    var ko = S.lang === 'ko';
+    var ctx = cv.getContext('2d');
+    var CW = cv.width, CH = cv.height;
+    var ok = !!r.ok;
+    var font = '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif';
+    ctx.clearRect(0, 0, CW, CH);
+    var bg = ctx.createLinearGradient(0, 0, CW, CH);
+    bg.addColorStop(0, '#0d2740'); bg.addColorStop(.52, '#071624'); bg.addColorStop(1, '#030b13');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, CW, CH);
+    var rg = ctx.createRadialGradient(CW * .5, 470, 40, CW * .5, 470, CW * .95);
+    rg.addColorStop(0, ok ? 'rgba(255,207,107,.22)' : 'rgba(127,208,255,.16)');
+    rg.addColorStop(1, 'rgba(255,207,107,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, CW, CH);
+    ctx.fillStyle = 'rgba(127,208,255,.09)';
+    for(var gx = 72; gx < CW; gx += 72) for(var gy = 72; gy < CH; gy += 72){ ctx.beginPath(); ctx.arc(gx, gy, 1.5, 0, 7); ctx.fill(); }
+    for(var i = 1; i <= 3; i++){
+      ctx.beginPath(); ctx.arc(CW * .5, 470, 96 + i * 78, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,207,107,' + (0.2 - i * 0.045) + ')'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    // header
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '800 30px ' + font; ctx.fillStyle = '#ffcf6b';
+    ctx.fillText('세픽기획', 84, 108);
+    ctx.font = '700 26px ' + font; ctx.fillStyle = '#8fa8bd';
+    ctx.fillText(ko ? '세계여행 라이브' : 'World Trip Live', 84, 148);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(255,207,107,.14)'; rrPath(ctx, CW - 84 - 268, 76, 268, 58, 29); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,207,107,.5)'; ctx.lineWidth = 2; rrPath(ctx, CW - 84 - 268, 76, 268, 58, 29); ctx.stroke();
+    ctx.fillStyle = '#ffe6ad'; ctx.font = '800 25px ' + font;
+    ctx.fillText(ko ? '🌍 88일 세계일주' : '🌍 88-day trip', CW - 84 - 26, 114);
+    // title
+    ctext(ctx, ok ? (ko ? '지구 한 바퀴 완주' : 'Around the world') : (ko ? '도전 중' : 'Attempt'), CW / 2, 268, '900 68px ' + font, '#eaf3fb');
+    ctext(ctx, ok ? (ko ? '88일 안에 서울로 돌아왔습니다' : 'Back in Seoul within 88 days') : (r.reason === 'cond' ? (ko ? '체력이 바닥났습니다' : 'Ran out of energy') : (ko ? '88일이 지나 버렸습니다' : 'The 88 days ran out')), CW / 2, 316, '700 30px ' + font, '#9db4c7');
+    // big day
+    ctx.textAlign = 'center';
+    ctx.font = '900 190px ' + font; ctx.fillStyle = ok ? '#ffcf6b' : '#cfe3f0';
+    ctx.fillText('D+' + r.day, CW / 2, 500);
+    ctx.font = '800 30px ' + font; ctx.fillStyle = '#8fa8bd';
+    ctx.fillText((ko ? '/ 88일 · ' : '/ 88 days · ') + (ko ? '남은 ' + r.left + '일' : r.left + ' days left'), CW / 2, 552);
+    if(ok){
+      ctx.fillStyle = 'rgba(255,207,107,.16)'; rrPath(ctx, CW / 2 - 260, 590, 520, 66, 33); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,207,107,.55)'; ctx.lineWidth = 2; rrPath(ctx, CW / 2 - 260, 590, 520, 66, 33); ctx.stroke();
+      ctext(ctx, gradeLabel(r.grade), CW / 2, 635, '800 30px ' + font, '#ffe6ad');
+    }
+    // stats
+    var stats = [
+      [ko ? '도장' : 'Stamps', r.stamps],
+      [ko ? '대륙' : 'Continents', r.conts + '/6'],
+      [ko ? '점수' : 'Score', r.score],
+      [ko ? '이동 거리' : 'Distance', Math.round(r.km).toLocaleString('en-US') + ' km'],
+      [ko ? '남은 체력' : 'Energy', r.cond],
+      [ko ? '여행 일수' : 'Days', 'D+' + r.day]
+    ];
+    var bw = 280, bh = 132, gapx = 30, x0 = (CW - (bw * 3 + gapx * 2)) / 2, y0 = 706;
+    for(var k = 0; k < stats.length; k++){
+      var col = k % 3, row = Math.floor(k / 3);
+      var bx = x0 + col * (bw + gapx), by = y0 + row * (bh + 22);
+      ctx.fillStyle = 'rgba(255,255,255,.05)'; rrPath(ctx, bx, by, bw, bh, 22); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.lineWidth = 1.6; rrPath(ctx, bx, by, bw, bh, 22); ctx.stroke();
+      ctext(ctx, stats[k][0], bx + bw / 2, by + 44, '700 24px ' + font, '#8fa8bd');
+      ctext(ctx, stats[k][1], bx + bw / 2, by + 98, '900 44px ' + font, '#eaf3fb');
+    }
+    // route dots
+    if(S.ch && S.ch.route && S.ch.route.length > 1){
+      var rts = S.ch.route.slice(-9);
+      var ly = 1060, span = CW - 260;
+      ctx.strokeStyle = 'rgba(255,207,107,.35)'; ctx.lineWidth = 3; ctx.setLineDash([10, 12]);
+      ctx.beginPath(); ctx.moveTo(130, ly); ctx.lineTo(CW - 130, ly); ctx.stroke(); ctx.setLineDash([]);
+      for(var j = 0; j < rts.length; j++){
+        var dx = rts.length === 1 ? CW / 2 : 130 + span * j / (rts.length - 1);
+        ctx.beginPath(); ctx.arc(dx, ly, 9, 0, 7); ctx.fillStyle = '#ffcf6b'; ctx.fill();
+      }
+      ctext(ctx, rts.map(function(id){ return cname(BY[id]); }).join(' → '), CW / 2, 1106, '700 24px ' + font, '#9db4c7');
+    }
+    // footer
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(84, 1176); ctx.lineTo(CW - 84, 1176); ctx.stroke();
+    ctext(ctx, ko ? '너는 며칠 걸릴까? 무료로 도전해 보세요' : 'How fast can you do it? Try it free', CW / 2, 1240, '800 32px ' + font, '#eaf3fb');
+    ctext(ctx, 'savejeongpick-boop.github.io/content-studio/world-trip', CW / 2, 1288, '600 24px ' + font, '#7f97ab');
+    ctext(ctx, '세픽기획 · litt.ly/savejeongpick', CW / 2, 1324, '700 24px ' + font, '#ffcf6b');
+  }catch(e){}
+}
+function shareTextOf(r){
+  var txt = t(r.ok ? 'shareText' : 'shareTextFail', { day:r.day, cont:r.conts, n:r.stamps, score:r.score });
+  return txt + ' ' + PAGE_URL;
+}
+function copyShare(){
+  var r = S.ch && S.ch.result;
+  if(!r) return;
+  var txt = shareTextOf(r);
+  var done = function(){ toast(t('shareCopied')); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(function(){ legacyCopy(txt); done(); });
+  } else { legacyCopy(txt); done(); }
+}
+function legacyCopy(txt){
+  try{
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+  }catch(e){}
+}
+function saveShareCard(){
+  var cv = $('shareCv');
+  if(!cv) return;
+  try{
+    cv.toBlob(function(b){ downloadBlob(b, 'sepik-world-trip-88days.png'); }, 'image/png');
+  }catch(e){ toast(S.lang === 'ko' ? '이 브라우저에서는 저장이 안 됩니다' : 'Saving is not available here'); }
+}
+function downloadBlob(blob, name){
+  try{
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 500);
+    toast(S.lang === 'ko' ? '공유 카드를 저장했어요' : 'Share card saved');
+  }catch(e){}
+}
+function shareCard(){
+  var cv = $('shareCv');
+  var r = S.ch && S.ch.result;
+  if(!cv || !r) return;
+  var txt = shareTextOf(r);
+  try{
+    cv.toBlob(function(blob){
+      if(!blob){ copyShare(); return; }
+      var file = new File([blob], 'sepik-world-trip-88days.png', { type:'image/png' });
+      if(navigator.canShare && navigator.canShare({ files:[file] })){
+        navigator.share({ files:[file], text:txt, title: t('chSuccTitle') }).catch(function(){ copyShare(); });
+      } else {
+        copyShare();
+      }
+    }, 'image/png');
+  }catch(e){ copyShare(); }
+}
+
 /* ---------------- 기록/여권 ---------------- */
 function pushLog(e){
   S.log.push(e);
@@ -1677,6 +2190,12 @@ function logText(e){
   }
   if(e.t === 'stamp'){
     return { ic:'🛂', main: cname(BY[e.city]) + (ko ? ' 도장' : ' stamp'), sub: '+' + e.gain + (ko ? '점' : ' pts') };
+  }
+  if(e.t === 'chdone'){
+    return { ic:'🌍', main: (ko ? '88일 세계일주 완주' : '88-day trip complete'), sub: 'D+' + e.day + (ko ? ' · ' + e.conts + '/6 대륙' : ' · ' + e.conts + '/6 continents') };
+  }
+  if(e.t === 'chfail'){
+    return { ic:'💤', main: (ko ? '도전 실패' : 'Attempt failed'), sub: 'D+' + e.day + ' · ' + (e.reason === 'cond' ? (ko ? '체력 소진' : 'out of energy') : (ko ? '88일 초과' : 'past 88 days')) };
   }
   return { ic:'•', main:'', sub:'' };
 }
@@ -1728,8 +2247,7 @@ function renderGrade(n){
 function syncHud(){
   $('hudScore').textContent = S.score;
   $('hudStamps').textContent = Object.keys(S.stamps).length;
-  $('hudScoreUnit').textContent = t('scoreUnit');
-  $('brandSub').textContent = t('brandSub');
+  $('hudScoreUnit').textContent = t('scoreUnit');  $('brandSub').textContent = t('brandSub');
   $('brandTitle').textContent = t('appName');
   $('mapRegion').setAttribute('aria-label', S.lang === 'ko' ? '세계 지도' : 'World map');
   $('chips').setAttribute('aria-label', S.lang === 'ko' ? '도시 날씨 목록' : 'City weather list');
@@ -1749,8 +2267,33 @@ function syncHud(){
   $('langBtn').textContent = S.lang === 'ko' ? 'EN' : '한국어';
   document.documentElement.lang = S.lang;
   document.title = S.lang === 'ko'
-    ? '세계여행 라이브 — 실제 날씨·시차로 떠나는 웹게임 | 세픽기획'
-    : 'World Trip Live — travel with real weather & time zones | Sepik Planning';
+    ? '세계여행 라이브 — 실제 날씨로 떠나는 88일 세계일주 웹게임 | 세픽기획'
+    : 'World Trip Live — an 88-day round-the-world game with real weather | Sepik Planning';
+}
+function syncChBar(){
+  var on = S.mode === 'challenge';
+  var bar = $('chBar'), pd = $('hudDay');
+  if(bar) bar.hidden = !on;
+  if(pd) pd.hidden = !on;
+  if(document.body) document.body.classList.toggle('challenge', on);
+  if(!on || !S.ch) return;
+  var ch = S.ch;
+  var left = Math.max(0, CH_DAYS - ch.day);
+  var late = ch.day > 70;
+  if($('hudDayNum')) $('hudDayNum').textContent = ch.day;
+  if($('hudDayOf')) $('hudDayOf').textContent = '/' + CH_DAYS;
+  if(pd) pd.classList.toggle('late', late);
+  if($('chDay')) $('chDay').textContent = 'D+' + ch.day;
+  if($('chLeft')) $('chLeft').textContent = left > 0 ? t('chLeft', { n:left }) : t('chOut');
+  if($('chCond')) $('chCond').textContent = Math.round(ch.cond);
+  if($('chCont')) $('chCont').textContent = chConts();
+  if($('chStamps')) $('chStamps').textContent = Object.keys(S.stamps).length;
+  if($('chProg')) $('chProg').style.width = Math.min(100, ch.day / CH_DAYS * 100).toFixed(1) + '%';
+  if($('chProgWrap')) $('chProgWrap').classList.toggle('late', late);
+  if($('chCondWrap')) $('chCondWrap').classList.toggle('warn', ch.cond <= 20);
+  if($('contDots')) $('contDots').innerHTML = CONTS.map(function(c){
+    return '<span class="cd' + (ch.conts[c.id] ? ' on' : '') + '">' + c.ic + ' ' + (S.lang === 'ko' ? c.ko : c.en) + '</span>';
+  }).join('');
 }
 
 /* ---------------- 도시 칩 ---------------- */
@@ -1776,6 +2319,10 @@ function syncChipsSel(){
 function selectCity(id){
   if(!BY[id]) return;
   if(S.transit){ toast(S.lang === 'ko' ? '이동 중에는 목적지를 바꿀 수 없어요' : 'You cannot change destination in transit'); return; }
+  if(S.ch && S.ch.over && UI.view === 'result'){
+    toast(S.lang === 'ko' ? '새 도전을 시작하거나 자유 여행으로 돌아가세요' : 'Start a new run or switch to free travel');
+    return;
+  }
   UI.sel = id;
   if(UI.zoom > 1) setZoom(UI.zoom, id);
   UI.pack = [];
@@ -1851,15 +2398,24 @@ document.addEventListener('click', function(e){
     var items = actList(a), it = null;
     for(var j = 0; j < items.length; j++) if(items[j].k === k) it = items[j];
     if(!it || !it.ok) return;
+    if(chOn() && chActTotal(a) >= 2) return;
     a.acts[k] = (a.acts[k] || 0) + 1;
     if(a.acts[k] > 2) a.acts[k] = 2;
     a.jetlag = Math.max(0, a.jetlag - it.cost);
+    if(chOn()) S.ch.cond = Math.min(100, S.ch.cond + 6);
     save();
     render();
     return;
   }
   if(act === 'stamp'){ doStamp(); return; }
   if(act === 'next'){ nextCity(); return; }
+  if(act === 'cmode'){ setMode(b.getAttribute('data-v')); return; }
+  if(act === 'contgo'){ selectCity(b.getAttribute('data-id')); return; }
+  if(act === 'retry'){ if(confirm(t('chRestartAsk'))) chStart(); return; }
+  if(act === 'tofree'){ setMode('free'); return; }
+  if(act === 'savecard'){ saveShareCard(); return; }
+  if(act === 'sharecard'){ shareCard(); return; }
+  if(act === 'copytext'){ copyShare(); return; }
   if(act === 'random'){
     var pool = CITIES.filter(function(c){ return c.id !== S.loc && !S.stamps[c.id]; });
     if(!pool.length) pool = CITIES.filter(function(c){ return c.id !== S.loc; });
@@ -1886,12 +2442,13 @@ $('langBtn').addEventListener('click', function(){
 
 $('resetBtn').addEventListener('click', function(){
   if(!confirm(t('resetAsk'))) return;
-  S = { v:1, lang:S.lang, boost:1, loc:'seoul', stamps:{}, log:[], score:0, transit:null, arrival:null, wx:S.wx };
+  var keepWx = S.wx;
+  S = { v:1, lang:S.lang, boost:1, loc:'seoul', stamps:{}, log:[], score:0, transit:null, arrival:null, wx:keepWx, mode:'free', ch:null, best:null };
   try{ localStorage.removeItem(KEY); }catch(e){}
   UI.view = 'select'; UI.sel = 'seoul'; UI.pack = [];
   travelPts = null; setTraveler(null);
   save();
-  render(); renderStamps(); renderLog(); renderChips(); syncChipsSel();
+  render(); renderStamps(); renderLog(); renderChips(); syncChipsSel(); syncHud(); syncChBar();
   toast(S.lang === 'ko' ? '여권을 새로 만들었어요' : 'Passport reset');
 });
 
@@ -1907,6 +2464,7 @@ function init(){
   buildMap();
   UI.sel = S.loc;
   UI.mode = 'flight';
+  if(S.mode === 'challenge' && !S.ch) S.ch = chNew();
 
   // 진행 중이던 여행 복원
   if(S.transit){
@@ -1918,6 +2476,8 @@ function init(){
     } else {
       UI.view = 'transit';
     }
+  } else if(S.mode === 'challenge' && S.ch && S.ch.over && S.ch.result){
+    UI.view = 'result';
   } else if(S.arrival){
     UI.view = 'arrival';
   }
@@ -1927,6 +2487,7 @@ function init(){
   renderStamps();
   renderLog();
   syncHud();
+  syncChBar();
   setZoom(UI.zoom, UI.sel);
   drawNight();
   scheduleNight();
