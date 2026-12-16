@@ -2842,7 +2842,7 @@ function openNotebook(){
 
   var testi=state.notes.filter(function(n){ return n.cat==="testimony"; });
   h+='<div class="qlabel2">시간표 대조 · 실제 시각 순</div>'+
-     '<p class="evnote" style="margin-top:0">모은 자료와 깨뜨린 진술에서 시각 기록만 뽑아 한 줄로 세웠습니다. 기록끼리 어긏나는 지점을 찾아보세요. <b style="color:#b8413a">붉은 줄</b>은 “시계가 가리키는 시각”처럼 사건 시각으로 쓸 수 없는 값입니다.</p>'+
+     '<p class="evnote" style="margin-top:0">모은 자료와 깨뜨린 진술에서 시각 기록만 뽑아 한 줄로 세웠습니다. 기록끼리 어긋나는 지점을 찾아보세요. <b style="color:#b8413a">붉은 줄</b>은 “시계가 가리키는 시각”처럼 사건 시각으로 쓸 수 없는 값입니다.</p>'+
      timeRowsHtml();
   if(testi.length){
     h+='<div class="qlabel2">용의자 심문 기록</div>';
@@ -3278,11 +3278,13 @@ function drawShareCard(){
   c.fillText("격자 = 채택(청) / 보류(금) / 제외(짙음) / 미발견 — 정답은 숨김", W/2, gy+2*(cell+gap)+40);
   /* 역할 */
   c.fillStyle="#e7dac2"; c.font="600 32px system-ui,sans-serif";
-  c.fillText((p?p.name:"수사")+" 역할로 해결", W/2, 1195);
+  c.fillText((p?p.name:"수사")+" 역할로 해결", W/2, 1186);
   c.fillStyle="#c9a45c"; c.font="600 30px system-ui,sans-serif";
-  c.fillText("너는 며칠 만에 풀까? → savejeongpick-boop.github.io/content-studio/mystery-ep1/", W/2, 1252);
-  c.fillStyle="#6f7787"; c.font="400 22px system-ui,sans-serif";
-  c.fillText("2화 · 사라진 7번째 손님 — 준비 중 · 100% 창작 사건 · 무료", W/2, 1296);
+  c.fillText("너는 며칠 만에 풀까?", W/2, 1234);
+  c.fillStyle="#8f98a8"; c.font="400 23px system-ui,sans-serif";
+  c.fillText("savejeongpick-boop.github.io/content-studio/mystery-ep1", W/2, 1272);
+  c.fillStyle="#6f7787"; c.font="400 21px system-ui,sans-serif";
+  c.fillText("2화 · 사라진 7번째 손님 — 준비 중 · 100% 창작 사건 · 무료", W/2, 1310);
 }
 
 /* ── 초기화 ─────────────────────────────── */
