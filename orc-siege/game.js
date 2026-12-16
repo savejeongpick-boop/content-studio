@@ -32,15 +32,15 @@ var UPS = [
 
 var RELICS = [
   { id: 'power', ico: '💥', name: '공격의 뼈',    max: 99, cost: function (l) { return 2 * l + 2; },
-    desc: function (l) { return '모든 피해 ×' + (Math.pow(1.2, l + 1)).toFixed(2); } },
+    desc: function (l) { return '모든 피해 <b>×' + (Math.pow(1.2, l)).toFixed(2) + '</b> → <b>×' + (Math.pow(1.2, l + 1)).toFixed(2) + '</b>'; } },
   { id: 'greed', ico: '🪙', name: '탐욕의 뼈',    max: 99, cost: function (l) { return 2 * l + 3; },
-    desc: function (l) { return '골드 획득 ×' + (Math.pow(1.2, l + 1)).toFixed(2); } },
+    desc: function (l) { return '골드 획득 <b>×' + (Math.pow(1.2, l)).toFixed(2) + '</b> → <b>×' + (Math.pow(1.2, l + 1)).toFixed(2) + '</b>'; } },
   { id: 'sleep', ico: '🌙', name: '잠든 오크',    max: 6,  cost: function (l) { return 3 + 2 * l; },
-    desc: function (l) { return '오프라인 최대 ' + (4 + 2 * (l + 1)) + '시간'; } },
+    desc: function (l) { return '오프라인 <b>' + (4 + 2 * l) + '시간</b> → <b>' + (4 + 2 * (l + 1)) + '시간</b>'; } },
   { id: 'horn',  ico: '📯', name: '전쟁의 북소리', max: 6,  cost: function (l) { return 4 + 3 * l; },
-    desc: function (l) { return '스킬 쿨다운 -' + (8 * (l + 1)) + '%'; } },
+    desc: function (l) { return '스킬 쿨다운 <b>-' + (8 * l) + '%</b> → <b>-' + (8 * (l + 1)) + '%</b>'; } },
   { id: 'start', ico: '🚩', name: '선봉대',       max: 10, cost: function (l) { return 3 + 3 * l; },
-    desc: function (l) { return '환생 시작 성 ' + (1 + 2 * (l + 1)); } }
+    desc: function (l) { return '환생 시작 성 <b>' + (1 + 2 * l) + '</b> → <b>' + (1 + 2 * (l + 1)) + '</b>'; } }
 ];
 
 var SKILLS = {
@@ -68,6 +68,7 @@ function fmt(n) {
 }
 function fmtShort(n) {
   if (!isFinite(n)) return '∞';
+  if (n < 10) return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
   if (n < 1000) return String(Math.floor(n));
   var u = [[1e3, 'K'], [1e6, 'M'], [1e9, 'B'], [1e12, 'T'], [1e15, 'P'], [1e18, 'E']];
   var i = u.length - 1;
@@ -1651,6 +1652,9 @@ function boot() {
     rebirth: doRebirth,
     reload: function () { location.reload(); }
   };
+  window.__orcErr = [];
+  window.addEventListener('error', function (e) { window.__orcErr.push(String(e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { window.__orcErr.push('reject:' + String(e.reason)); });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
