@@ -1803,7 +1803,7 @@ function tick(ts){
       c.wait=2.2+Math.random()*4;
     }
     if(c.sayT>0){ c.sayT-=dt; if(c.sayT<=0) c.say=""; }
-    else if(Math.random()<0.12*dt*10){
+    else if(Math.random()<0.09*dt){
       var broken=(state.breaks[c.id]||0)>0;
       var pool=broken? c.idleBroken : c.idle;
       if(pool.length){ c.say=pool[Math.floor(Math.random()*pool.length)]; c.sayT=2.6; c.wait=Math.max(c.wait,1.4); }
