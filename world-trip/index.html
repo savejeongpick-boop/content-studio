@@ -1224,19 +1224,21 @@ function wxSummary(id){
   var m = wxMeta(w.code);
   return { w:w, m:m, label: S.lang === 'ko' ? m.ko : m.en, ic:m.ic, g:m.g };
 }
-function needsFor(id, atMs){
-  var w = S.wx[id];
+function needsForWx(w, hour){
   if(!w) return {};
   var m = wxMeta(w.code), g = m.g;
-  var off = offSec(id);
-  var hour = localParts(off).hour;
-  if(atMs) hour = new Date(atMs + off * 1000).getUTCHours() + new Date(atMs + off * 1000).getUTCMinutes() / 60;
   return {
     umbrella: (g === 'rain' || g === 'storm' || (w.precip || 0) > 0.2 || (w.rain || 0) > 0.2),
     puffer: (w.temp <= 8 || g === 'snow' || (w.snow || 0) > 0),
     sunglasses: (g === 'clear' && dayWord(hour)),
     medicine: false
   };
+}
+function needsFor(id, atMs){
+  var off = offSec(id);
+  var hour = localParts(off).hour;
+  if(atMs){ var d = new Date(atMs + off * 1000); hour = d.getUTCHours() + d.getUTCMinutes() / 60; }
+  return needsForWx(S.wx[id], hour);
 }
 function tzDiffHours(fromId, toId){
   return Math.round((offSec(toId) - offSec(fromId)) / 3600);
@@ -1512,7 +1514,13 @@ function finishTransit(){
   if(!tr) return;
   if(transitTimer){ clearTimeout(transitTimer); transitTimer = 0; }
 
-  var need = needsFor(tr.to, Date.now());
+  var toOff = offSec(tr.to);
+  var arrMs = Date.now();
+  var arrHour = localParts(toOff).hour;
+  var arrD = new Date(arrMs + toOff * 1000);
+  arrHour = arrD.getUTCHours() + arrD.getUTCMinutes() / 60;
+  var seen = tr.destWx || S.wx[tr.to];
+  var need = needsForWx(seen, arrHour);
   need.medicine = Math.abs(tr.tz) >= 5;
   var review = PACKS.map(function(it){
     var picked = tr.pack.indexOf(it.id) >= 0;
