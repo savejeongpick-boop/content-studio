@@ -122,6 +122,13 @@
   .mm-legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
   .mm-cta{border-left:3px solid #333F52;padding:2px 0 2px 14px;margin-top:16px;font-size:13.5px;color:#3b434b}
   .mm-cta a{color:#333F52;font-weight:600}
+  .mm-next{display:block;text-decoration:none;margin-top:14px;padding:14px 16px;
+    border:1px solid #CFC4AE;border-radius:12px;background:#fff;color:#2C333A}
+  .mm-next:hover{border-color:#333F52}
+  .mm-next .k{display:inline-block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#7E8560;font-weight:700}
+  .mm-next b{display:block;font-size:14.5px;margin:4px 0 5px;line-height:1.35}
+  .mm-next .d{display:block;font-size:12.5px;color:var(--mut);line-height:1.5}
+  .mm-next .go{display:block;margin-top:9px;font-size:13px;font-weight:700;color:#A75F2C}
   .mm-viewer{position:fixed;inset:0;background:rgba(30,26,20,.72);display:none;
     align-items:flex-start;justify-content:center;padding:24px;overflow:auto;z-index:60}
   .mm-viewer.on{display:flex}
@@ -132,7 +139,7 @@
   .mm-viewer button{background:#FAF6ED;color:#333F52;border:0;border-radius:8px;padding:8px 14px;
     font:inherit;font-size:13px;cursor:pointer}
   @media print{
-    .site-head,.site-foot,.mm-tools,.mm-hint,.mm-cta,.mm-editor,.sect,.hero .lead,.hero .facts{display:none!important}
+    .site-head,.site-foot,.mm-tools,.mm-hint,.mm-cta,.mm-next,.mm-editor,.sect,.hero .lead,.hero .facts{display:none!important}
     .mm-side{position:static}
     .mm-layout{display:block}
     .mm-card{border:0;padding:0;background:#fff}
@@ -194,9 +201,14 @@
         <button class="btn-ghost" type="button" id="fillExample">Fill example</button>
         <button class="btn-ghost" type="button" id="clearAll">Clear all</button>
       </div>
+      <a class="mm-next" href="https://savejeongpick.gumroad.com/l/mandalart-2027-en?utm_source=githubpages&amp;utm_medium=tool&amp;utm_campaign=mandalart-en-next-step" rel="noopener">
+        <span class="k">If you want the whole year, not just the map</span>
+        <b>Want the full 2027 Excel &amp; Google Sheets Mandalart system?</b>
+        <span class="d">The $7 planner adds a 33-page GoodNotes and A4 version — one page per block, twelve monthly logs, all 52 weeks and the 2027 calendar — plus an 8-sheet Excel / Google Sheets dashboard that counts progress as you tick things off.</span>
+        <span class="go">See what is inside — $7 →</span>
+      </a>
       <p class="mm-hint">The grid is shown small to fit your screen; the PNG you save is 2400×2400. Your entries stay in this browser and come back next time you open the page.</p>
       <div class="mm-legend" id="legend"></div>
-      <p class="mm-cta">This free grid stops at the map. The <strong>2027 9-Color Mandalart Planner</strong> ($7) turns it into a year: a 33-page GoodNotes and A4 planner with a page per block, twelve monthly logs, weekly rows and the 2027 calendar, plus an Excel and Google Sheets dashboard that calculates progress as you tick things off. <a href="https://savejeongpick.gumroad.com/l/mandalart-2027-en?utm_source=githubpages&amp;utm_medium=tool&amp;utm_campaign=mandalart-en-launch">See what is inside</a></p>
     </div>
   </aside>
 
