@@ -1217,49 +1217,45 @@ function drawChief(t) {
   var atk = anim.attack > 0 ? 1 - anim.attack / 0.18 : 0; /* 0→1 */
   var lunge = atk > 0 ? Math.sin(atk * Math.PI) * 3 : 0;
   var bob = Math.sin(t * 2.2) > 0 ? 0 : -1;
+  var px = x + 19 + lunge, py = y + 21 + bob;
 
   /* 그림자 */
   ctx.fillStyle = '#00000044';
   ctx.fillRect(x + 2, feetY - 1, 20, 3);
 
+  /* 도끼(몸 뒤) */
+  var ang = anim.attack > 0 ? (-1.45 + atk * 2.5) : (-0.62 + Math.sin(t * 2) * 0.05);
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(ang);
+  ctx.fillStyle = PAL.B;
+  ctx.fillRect(-1, -21, 3, 24);
+  ctx.fillStyle = PAL.K;
+  ctx.fillRect(-9, -28, 19, 10);
+  ctx.fillStyle = PAL.S;
+  ctx.fillRect(-8, -27, 17, 8);
+  ctx.fillStyle = PAL.H;
+  ctx.fillRect(-7, -27, 10, 1);
+  ctx.fillStyle = PAL.s;
+  ctx.fillRect(-7, -20, 16, 1);
+  ctx.restore();
+
+  /* 몸통 */
   drawSpriteOn(ctx, SPRITES.chief, Math.round(x + lunge), y + bob, 1);
   /* 양손 주먹 */
   ctx.fillStyle = PAL.g;
   ctx.fillRect(x - 2 + lunge, y + 20 + bob, 4, 5);
-  ctx.fillRect(x + 18 + lunge, y + 18 + bob, 4, 5);
+  ctx.fillRect(x + 17 + lunge, y + 19 + bob, 5, 5);
   ctx.fillStyle = PAL.G;
   ctx.fillRect(x - 2 + lunge, y + 20 + bob, 4, 2);
-  ctx.fillRect(x + 18 + lunge, y + 18 + bob, 4, 2);
-
-  /* 도끼 */
-  var ang;
-  if (anim.attack > 0) {
-    ang = -1.25 + atk * 2.1;
-  } else {
-    ang = -0.55 + Math.sin(t * 2) * 0.06;
-  }
-  ctx.save();
-  ctx.translate(x + 17 + lunge, y + 17);
-  ctx.rotate(ang);
-  ctx.fillStyle = PAL.B;
-  ctx.fillRect(-1, -3, 3, 17);
-  ctx.fillStyle = PAL.K;
-  ctx.fillRect(-6, -10, 13, 9);
-  ctx.fillStyle = PAL.S;
-  ctx.fillRect(-5, -9, 11, 7);
-  ctx.fillStyle = PAL.H;
-  ctx.fillRect(-4, -9, 7, 1);
-  ctx.fillStyle = PAL.s;
-  ctx.fillRect(-5, -3, 11, 1);
-  ctx.restore();
+  ctx.fillRect(x + 17 + lunge, y + 19 + bob, 5, 2);
 
   /* 공격 궤적 */
   if (anim.attack > 0) {
     ctx.fillStyle = '#ffffffcc';
-    var arc = [];
     for (var i = 0; i < 5; i++) {
-      var aa = -0.4 + i * 0.35;
-      ctx.fillRect(Math.round(x + 20 + Math.cos(aa) * 16), Math.round(y + 14 + Math.sin(aa) * 16), 2, 2);
+      var aa = -0.2 + i * 0.32;
+      ctx.fillRect(Math.round(px + 6 + Math.cos(aa) * 17), Math.round(py - 4 + Math.sin(aa) * 17), 2, 2);
     }
   }
 }
