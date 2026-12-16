@@ -321,9 +321,10 @@ details.rep .repbody p:last-child{margin:0}
 .backdrop.on{opacity:1;pointer-events:auto}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:70;max-height:88vh;overflow:auto;-webkit-overflow-scrolling:touch;
   background:linear-gradient(180deg,#f6edda,#eee1c8 60%,#e8d9bd);color:#241e14;
-  border-radius:20px 20px 0 0;transform:translateY(104%);transition:transform .32s cubic-bezier(.22,.9,.24,1);
+  border-radius:20px 20px 0 0;transform:translateY(104%);visibility:hidden;
+  transition:transform .32s cubic-bezier(.22,.9,.24,1),visibility 0s .32s;
   box-shadow:0 -18px 50px rgba(0,0,0,.5);padding:0 0 max(18px,env(safe-area-inset-bottom))}
-.sheet.on{transform:none}
+.sheet.on{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.22,.9,.24,1),visibility 0s 0s}
 @media (min-width:620px){
   .sheet{left:50%;right:auto;width:560px;transform:translate(-50%,104%);border-radius:20px 20px 0 0}
   .sheet.on{transform:translate(-50%,0)}
