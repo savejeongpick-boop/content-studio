@@ -5,7 +5,7 @@
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e))});addEventListener("unhandledrejection",function(e){window.__errs.push(String(e.reason))});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>눈 내린 청운산장 — 23시 10분의 잠긴 서재 | 미니어처 추리 게임 · 세픽기획</title>
-<meta name="description" content="눈보라 속 산장을 미니어처로 들여다보는 추리 게임. 역할을 고르고, 미니월드의 방과 가구를 눌러 자료 열 곳을 조사하고, 모은 자료를 직접 증거로 채택하거나 제외하세요. 돌아다니는 용의자를 심문해 진범·트릭·동기를 지목하면 S/A/B/C 등급과 증거 선별 평가, 전말이 열립니다. 100% 창작 사건, 설치·회원가입 없이 무료.">
+<meta name="description" content="눈보라 속 산장을 미니어처로 들여다보는 추리 게임. 역할을 고르고, 미니월드의 방과 가구를 눌러 자료 열 곳을 조사하고, 모은 자료를 직접 증거로 채택하거나 제외하세요. 돌아다니는 용의자 네 명과 동석자 세 명을 심문해 진범·트릭·동기를 지목하면 S/A/B/C 등급과 증거 선별 평가, 전말이 열립니다. 100% 창작 사건, 설치·회원가입 없이 무료.">
 <link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/mystery-ep1/">
 <meta name="theme-color" content="#0a0f18">
 <meta name="robots" content="index,follow">
@@ -180,6 +180,30 @@ h2 .num{font-family:var(--sans);font-size:10.5px;color:var(--brass);letter-spaci
 .scard .st{font-size:9px;color:var(--muted)}
 .scard.broken{border-color:rgba(201,164,92,.55);background:rgba(201,164,92,.1)}
 .scard.broken .st{color:var(--brass)}
+.srow.wrow{grid-template-columns:repeat(3,1fr)}
+.scard.wit{border-color:rgba(159,192,228,.2);background:linear-gradient(180deg,rgba(24,38,58,.72),rgba(13,21,34,.72))}
+.scard.wit .st{color:#8fb2d8}
+.scard.wit.done{border-color:rgba(159,192,228,.55);background:rgba(159,192,228,.11)}
+.scard.wit.done .st{color:#c3d9f0}
+.scard .wv{font-size:8px;letter-spacing:.04em;opacity:.75}
+.ntag{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;pointer-events:none;
+  font-size:9px;line-height:1.5;font-weight:600;letter-spacing:.01em;padding:0 5px;
+  color:#eef3fb;background:rgba(8,13,22,.62);border:1px solid rgba(233,240,251,.16);border-radius:999px}
+.bub.voice{background:#eef4fb;border-color:#33455f;color:#22303f}
+.bub.voice::after{border-top-color:#33455f}
+.witrow{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;margin-bottom:7px;
+  border:1px solid rgba(159,192,228,.16);background:rgba(18,28,44,.6)}
+.witrow .av{width:32px;height:32px;flex:0 0 32px;border-radius:9px;overflow:hidden;border:1px solid rgba(159,192,228,.28)}
+.witrow .av canvas{display:block;width:100%;height:100%}
+.witrow .wt{flex:1;min-width:0}
+.witrow .wt b{display:block;font-size:12.5px;color:var(--paper)}
+.witrow .wt span{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
+.witrow .wgo{flex:0 0 auto;font-size:10.5px;color:#c3d9f0;border:1px solid rgba(159,192,228,.34);border-radius:999px;padding:5px 9px;background:rgba(159,192,228,.09)}
+.witrow .wgo:hover{background:rgba(159,192,228,.2)}
+.gmark{font-size:9px;letter-spacing:.1em;color:#9fc0e4;border:1px solid rgba(159,192,228,.34);border-radius:999px;padding:1px 6px;margin-left:6px;vertical-align:1px;font-weight:700}
+.iq.wit{background:#f4f8fd;border-color:rgba(63,107,147,.24)}
+.iq.wit .ql{color:#3f6b93}
+.iq.wit p{color:#22303f}
 
 .foundbar .fh{font-size:10px;letter-spacing:.16em;color:var(--brass);margin:0 0 7px;font-weight:600}
 .foundchips{display:flex;flex-wrap:wrap;gap:6px}
@@ -487,7 +511,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     <p class="kicker">세픽기획 · <b>미니어처 미스터리</b> · EP.01</p>
     <h1>눈 내린 청운산장</h1>
     <p class="sub">23시 10분의 <span class="dash">잠긴 서재</span></p>
-    <p class="tagline">미니월드 · 자료 10 · 용의자 4 · 잠긴 문 하나</p>
+    <p class="tagline">미니월드 · 자료 10 · 용의자 4 · 동석자 3 · 잠긴 문 하나</p>
     <div class="hud">
       <span class="hud-item" id="hudRole">역할 <b>—</b></span>
       <span class="hud-item">자료 <b id="hudClues">0</b>/10</span>
@@ -518,7 +542,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     <div id="roleBox"></div>
 
     <div class="case-text">
-      <p>폭설이 내리기 시작한 밤 10시, 산장으로 이어지는 마지막 길이 눈에 묻혔다. 청운산장에는 주인 <span class="em">한도현</span>(58)과 네 사람이 남았다. 그리고 눈을 피해 하룻밤 묵게 된 당신.</p>
+      <p>폭설이 내리기 시작한 밤 10시, 산장으로 이어지는 마지막 길이 눈에 묻혔다. 청운산장에는 주인 <span class="em">한도현</span>(58)과 조카·관리인·30년 지기·원고 계약자가 남았다. 그리고 주인의 부름으로 온 사람들 — <span class="em">수석 비서</span>, <span class="em">주치의</span>, <span class="em">고문 변호사</span>, <span class="em">외부 수사관</span>. 당신은 그중 한 사람으로 이 밤을 맞았다.</p>
       <p>밤 11시 35분, 조카 윤세라가 서재 문 앞에서 걸음을 멈췄다. 문은 잠겨 있었고, 안에서는 아무 소리도 나지 않았다. 관리인 강태오가 어깨로 문을 밀어 열자, 벽난로에는 잉걸만 남아 있었고, 주인은 책상 옆 바닥에 쓰러져 있었다.</p>
       <p>책상 위 황동 탁상시계는 깨진 유리 아래에서 <span class="em">23시 10분</span>을 가리킨 채 멈춰 있었다. 테라스로 통하는 문은 잠겨 있지 않았고, 눈은 밤새 소리 없이 쌓였다.</p>
       <p class="small">경찰은 폭설로 내일 아침에나 올 수 있다. 그때까지 이 산장에서 벌어진 일을 밝힐 사람은 당신뿐이다.</p>
@@ -540,6 +564,10 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     <p class="lede">한 명은 죽었고, 네 명은 살아 있다.</p>
     <div class="people" id="peopleList"></div>
 
+    <h2><span class="num">GUESTS</span> 함께 묵은 사람들</h2>
+    <p class="lede">당신을 빼고 이 집에 온 세 사람은 미니월드에서 참고인으로 만날 수 있습니다. 동석자의 진술도 수첩에 기록됩니다.</p>
+    <div class="people" id="guestList"></div>
+
     <div class="howto">
       <h3>이렇게 플레이하세요</h3>
       <ol>
@@ -547,6 +575,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
         <li><b>미니월드</b>에서 방과 가구에 붙은 <b>표식</b>을 누르면 <b>수집 자료</b>가 열립니다. 자료는 열 곳. 정답을 알려 주는 표시는 없습니다.</li>
         <li>모은 자료는 수첩과 자료 카드에서 직접 <b>[📌 증거로 채택]</b>하거나 <b>[제외]</b>합니다. 무엇을 증거로 삼을지는 당신이 정합니다.</li>
         <li>미니월드를 돌아다니는 <b>용의자를 누르면 1:1 심문</b>. <b>🔊 듣기</b>로 대사를 들으며 알리바이와 기본 질문을 묻고, 자료를 제시해 모순을 깹니다.</li>
+        <li><b>같이 묵은 사람들(동석자)</b>도 같은 방식으로 심문할 수 있습니다. 이들은 범인 후보가 아니라, 각자의 자리에서 본 것을 말해 주는 참고인입니다.</li>
         <li><b>최종 추리</b>에서 범인·트릭 두 가지·동기와 함께 <b>내가 채택한 핵심 증거</b>를 골라 제출합니다. 결과에 증거 선별 평가가 함께 열립니다.</li>
       </ol>
     </div>
@@ -572,6 +601,11 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     <div class="strip">
       <h3>용의자 · 눌러서 심문</h3>
       <div class="srow" id="suspectStrip"></div>
+    </div>
+
+    <div class="strip">
+      <h3>참고인 · 동석자 · 눌러서 심문</h3>
+      <div class="srow wrow" id="witnessStrip"></div>
     </div>
 
     <div class="foundbar">
@@ -625,24 +659,156 @@ var PERSONAS = [
     perk:"관리인에게서 복도 CCTV 기록을 미리 받아 두었다.", bonus:"cctv",
     secret:"카메라 각도상 서재 문은 화분에 가려진다. 찍히는 건 계단참과 부엌 입구다. 서재로 들어가는 사람은 안 찍혀도, 나오는 사람은 찍힌다.",
     addr:"수사관님", q:"그 밤, 이 복도에서 누구와 마주쳤습니까?",
+    tag:"동석자 · 초대받은 전직 광역수사대",
+    wit:{
+      home:{x:1.5,y:5.6}, beats:[{x:1.4,y:5.4},{x:2.7,y:7.3},{x:0.9,y:6.6},{x:3.2,y:5.0}],
+      idle:["동선을 정리하는 중입니다.","이 집 문은 하나같이 무겁군요.","발소리가 두 번 들렸습니다."],
+      alibi:"22시부터 23시 10분까지 로비 소파에 있었습니다. 계단과 현관이 한눈에 보이는 자리였죠. 위층에서 발소리가 두어 번 났고, 두 번째는 급했습니다. 시각은 정확히 기억나지 않습니다. 23시 35분, 서재 문이 부서지는 소리를 듣고 가장 먼저 달려갔습니다.",
+      to:{
+        lawyer:"변호사님이 이 사건을 맡으셨다면 저는 손을 빼겠습니다. 다만 한 가지는 말씀드리죠. 저는 이 집 사람이 아닙니다.",
+        doctor:"의사 선생님까지 나서실 일은 아니지요. 그래도 물으신다면, 본 대로 말하겠습니다.",
+        secretary:"비서님이 이 집 사정을 가장 잘 아실 겁니다. 저는 밖에서 온 사람이고요."
+      },
+      asks:[
+        { q:"22시부터 23시 30분까지 어디에 있었습니까?", a:"로비 소파입니다. 현관과 계단이 다 보이는 자리죠. 오르내리는 발소리는 들었지만 불빛이 낮아 얼굴은 못 봤습니다. 그 자리에 계속 있었습니다." },
+        { q:"수사관의 눈으로, 이 사건에서 무엇이 먼저 의심스럽습니까?", a:"밀실입니다. 잠긴 방을 만들려면 잠그는 사람이 있어야 합니다. 이 집 문이 어떻게 잠기는지부터 확인해야죠. 그리고 시각입니다. 이 산장의 시계는 사실상 하나뿐인데, 그 하나가 틀렸다면 우리는 전부 틀린 시간 위에 서 있는 겁니다." },
+        { q:"다른 사람들을 어떻게 보십니까?", a:"조카는 삼촌의 눈치를, 작가는 원고 봉투를, 관리인은 열쇠함을 봤습니다. 사람은 자기가 잃을 것부터 봅니다. 저는 이 집 사람이 아니라서, 그 눈길이 오히려 잘 보였습니다." }
+      ],
+      pa:{
+        lawyer:"계약은 제 일이 아닙니다. 다만 그 밤에 누가 무엇을 들고 다녔는지는 봤습니다.",
+        doctor:"약은 제가 드릴 말이 없습니다. 대신 계단과 현관을 오간 사람은 셀 수 있습니다.",
+        secretary:"심부름은 제가 시킬 처지가 아니죠. 이 집 열쇠와 동선을 아는 사람은 비서님입니다."
+      },
+      clues:{
+        clock:"태엽식 탁상시계 하나가 이 사건의 시각을 혼자 떠받치고 있습니다. 그 시계가 맞았는지 확인하기 전에는 멈춘 23시 10분을 사망 시각이라고 부를 수 없습니다. 시계 바깥의 기록 — 수리점이나 수첩 같은 것을 찾아보세요.",
+        snow:"발자국은 시간표입니다. 가장자리가 무뎠다면 그 위로 눈이 더 쌓인 것이고, 그렇다면 눈이 그친 시각보다 앞선 흔적입니다. 반대로 발자국이 전혀 없는 곳은 누군가 지웠거나 아무도 지나지 않았다는 뜻이고요.",
+        key:"잠긴 문을 밀실이라고 부르려면 세 가지를 확인해야 합니다. 그 문이 어떻게 잠기는지, 열쇠가 어디에 있었는지, 문을 잠근 사람이 있었는지. 하나라도 빠지면 그 문은 아무것도 증명하지 못합니다.",
+        phone:"통신 기록은 사람이 손댈 수 없는 몇 안 되는 증거입니다. 문자와 발신 시각을 종이에 그대로 옮겨 놓고, 사람들이 말한 시각과 견줘 보세요. 어긋나는 지점이 곧 거짓말입니다.",
+        cctv:"카메라에서 중요한 건 찍힌 사람이 아니라 찍히지 않은 구간입니다. 어디가 사각지대인지 알면 그 구간을 지나간 사람의 말이 맞는지 저절로 갈립니다.",
+        glass:"잔이 둘이면 그 방에 사람이 둘이었다는 뜻입니다. 하나는 주인 것이고 하나는 손님 것입니다. 손님이 누구인지 밝히면 그 방에 마지막까지 남은 사람이 좁혀집니다.",
+        fireplace:"도구걸이에 자국이 남을 만큼 반들반들하다면 그 물건은 최근에 여러 번 만져졌습니다. 흉기가 원래 그 방에 있던 물건이라면 이건 준비된 범행이 아닙니다. 그 자리에서 손에 잡힌 것을 든 거죠.",
+        sink:"피해자에게 상처가 하나뿐이라면 세면대의 물때는 피해자의 것이 아닙니다. 손을 씻은 사람은 시간을 벌었고, 그 몇 분 동안 이 방에서 무언가를 정리했습니다.",
+        terrace:"문이 잠기지 않았다는 사실은 두 갈래로 갈립니다. 누군가 그리로 나갔거나, 아무도 나가지 않았거나. 문턱과 데크의 눈이 어느 쪽인지 말해 줄 겁니다.",
+        safe:"금고가 열려 있는데 현금이 그대로라면 뒤진 사람은 돈을 원하지 않았습니다. 무엇이 사라졌는지보다 무엇이 책상 위에 놓여 있었는지를 보세요."
+      }
+    },
     pal:{hair:"#2b2b33", coat:"#3d4a63", skin:"#e8cba4", pants:"#22283a", cap:"#2b2b33"} },
   { id:"lawyer", name:"고문 변호사", sub:"피해자의 고문 변호사 · 계약 담당",
     desc:"청운출판의 계약서를 검토해 온 변호사. 이 집의 문서가 어디에 있고, 어떤 문장이 사람을 죽이는지 안다.",
     perk:"금고와 서류함을 확인할 권한을 갖고 있다.", bonus:"safe",
     secret:"서지안의 계약서 6조. 원고의 권리는 출판사에 귀속된다. 다음 주 원고는 다른 이름으로 나간다 — 그 문장을 내가 검토했다.",
     addr:"변호사님", q:"피해자와 남은 계약이나 약속이 있습니까?",
+    tag:"동석자 · 피해자의 고문 변호사",
+    wit:{
+      home:{x:5.0,y:4.7}, beats:[{x:4.9,y:4.6},{x:6.9,y:4.5},{x:6.9,y:2.8},{x:5.0,y:2.7}],
+      idle:["계약서 6조…","문서는 거짓말을 하지 않습니다.","서명한 사람이 책임지죠."],
+      alibi:"22시부터 23시 20분까지 식당 테이블에서 계약서 사본을 검토했습니다. 22시 30분쯤 문경수 씨가 지나가는 것을 봤습니다. 표정이 좋지 않았지만 제가 물을 일은 아니었습니다. 23시 35분에 사람들이 뛰는 소리를 듣고 나왔습니다.",
+      to:{
+        investigator:"수사관님이 오셨으니 변호인 이야기는 접어 두죠. 대신 제가 검토한 문서에 대해서는 정확히 말씀드리겠습니다.",
+        doctor:"선생님, 제가 이 산장에 온 것은 계약서 때문입니다. 진료와는 상관없습니다.",
+        secretary:"비서님, 계약서 이야기는 피하고 싶습니다만… 물으신다면 답하겠습니다."
+      },
+      asks:[
+        { q:"22시부터 23시 30분까지 어디에 있었습니까?", a:"식당 테이블입니다. 계약서 사본과 서류 뭉치를 펼쳐 두고 있었습니다. 그 자리를 비운 건 23시 35분, 사람들이 뛰기 시작했을 때뿐입니다." },
+        { q:"변호사의 눈으로 보면, 이 사건의 동기는 어디에 있습니까?", a:"사람은 대개 돈으로 죽이고, 문서로 죽습니다. 이 집에는 문서가 하나 있었습니다. 저는 그 조항을 검토한 사람입니다. 동기를 찾으신다면 금고 쪽 서류부터 보세요." },
+        { q:"피해자와 어떤 사이였습니까?", a:"3년째 계약 업무로 함께했습니다. 서지안 씨의 원고 계약서도 제가 봤습니다. …그 조항을 쓴 사람이 저입니다. 그래서 이 사건이 남의 일 같지 않습니다." }
+      ],
+      pa:{
+        investigator:"계약은 하나 남아 있습니다. 다음 주에 다른 이름으로 나갈 원고 말입니다. 그 조항은 제가 검토했습니다.",
+        doctor:"남은 계약이라면 하나 있습니다. 서지안 씨의 원고 말이죠. 그 문장이 이 사건의 시작일 겁니다.",
+        secretary:"계약은 하나 남아 있었습니다. 다음 주에 다른 이름으로 나갈 원고요. 그 일정을 아는 사람은 비서님과 저뿐입니다."
+      },
+      clues:{
+        clock:"시각을 다투는 사건에서 가장 먼저 무너지는 것은 시계입니다. 특히 누군가 그 시계를 일부러 다르게 맞춰 둘 이유가 있다면요. 선생님의 습관이 적힌 기록을 찾아보시죠.",
+        safe:"금고에 현금이 그대로라는 건 도난 사건이 아니라는 뜻입니다. 계약서가 책상에 펼쳐져 있었다면 그 서류를 꺼낸 사람은 이 집의 문서 체계를 아는 사람입니다. 저는 그 체계를 아는 몇 안 되는 사람 중 하나고요.",
+        phone:"통화 기록은 법정에서도 가장 강한 증거입니다. 누가 누구에게 몇 초를 말했는지, 몇 시에 연결이 끊겼는지가 계약서보다 정확합니다.",
+        glass:"잔에 남은 립스틱은 지문보다 정직합니다. 누가 그 방에 있었는지, 그리고 그 사람이 무엇을 마셨는지를 말해 주니까요.",
+        key:"잠긴 문은 법적으로 ‘아무도 들어가지 못했다’는 뜻이 아닙니다. 잠그는 방법이 하나뿐인지, 열쇠가 몇 개인지 확인해야 그 문이 증거가 됩니다.",
+        snow:"눈은 밀실을 만들려는 사람이 가장 먼저 쓰는 장치입니다. 반대로 아무도 손대지 않은 눈은 그 길로는 아무도 오가지 않았다는 증거가 되고요.",
+        cctv:"영상은 찍힌 구간보다 찍히지 않은 구간을 봐야 합니다. 사각지대는 누군가의 의도가 아니라 구조일 수도 있습니다. 이 집 카메라가 어디를 향하는지부터 확인하세요.",
+        fireplace:"흉기가 그 방에 원래 있던 물건이라면 이 사건은 계획이 아니라 그 자리에서 일어난 일입니다. 계획범이라면 도구를 들고 들어왔을 테니까요.",
+        sink:"손을 씻었다는 건 시간을 벌었다는 뜻입니다. 그 몇 분 동안 무슨 일이 있었는지가 이 사건의 마지막 조각입니다.",
+        terrace:"테라스 문이 잠기지 않았다면 그 문은 이 사건의 통로가 아닐 가능성이 큽니다. 진짜 통로는 늘 사람이 다니는 쪽에 있습니다."
+      }
+    },
     pal:{hair:"#39332c", coat:"#2f3646", skin:"#e6c8a2", pants:"#1e232e", cap:null} },
   { id:"doctor", name:"주치의", sub:"피해자의 주치의 · 초대객",
     desc:"2년째 피해자의 심장과 술잔을 관리해 온 의사. 그이가 어떤 습관으로 저녁을 보내는지 매일 보았다.",
     perk:"환자의 음주와 약 기록, 잔버릇을 꿰고 있다.", bonus:"glass",
     secret:"피해자는 위스키를 하루 두 잔으로 제한했다. 잔 가장자리의 자주색 립스틱은 피해자의 것이 아니다. 손님 하나가 이 방에서 마시고 나갔다.",
     addr:"선생님", q:"그 밤, 몸 상태나 약에 대해 들은 것이 있습니까?",
+    tag:"동석자 · 피해자의 주치의",
+    wit:{
+      home:{x:5.2,y:1.9}, beats:[{x:4.8,y:1.8},{x:6.9,y:1.8},{x:7.4,y:2.5},{x:4.6,y:2.4}],
+      idle:["두 잔이 한계였습니다.","맥박은 정상이었는데…","손을 씻은 사람이 있군요."],
+      alibi:"22시부터 23시까지 식당 쪽 테이블에서 환자 기록을 정리했습니다. 22시 50분쯤 조카가 지나갔는데 손이 떨리고 있었습니다. 제가 마지막으로 선생님을 본 것은 22시 5분, 평소와 같았습니다.",
+      to:{
+        investigator:"수사관님, 저는 치료 기록밖에 드릴 것이 없습니다. 대신 그 밤에 제가 본 것은 정확히 말씀드리죠.",
+        lawyer:"변호사님, 의학적인 이야기는 짧게 하겠습니다. 그 밖의 것은 본 그대로입니다.",
+        secretary:"비서님은 선생님의 몸 상태를 제가 가장 잘 안다는 것을 아실 겁니다."
+      },
+      asks:[
+        { q:"22시부터 23시 30분까지 어디에 있었습니까?", a:"식당 쪽 테이블입니다. 환자 기록과 처방 노트를 정리하고 있었습니다. 그 자리를 비운 적은 없습니다." },
+        { q:"의사의 눈으로, 그 방에서 무엇이 눈에 걸립니까?", a:"잔 두 개입니다. 한 분은 술을 마시고 한 분은 물을 마셨습니다. 뒤통수 한 번의 타격이라면 상대는 팔이 닿는 거리에 있었고, 얼굴을 마주하지 않았습니다. 제 소견은 그 정도입니다." },
+        { q:"이 집 사람들과 어떤 사이였습니까?", a:"2년째 선생님의 주치의였습니다. 조카의 건강도 봐 왔고, 관리인의 어깨도 제가 봤습니다. 이 집 사람들의 몸 상태는 제가 대부분 압니다. 그래서 그 밤에 누가 지쳐 있었는지도 보였습니다." }
+      ],
+      pa:{
+        investigator:"선생님은 심장이 좋지 않았습니다. 술은 두 잔이 한계였고 약은 21시 40분에 드셨습니다. 그 밖에 들은 것은 없습니다.",
+        lawyer:"선생님은 심장약을 드셨습니다. 다만 그 밤 제가 들은 것은 몸 상태가 아니라 계약 이야기였습니다.",
+        secretary:"약은 제가 챙겼습니다. 그 밤 선생님은 평소와 같았습니다. 이상이 있었다면 제가 먼저 알아챘을 겁니다."
+      },
+      clues:{
+        clock:"선생님은 시간을 아끼는 분이었습니다. 시계를 앞당겨 두는 습관이 있었는지, 약 복용 기록처럼 습관이 적힌 것을 찾아보세요. 사람의 습관은 알리바이보다 정확합니다.",
+        glass:"위스키 잔과 탄산수 잔. 그 방의 두 번째 잔은 선생님 것이 아닙니다. 두 번째 잔의 주인이 마지막으로 선생님을 본 사람일 가능성이 큽니다.",
+        fireplace:"뒤통수 한 번의 타격이라면 상대는 팔이 닿는 거리에 있었고 얼굴을 마주하지 않았습니다. 정면에서 때린 흔적이 없다는 것도 기억해 두세요.",
+        sink:"상처를 씻은 사람은 자기 손부터 씻습니다. 배수구의 붉은 물때와 젖은 수건은 그 사람이 서두르고 있었다는 뜻입니다.",
+        phone:"쓰러진 사람이 마지막으로 하는 행동은 대개 전화입니다. 화면이 켜진 채 떨어져 있었다면 그이는 누군가를 부르려 했던 겁니다.",
+        key:"잠긴 문은 의학적으로 아무 의미가 없습니다. 다만 시신의 상태와 발견 시각 사이의 간격은 봐야 합니다. 시간이 어긋나면 그 틈에 무슨 일이 있었는지가 드러납니다.",
+        snow:"눈에 젖은 장작, 젖은 소매. 물은 시간을 남깁니다. 마른 것과 젖은 것을 나눠 보세요. 젖은 쪽이 더 나중입니다.",
+        cctv:"사람은 얼굴을 잊어도 몸의 상태는 기억합니다. 영상에서 누가 어떤 모습이었는지, 옷이 젖었는지부터 보세요.",
+        terrace:"테라스로 나갔다면 문턱에 젖은 자국이 남았을 겁니다. 문턱이 말라 있다면 그 문은 이 사건의 통로가 아닙니다.",
+        safe:"심장약 병이 닫혀 있었다면 선생님은 마지막까지 침착했습니다. 놀란 사람은 약을 챙기지 못합니다. 그 방에서 놀란 사람은 선생님이 아니었을 겁니다."
+      }
+    },
     pal:{hair:"#4a4038", coat:"#4d6a5c", skin:"#eccfae", pants:"#2a3630", cap:null} },
   { id:"secretary", name:"수석 비서", sub:"피해자의 수석 비서 · 산장 실무",
     desc:"선생님의 일정과 통신 요금, 산장의 심부름까지 맡아 온 비서. 누가 언제 어디로 갔는지를 장부처럼 기억한다.",
     perk:"선생님 명의 휴대폰의 통화 내역을 열람할 수 있다.", bonus:"phone",
     secret:"선생님은 22시 무렵 편집자와 통화했다. ‘다음 주에 다른 이름으로 넘깁니다.’ 그 말이 서재 밖으로 새어 나갔다면, 이번 밤의 사건은 그 한 줄에서 시작된 것이다.",
     addr:"비서님", q:"그날 저녁, 어떤 심부름을 했습니까?",
+    tag:"동석자 · 피해자의 수석 비서",
+    wit:{
+      home:{x:5.4,y:6.6}, beats:[{x:4.6,y:6.7},{x:6.6,y:6.8},{x:7.4,y:5.9},{x:4.8,y:5.7}],
+      idle:["일정표는 제가 압니다.","열쇠함은 그대로였습니다.","통화 기록은 정확합니다."],
+      alibi:"22시부터 23시 10분까지 부엌과 식당 사이에서 내일 일정표와 아침 준비를 정리했습니다. 22시 36분에 조카가 꿀차를 타러 왔고, 22시 52분에 다시 물을 가지러 왔습니다. 두 번 다 말을 걸어도 대답이 없었습니다.",
+      to:{
+        investigator:"수사관님, 일정표와 통신 기록은 제가 드릴 수 있습니다. 이 집에서 가장 정확한 기록입니다.",
+        lawyer:"변호사님, 계약서는 제가 정리한 것이 아닙니다. 다만 어디에 있었는지는 압니다.",
+        doctor:"선생님, 처방 기록은 제가 보관하고 있습니다. 그 밤 것도요."
+      },
+      asks:[
+        { q:"22시부터 23시 30분까지 어디에 있었습니까?", a:"부엌과 식당 사이입니다. 일정표와 아침 준비를 정리하고 있었습니다. 부엌 입구에서 누가 지나가는지는 다 보이는 자리죠." },
+        { q:"비서의 눈으로, 이 집에서 가장 정확한 기록은 무엇입니까?", a:"통화 기록과 카메라입니다. 사람의 말은 기억에 따라 달라지지만, 그 둘은 자동으로 남습니다. 이 사건도 그 둘로 좁혀질 겁니다." },
+        { q:"이 집 사람들과 어떤 사이였습니까?", a:"5년째 선생님의 비서였습니다. 조카와 작가, 관리인은 제가 일정을 맞춰 온 사람들입니다. …다음 주 원고 일정도 제가 잡았습니다. 그 일정을 취소할지 말지는 선생님이 정하실 일이었고요." }
+      ],
+      pa:{
+        investigator:"저녁 준비와 일정 정리였습니다. 22시 무렵에는 선생님 명의 휴대폰 요금 내역을 확인했고요.",
+        lawyer:"서류 정리였습니다. 금고 서류는 제가 정리하지만, 그날 저녁에는 손대지 않았습니다.",
+        doctor:"저녁 준비와 일정 정리였습니다. 선생님의 복약 시간도 제가 챙겼고요."
+      },
+      clues:{
+        phone:"통신 기록은 자동 시각으로 남습니다. 받은 문자와 건 통화를 나눠서 보세요. 그 사이에 무슨 일이 있었는지가 이 사건의 중심입니다.",
+        cctv:"카메라 각도는 제가 설치 때 봤습니다. 서재 문은 큰 화분에 가려 찍히지 않습니다. 대신 계단참과 부엌 입구는 찍힙니다. 그 두 곳으로 동선을 좁혀 보세요.",
+        key:"열쇠함은 제가 매일 확인합니다. 비상열쇠만 반들반들하다면 최근에 누가 손댔다는 뜻입니다. 누가 그 열쇠를 만질 수 있는 사람인지 생각해 보세요.",
+        clock:"선생님은 시계를 자주 손보셨습니다. 수리점에 맡겼다는 이야기도 들었고요. 그 시계가 정확했는지는 저도 자신이 없습니다.",
+        snow:"제설은 관리인 담당입니다. 진입로가 막혔다는 건 이 산장에서 나간 사람이 없다는 뜻이기도 합니다. 그러니 이 일을 한 사람은 아직 이 안에 있습니다.",
+        glass:"손님 잔은 제가 준비했습니다. 탄산수는 한 분 것만 준비했는데 빈 캔이 쓰레기통에 있었다면 그분이 두 번 마셨거나 다른 사람이 마신 겁니다.",
+        fireplace:"벽난로는 21시에 관리인이 지폈습니다. 그 뒤로 불을 더 넣은 사람이 있다면 그건 서재에 들어간 사람입니다.",
+        sink:"서재 세면대는 손님용이 아닙니다. 그 물을 쓴 사람은 서재 안에 있던 사람입니다.",
+        terrace:"테라스 문은 매일 제가 확인합니다. 잠기지 않았다면 그건 원래 잠그는 문이 아니라는 뜻입니다.",
+        safe:"금고 번호는 선생님과 제가 압니다. 서류 위치는 제가 정리합니다. 계약서가 책상에 펼쳐져 있었다면 누군가 일부러 꺼낸 겁니다."
+      }
+    },
     pal:{hair:"#23202b", coat:"#5b4a63", skin:"#e9c9a4", pants:"#241f2c", cap:null} }
 ];
 
@@ -1411,12 +1577,14 @@ function buildScene(){
 var chars=[], player=null;
 function Char(o){
   this.id=o.id; this.name=o.name; this.pal=o.pal; this.isPlayer=!!o.isPlayer;
+  this.kind=o.kind||"suspect";
   this.x=o.x||o.home.x; this.y=o.y||o.home.y;
   this.tx=this.x; this.ty=this.y;
-  this.zone=o.zone||null; this.spd=o.spd||0.9;
+  this.zone=o.zone||null; this.beats=o.beats||null; this.spd=o.spd||0.9;
   this.t=Math.random()*10; this.moving=false; this.dir=1;
   this.wait=1+Math.random()*2.4; this.say=""; this.sayT=0;
   this.home=o.home; this.idle=o.idle||[]; this.idleBroken=o.idleBroken||[];
+  this.scarf=o.scarf||(o.kind==="witness"?"#8fb6d8":"#b8564a");
 }
 function charAt(id){ for(var i=0;i<chars.length;i++) if(chars[i].id===id) return chars[i]; return null; }
 
@@ -1437,7 +1605,7 @@ function drawChar(c){
   rect(x-5,by-14,10,2,shade(c.pal.coat,18));
   rect(x-7,by-13,2,5,shade(c.pal.coat,-18)); rect(x+5,by-13,2,5,shade(c.pal.coat,-18));
   /* 목도리 */
-  rect(x-5,by-16,10,2,"#b8564a");
+  rect(x-5,by-16,10,2,c.scarf||"#b8564a");
   /* 머리 */
   rect(x-4,by-21,9,7,c.pal.skin);
   rect(x-5,by-23,10,4,c.pal.hair);
@@ -1607,7 +1775,7 @@ function stepChar(c, dt){
     if(c.isPlayer && world.pending){
       var pa=world.pending; world.pending=null;
       if(pa.type==="clue") openClue(pa.id);
-      else if(pa.type==="suspect") openInterrogation(pa.id);
+      else if(pa.type==="talk") openTalk(pa.id);
     }
   }
 }
@@ -1622,7 +1790,10 @@ function tick(ts){
     if(c.isPlayer) continue;
     c.wait-=dt;
     if(c.wait<=0 && !c.moving){
-      if(c.zone){
+      if(c.beats && c.beats.length){
+        var bt=c.beats[Math.floor(Math.random()*c.beats.length)];
+        c.tx=bt.x; c.ty=bt.y;
+      } else if(c.zone){
         var z=c.zone;
         c.tx=z[0]+Math.random()*(z[2]-z[0]);
         c.ty=z[1]+Math.random()*(z[3]-z[1]);
@@ -1662,7 +1833,7 @@ var openSid = null;
 var missInfo = null;
 
 function defaultState(){
-  return { v:1, persona:null, clues:{}, breaks:{}, asked:{}, askedQ:{}, notes:[], attempts:0, solved:false, grade:null, hints:[], tab:"brief",
+  return { v:1, persona:null, clues:{}, breaks:{}, asked:{}, askedQ:{}, witQ:{}, witClue:{}, notes:[], attempts:0, solved:false, grade:null, hints:[], tab:"brief",
     verdict:{}, evidenceSel:[], evReport:null, voiceOn:true };
 }
 function loadState(){
@@ -1684,6 +1855,19 @@ function noteCount(){ return state.notes.length; }
 function curP(){ for(var i=0;i<PERSONAS.length;i++) if(PERSONAS[i].id===state.persona) return PERSONAS[i]; return null; }
 function clueById(id){ for(var i=0;i<CLUES.length;i++) if(CLUES[i].id===id) return CLUES[i]; return null; }
 function susById(id){ for(var i=0;i<SUSPECTS.length;i++) if(SUSPECTS[i].id===id) return SUSPECTS[i]; return null; }
+function perById(id){ for(var i=0;i<PERSONAS.length;i++) if(PERSONAS[i].id===id) return PERSONAS[i]; return null; }
+function witnesses(){
+  var out=[];
+  for(var i=0;i<PERSONAS.length;i++){ if(PERSONAS[i].id!==state.persona && PERSONAS[i].wit) out.push(PERSONAS[i]); }
+  return out;
+}
+function witById(id){
+  var p=perById(id);
+  if(!p || !p.wit || p.id===state.persona) return null;
+  return p;
+}
+function witCount(wid){ return Object.keys(state.witClue[wid]||{}).length; }
+function openTalk(id){ if(susById(id)) openInterrogation(id); else if(witById(id)) openWitness(id); }
 function clueName(id){ var c=clueById(id); return c?c.name:""; }
 function toast(msg){ var t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove("on"); },2300); }
 function addNote(id,cat,src,text){
@@ -1699,6 +1883,13 @@ var SUSPECT_VOICE={
   gyeong:{ pitch:0.58, rate:0.82 },
   jian:{ pitch:1.14, rate:1.06 }
 };
+var PERSONA_VOICE={
+  investigator:{ pitch:0.7, rate:0.94 },
+  lawyer:{ pitch:0.88, rate:1.04 },
+  doctor:{ pitch:1.0, rate:0.86 },
+  secretary:{ pitch:1.24, rate:1.08 }
+};
+function voiceProf(id){ return SUSPECT_VOICE[id] || PERSONA_VOICE[id] || null; }
 function loadKoVoice(){
   if(!VOICE.supported) return;
   var vs=null;
@@ -1765,7 +1956,7 @@ function speakText(text, prof, onDone){
   return true;
 }
 function speakSuspect(sid, text, btn){
-  var ok=speakText(text, SUSPECT_VOICE[sid]);
+  var ok=speakText(text, voiceProf(sid));
   if(!ok) return false;
   if(btn) btn.classList.add("on");
   var q=$("#iquote"); if(q) q.classList.add("playing");
@@ -1961,7 +2152,7 @@ function applyPersona(id){
     var c=clueById(p.bonus); if(c) addNote("clue-"+c.id,"clue",c.name+" · 특전 자료",c.memo);
   }
   addNote("secret-"+p.id,"secret","비밀 메모 · "+p.name,p.secret);
-  save(); updateHud(); renderAll(); syncPlayerPalette();
+  save(); initChars(); updateHud(); renderAll(); syncPlayerPalette();
   $("#gate").classList.remove("on"); document.body.style.overflow="";
   if(state.tab==="brief"||!state.tab) setTab("brief");
   toast("역할 · "+p.name+(isNew?" · 특전 자료 1개 확보":""));
@@ -1992,6 +2183,19 @@ function renderPeople(){
     }
   });
 }
+function renderGuests(){
+  var box=$("#guestList"); if(!box) return;
+  box.innerHTML="";
+  PERSONAS.forEach(function(per){
+    var me=(state.persona===per.id);
+    var d=document.createElement("div"); d.className="person";
+    d.innerHTML='<span class="av"><canvas width="64" height="64"></canvas></span>'+
+      '<div><div class="pname">'+per.name+'<span>'+(me?"당신 · 이 역할로 수사 중":"동석자 · 미니월드에서 심문")+'</span></div>'+
+      '<div class="prole">'+per.sub+'</div></div>';
+    box.appendChild(d);
+    portrait(d.querySelector("canvas"),per.pal,false);
+  });
+}
 function renderResume(){
   var box=$("#resumeBox");
   if(clueCount()+brokenCount()===0){ box.innerHTML=""; return; }
@@ -2013,9 +2217,26 @@ function renderStrip(){
     b.type="button"; b.className="scard"+(br?" broken":""); b.setAttribute("data-sid",s.id);
     b.innerHTML='<span class="av"><canvas width="64" height="64"></canvas></span>'+
       '<span class="nm">'+s.name+'</span><span class="st">'+(br?"모순":"심문")+'</span>';
-    b.addEventListener("click",function(){ walkTo(s.home.x,s.home.y,{type:"suspect",id:s.id},s); });
+    b.addEventListener("click",function(){ walkTo(s.home.x,s.home.y,{type:"talk",id:s.id},s); });
     box.appendChild(b);
     portrait(b.querySelector("canvas"),s.pal,false);
+  });
+  renderWitnessStrip();
+}
+function renderWitnessStrip(){
+  var box=$("#witnessStrip"); if(!box) return;
+  box.innerHTML="";
+  witnesses().forEach(function(per){
+    var n=witCount(per.id);
+    var b=document.createElement("button");
+    b.type="button"; b.className="scard wit"+(n?" done":""); b.setAttribute("data-wid",per.id);
+    b.innerHTML='<span class="av"><canvas width="64" height="64"></canvas></span>'+
+      '<span class="nm">'+per.name+'</span><span class="st">'+(n?"증언 "+n:"심문")+'</span>';
+    b.addEventListener("click",function(){
+      walkTo(per.wit.home.x-0.7, per.wit.home.y+0.6, {type:"talk",id:per.id}, {name:per.name});
+    });
+    box.appendChild(b);
+    portrait(b.querySelector("canvas"),per.pal,false);
   });
 }
 function renderFound(){
@@ -2041,7 +2262,7 @@ function walkTo(tx,ty,action,targetChar){
   var dist=Math.sqrt(Math.pow(player.x-tx,2)+Math.pow(player.y-ty,2));
   if(dist<1.1 && action){
     if(action.type==="clue") openClue(action.id);
-    else if(action.type==="suspect") openInterrogation(action.id);
+    else if(action.type==="talk") openTalk(action.id);
     return;
   }
   player.tx=tx; player.ty=ty;
@@ -2096,7 +2317,7 @@ function bindWorld(){
     if(hit && hit.type==="char"){
       var ch=hit.c;
       if(ch.isPlayer) return;
-      walkTo(ch.x-0.75, ch.y+0.65, {type:"suspect",id:ch.id}, ch);
+      walkTo(ch.x-0.75, ch.y+0.65, {type:"talk",id:ch.id}, ch);
       return;
     }
     var g=fromScreen(pt.x,pt.y);
@@ -2106,10 +2327,16 @@ function bindWorld(){
 }
 
 /* ── 말풍선 / 방 라벨 ───────────────────── */
-var bubEls={};
-function ensureBubbles(){
-  var box=$("#bubbles");
+var bubEls={}, tagEls={};
+function buildOverlay(){
+  var box=$("#bubbles"); if(!box) return;
+  box.innerHTML=""; bubEls={}; tagEls={};
   chars.forEach(function(c){
+    if(!c.isPlayer){
+      var t=document.createElement("div");
+      t.className="ntag"; t.textContent=c.name; t.style.display="none";
+      box.appendChild(t); tagEls[c.id]=t;
+    }
     var d=document.createElement("div");
     d.className="bub"; d.style.display="none";
     box.appendChild(d); bubEls[c.id]=d;
@@ -2128,14 +2355,28 @@ function updateBubbles(){
   var allowed={};
   talking.slice(0,2).forEach(function(c){ allowed[c.id]=true; });
   chars.forEach(function(c){
-    var el=bubEls[c.id]; if(!el) return;
-    if(!c.say || !allowed[c.id]){ el.style.display="none"; return; }
-    var p=P(c.x,c.y,26);
-    el.style.display="block";
-    el.style.left=(p.x/MW*100)+"%";
-    el.style.top=(p.y/MH*100)+"%";
-    el.textContent=c.say;
-    el.className="bub"+(c.isPlayer?" evt":"")+((state.breaks[c.id]||0)>0?" sad":"");
+    var el=bubEls[c.id], tg=tagEls[c.id];
+    var show=!!(c.say && allowed[c.id]);
+    if(el){
+      if(!show){ el.style.display="none"; }
+      else {
+        var p=P(c.x,c.y,26);
+        el.style.display="block";
+        el.style.left=(p.x/MW*100)+"%";
+        el.style.top=(p.y/MH*100)+"%";
+        el.textContent=c.say;
+        el.className="bub"+(c.isPlayer?" evt":(c.kind==="witness"?" voice":""))+((state.breaks[c.id]||0)>0?" sad":"");
+      }
+    }
+    if(tg){
+      if(show){ tg.style.display="none"; }
+      else {
+        var q=P(c.x,c.y,27);
+        tg.style.display="block";
+        tg.style.left=(q.x/MW*100)+"%";
+        tg.style.top=(q.y/MH*100)+"%";
+      }
+    }
   });
 }
 
@@ -2290,6 +2531,135 @@ function present(sid,clueId){
   speakSuspect(sid,text);
 }
 
+/* ── 동석자 심문 (선택되지 않은 페르소나) ── */
+function witQuestionList(w){
+  var pl=curP(), qs=(w.asks||[]).slice();
+  if(pl) qs.push({q:pl.q, a:(w.pa&&w.pa[pl.id])||"…그건 말씀드리기 어렵습니다.", persona:true});
+  return qs;
+}
+function witTxt(per,cid){
+  return (per.wit.clues&&per.wit.clues[cid])||"그건 제가 드릴 말이 없습니다.";
+}
+function witAnswerHtml(wid){
+  var per=witById(wid); if(!per) return "";
+  var got=state.witClue[wid]||{}, ids=Object.keys(got);
+  if(!ids.length) return '<p class="evnote" style="color:#7c6a4c;margin:6px 0 0">찾은 자료를 제시하면 이 사람의 시각으로 답합니다. 정답을 대신 말해 주지는 않습니다.</p>';
+  return ids.map(function(cid){
+    var c=clueById(cid); if(!c) return "";
+    return '<div class="iq wit" data-wclue="'+cid+'"><div class="ql">제시 · '+c.name+
+      '<button type="button" class="vplay" data-playc="'+cid+'" aria-label="답변 듣기">🔊</button></div><p>'+witTxt(per,cid)+'</p></div>';
+  }).join("");
+}
+function openWitness(wid, keepScroll){
+  var per=witById(wid); if(!per) return;
+  var w=per.wit, pl=curP();
+  var sc=$("#sheet").scrollTop;
+  cancelSpeech();
+  state.witQ[wid]=state.witQ[wid]||{};
+  state.witClue[wid]=state.witClue[wid]||{};
+  var qs=witQuestionList(w);
+  var to=(pl&&w.to&&w.to[pl.id])?w.to[pl.id]:"";
+  var qhtml=qs.map(function(item,i){
+    var qid=item.persona?"pa":("q"+i);
+    var on=!!state.witQ[wid][qid];
+    return '<div class="qrow"><button type="button" class="qb" aria-expanded="'+(on?"true":"false")+'" data-qid="'+qid+'">'+
+      '<span class="qi">'+(item.persona?"★":"Q"+(i+1))+'</span><span class="qq">'+item.q+'</span>'+
+      (on?'<span class="qx">접기</span>':'<span class="qx">듣기</span>')+'</button>'+
+      '<button type="button" class="vplay" data-playq="'+qid+'" aria-label="질문과 대답 듣기">🔊</button></div>'+
+      (on?'<div class="qa">“'+item.a+'”</div>':'');
+  }).join("");
+  var chips=CLUES.map(function(c){
+    var locked=!state.clues[c.id];
+    var pin=isAdopted(c.id);
+    return '<button type="button" class="chip'+(pin?" adopted":"")+'"'+(locked?' disabled aria-disabled="true"':'')+' data-clue="'+c.id+'">'+
+      (pin?'<span class="fpin">📌</span>':'<span class="cidot"></span>')+c.name+(locked?'<span class="lock">· 미조사</span>':'')+'</button>';
+  }).join("");
+
+  openSheet(
+    '<div class="sheethead"><span class="port"><canvas width="64" height="64"></canvas></span>'+
+      '<div class="st"><div class="sk">1:1 심문 · 동석자 · 알리바이 22:00–23:30</div><h3 id="sheetTitle">'+per.name+'</h3>'+
+      '<div class="stag">'+per.tag+'</div></div>'+
+      '<button class="closex" type="button" aria-label="닫기" data-close>×</button></div>'+
+    '<div class="sheetbody">'+
+      '<div class="iq wit" id="iquote"><div class="ql">알리바이'+
+        '<button type="button" class="vplay" id="playClaim" aria-label="알리바이 듣기">🔊</button></div>'+
+        (to?'<div class="voice">'+to+'</div>':'')+'<p>'+w.alibi+'</p></div>'+
+      '<div class="qlabel2">질문</div><div class="qlist">'+qhtml+'</div>'+
+      '<div class="qlabel2">찾은 자료 제시 · 📌 내 증거</div><div class="chips">'+chips+'</div>'+
+      '<div class="qlabel2">이 사람의 진술 · '+witCount(wid)+'건</div>'+
+      '<div id="ianswer">'+witAnswerHtml(wid)+'</div>'+
+    '</div>'+
+    '<div class="foot"><span class="saved">자료 '+clueCount()+'/'+CLUES.length+' · 증거 '+adoptedIds().length+' · 동석자 진술 '+witCount(wid)+'</span>'+
+      '<button class="btn" type="button" data-close>닫기</button></div>'
+  );
+  var port=$("#sheet canvas"); if(port) portrait(port,per.pal,false);
+  if(keepScroll) $("#sheet").scrollTop=sc;
+
+  function qItem(qid){
+    for(var k=0;k<qs.length;k++){ if((qs[k].persona?"pa":("q"+k))===qid) return qs[k]; }
+    return null;
+  }
+  var playClaim=$("#playClaim");
+  if(playClaim) playClaim.addEventListener("click",function(){ speakSuspect(wid,w.alibi,playClaim); });
+  $$("#sheet .qb").forEach(function(b){
+    b.addEventListener("click",function(){
+      var qid=b.getAttribute("data-qid");
+      var was=!!state.witQ[wid][qid];
+      state.witQ[wid][qid]=!was; save();
+      var item=qItem(qid);
+      openWitness(wid,true);
+      if(!was && item) speakSuspect(wid,item.q+". "+item.a);
+    });
+  });
+  $$("#sheet [data-playq]").forEach(function(b){
+    b.addEventListener("click",function(e){
+      e.stopPropagation();
+      var qid=b.getAttribute("data-playq");
+      var item=qItem(qid); if(!item) return;
+      var need=!state.witQ[wid][qid];
+      state.witQ[wid][qid]=true; save();
+      if(need) openWitness(wid,true);
+      var fresh=$('#sheet [data-playq="'+qid+'"]');
+      speakSuspect(wid,item.q+". "+item.a,fresh||null);
+    });
+  });
+  $$("#sheet [data-playc]").forEach(function(b){
+    b.addEventListener("click",function(e){
+      e.stopPropagation();
+      var cid=b.getAttribute("data-playc");
+      var c=clueById(cid); if(!c) return;
+      speakSuspect(wid,"("+c.name+") "+witTxt(per,cid),b);
+    });
+  });
+  $$("#sheet .chip").forEach(function(b){
+    if(b.hasAttribute("disabled")) return;
+    b.addEventListener("click",function(){ presentWit(wid,b.getAttribute("data-clue")); });
+  });
+  if(!keepScroll) speakSuspect(wid,w.alibi,playClaim);
+}
+function presentWit(wid, clueId){
+  var per=witById(wid); if(!per) return;
+  var c=clueById(clueId); if(!c||!state.clues[clueId]) return;
+  state.witClue[wid]=state.witClue[wid]||{};
+  if(state.witClue[wid][clueId]){
+    var box=$("#ianswer");
+    if(box){
+      box.innerHTML='<div class="badbox" style="margin:0 0 10px"><b>이미 들은 이야기</b>그 자료에 대해서는 아까 말씀드렸습니다. 다른 자료를 보여 주시죠.</div>'+box.innerHTML;
+      box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+    }
+    speakSuspect(wid,"그 자료에 대해서는 아까 말씀드렸습니다.");
+    return;
+  }
+  state.witClue[wid][clueId]=true;
+  var txt=witTxt(per,clueId);
+  addNote("wit-"+wid+"-"+clueId,"witness",per.name+" · "+c.name,txt);
+  save(); updateHud(); renderWitnessStrip(); openWitness(wid,true);
+  var nb=$('#sheet [data-wclue="'+clueId+'"]');
+  if(nb && nb.scrollIntoView){ try{ nb.scrollIntoView({block:"nearest"}); }catch(e){} }
+  toast("참고인 증언 · "+per.name+" · "+witCount(wid)+"건");
+  speakSuspect(wid,txt);
+}
+
 /* ── 수첩 ───────────────────────────────── */
 function openNotebook(){
   cancelSpeech();
@@ -2311,8 +2681,13 @@ function openNotebook(){
 
   var testi=state.notes.filter(function(n){ return n.cat==="testimony"; });
   if(testi.length){
-    h+='<div class="qlabel2">심문 기록</div>';
+    h+='<div class="qlabel2">용의자 심문 기록</div>';
     testi.forEach(function(n){ h+='<div class="noteitem"><div class="ns">'+n.src+'</div><p>'+n.text+'</p></div>'; });
+  }
+  var wnotes=state.notes.filter(function(n){ return n.cat==="witness"; });
+  if(wnotes.length){
+    h+='<div class="qlabel2">동석자 진술</div>';
+    wnotes.forEach(function(n){ h+='<div class="noteitem"><div class="ns">'+n.src+'</div><p>'+n.text+'</p></div>'; });
   }
   var secret=state.notes.filter(function(n){ return n.cat==="secret"; });
   if(secret.length){
@@ -2340,7 +2715,7 @@ function confirmReset(){
     try{ localStorage.removeItem(KEY); }catch(e){}
     cancelSpeech();
     state=defaultState(); picks={culprit:null,tricks:[],motive:null,evidence:[]}; openSid=null; missInfo=null;
-    save(); updateHud(); renderAll(); closeSheet(); openGate();
+    save(); updateHud(); renderAll(); initChars(); closeSheet(); openGate();
   });
 }
 
@@ -2386,7 +2761,10 @@ function renderFinal(){
     h+=evRowHtml(c);
   });
   h+='</div></div>'+
-    '<div class="fieldset"><h3>범인<em>한 명</em></h3><div id="pickCulprit"></div></div>'+
+    '<div class="fieldset"><h3>범인<em>용의자 네 명 중 한 명</em></h3><div id="pickCulprit"></div></div>'+
+    '<div class="fieldset"><h3>동석자<em>범인 후보가 아닌 참고인 '+witnesses().length+'명</em></h3>'+
+      '<p class="evnote">이들은 사건 당시 산장에 있었지만 지목된 사람이 아닙니다. 진술은 수첩에 기록되고, 여기서 다시 열어 볼 수 있습니다.</p>'+
+      '<div id="finalWit"></div></div>'+
     '<div class="fieldset"><h3>결정적 트릭<em>두 가지</em></h3><div id="pickTricks"></div></div>'+
     '<div class="fieldset"><h3>동기<em>한 가지</em></h3><div id="pickMotive"></div></div>';
 
@@ -2410,6 +2788,21 @@ function renderFinal(){
     b.addEventListener("click",function(){ picks.culprit=s.id; renderFinal(); });
     cbox.appendChild(b); portrait(b.querySelector("canvas"),s.pal,false);
   });
+
+  var wbox=$("#finalWit");
+  if(wbox){
+    witnesses().forEach(function(per){
+      var n=witCount(per.id);
+      var row=document.createElement("div"); row.className="witrow";
+      row.innerHTML='<span class="av"><canvas width="64" height="64"></canvas></span>'+
+        '<span class="wt"><b>'+per.name+'</b><span>'+per.tag+' · '+(n?"진술 "+n+"건":"아직 심문 전")+'</span></span>'+
+        '<button class="wgo" type="button" data-wgo="'+per.id+'">심문</button>';
+      wbox.appendChild(row);
+      portrait(row.querySelector("canvas"),per.pal,false);
+      var g=$("[data-wgo]",row);
+      if(g) g.addEventListener("click",function(){ openWitness(per.id); });
+    });
+  }
 
   var tbox=$("#pickTricks");
   TRICKS.forEach(function(t){
@@ -2628,23 +3021,32 @@ function syncPlayerPalette(){
   if(player && p) player.name=p.name;
 }
 function renderAll(){
-  renderPeople(); renderResume(); renderRoleBox(); renderStrip(); renderFound(); updateProgress(); updateHud();
+  renderPeople(); renderGuests(); renderResume(); renderRoleBox(); renderStrip(); renderFound(); updateProgress(); updateHud();
   if(state.tab==="final") renderFinal();
 }
 function initChars(){
-  chars=[];
   var p=curP();
-  player=new Char({ id:"me", name:p?p.name:"나", pal:p?p.pal:PERSONAS[0].pal, isPlayer:true, x:5.4, y:10.6, home:{x:5.4,y:10.6}, spd:2.6, zone:[0.6,0.6,13.2,11.2] });
-  chars.push(player);
+  if(player){
+    if(p){ player.pal=p.pal; player.name=p.name; }
+  } else {
+    player=new Char({ id:"me", name:p?p.name:"나", pal:p?p.pal:PERSONAS[0].pal, isPlayer:true, kind:"player", x:5.4, y:10.6, home:{x:5.4,y:10.6}, spd:2.6, zone:[0.6,0.6,13.2,11.2] });
+  }
+  chars=[player];
   SUSPECTS.forEach(function(s){
-    chars.push(new Char({ id:s.id, name:s.name, pal:s.pal, x:s.home.x, y:s.home.y, home:s.home, zone:s.zone, spd:0.55, idle:s.idle, idleBroken:s.idleBroken }));
+    chars.push(new Char({ id:s.id, name:s.name, kind:"suspect", pal:s.pal, x:s.home.x, y:s.home.y, home:s.home, zone:s.zone, spd:0.55, idle:s.idle, idleBroken:s.idleBroken }));
   });
+  PERSONAS.forEach(function(per){
+    if(per.id===state.persona || !per.wit) return;
+    chars.push(new Char({ id:per.id, name:per.name, kind:"witness", pal:per.pal,
+      x:per.wit.home.x, y:per.wit.home.y, home:per.wit.home, beats:per.wit.beats, spd:0.48, idle:per.wit.idle }));
+  });
+  buildOverlay();
+  updateBubbles();
 }
 
 function init(){
   buildScene();
   initChars();
-  ensureBubbles();
   initFlakes();
   bindWorld();
 
