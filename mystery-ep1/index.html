@@ -14,7 +14,7 @@
 <meta property="og:title" content="눈 내린 청운산장 — 23시 10분의 잠긴 서재">
 <meta property="og:description" content="눈보라 속 산장을 미니어처로. 방과 가구를 눌러 단서를 찾고, 돌아다니는 용의자를 심문해 진범을 지목하는 인터랙티브 추리 게임.">
 <meta property="og:url" content="https://savejeongpick-boop.github.io/content-studio/mystery-ep1/">
-<meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-kr.png">
+<meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/mystery-ep1/assets/og-mini.png">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="눈 내린 청운산장 — 23시 10분의 잠긴 서재">
@@ -146,7 +146,7 @@ h2 .num{font-family:var(--sans);font-size:10.5px;color:var(--brass);letter-spaci
 /* ── 미니월드 ─────────────────────────── */
 .worldwrap{position:relative;margin:0 0 10px;border-radius:14px;overflow:hidden;border:1px solid rgba(201,164,92,.28);
   background:#0b1119;box-shadow:0 16px 40px rgba(0,0,0,.5);touch-action:manipulation}
-#world{display:block;width:100%;height:auto;aspect-ratio:3/2;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer}
+#world{display:block;width:100%;height:auto;aspect-ratio:480/290;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer}
 .bubbles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .bub{position:absolute;transform:translate(-50%,-100%);background:#fbf7ee;color:#2b2418;border:2px solid #2b2418;
   border-radius:8px;padding:3px 7px;font-size:11px;line-height:1.3;font-weight:600;white-space:nowrap;
@@ -495,7 +495,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     <div class="progressline"><span id="clueProgressText">0 / 10 수색</span><span class="bar"><i id="clueBar" style="width:0%"></i></span></div>
 
     <div class="worldwrap" id="worldWrap">
-      <canvas id="world" width="480" height="320" role="img" aria-label="눈 내린 청운산장의 아이소메트릭 미니어처. 마당, 1층 로비, 식당과 주방, 2층 서재가 한눈에 보입니다."></canvas>
+      <canvas id="world" width="480" height="290" role="img" aria-label="눈 내린 청운산장의 아이소메트릭 미니어처. 마당, 1층 로비, 식당과 주방, 2층 서재가 한눈에 보입니다."></canvas>
       <div class="bubbles" id="bubbles" aria-hidden="true"></div>
       <div class="worldhud">
         <button class="wbtn" id="hintBtn" type="button" aria-pressed="false">단서 힌트</button>
@@ -897,8 +897,8 @@ var PEOPLE_BRIEF = [
   { id:"gyeong", name:"문경수", age:61, role:"주인의 30년 지기. 사업에 실패해 돈을 빌리러 왔다" }
 ];
 /* ── 아이소메트릭 미니월드 엔진 ─────────── */
-var MW=480, MH=320, TW=32, TH=16, HW=16, HH=8;
-var OX=240, OY=52;
+var MW=480, MH=290, TW=32, TH=16, HW=16, HH=8;
+var OX=240, OY=46;
 var cv=$("#world"), ctx=null;
 if(cv){ ctx=cv.getContext("2d"); ctx.imageSmoothingEnabled=false; }
 
@@ -917,9 +917,10 @@ function rect(x,y,w,h,c){ ctx.fillStyle=c; ctx.fillRect(Math.round(x),Math.round
 function ellipse(x,y,rx,ry,c){ ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fillStyle=c; ctx.fill(); }
 
 /* 상자: 바닥 사각형 [gx,gx+w]x[gy,gy+d], 높이 h */
-function box(gx,gy,w,d,h,cTop,cR,cL){
+function box(gx,gy,w,d,h,cTop,cR,cL,h0){
+  h0 = h0 || 0;
   var A=P(gx,gy,h), B=P(gx+w,gy,h), C=P(gx+w,gy+d,h), D=P(gx,gy+d,h);
-  var B0=P(gx+w,gy,0), C0=P(gx+w,gy+d,0), D0=P(gx,gy+d,0);
+  var B0=P(gx+w,gy,h0), C0=P(gx+w,gy+d,h0), D0=P(gx,gy+d,h0);
   fillPoly([B,C,C0,B0], cR || shade(cTop,-26));
   fillPoly([D,C,C0,D0], cL || shade(cTop,-46));
   fillPoly([A,B,C,D], cTop);
@@ -949,228 +950,338 @@ var CO = {
 var SCENE=[];
 function add(x,y,w,d,fn,dz){ SCENE.push({x:x,y:y,w:w,d:d,dz:(dz!=null?dz:(x+w)+(y+d)+0.001),fn:fn}); }
 
+function dividerWall(gx){
+  [[0.15,3.05],[4.75,8.9]].forEach(function(seg){
+    box(gx-0.09,seg[0],0.18,seg[1]-seg[0],9,"#8a5f3a",shade("#8a5f3a",-22),shade("#8a5f3a",-38));
+    box(gx-0.12,seg[0]-0.02,0.24,seg[1]-seg[0]+0.04,11,"#c9a45c",shade("#c9a45c",-18),shade("#c9a45c",-30),9);
+  });
+}
 function drawWalls(){
-  /* 뒷벽 */
-  var wallH=40;
-  box(-0.2,-0.2,12.6,0.3,wallH,CO.wallTop,shade(CO.wall,-30),CO.wall);
-  /* 왼쪽 벽 */
-  box(-0.2,-0.2,0.3,9.6,wallH,CO.wallTop,CO.wall,shade(CO.wall,-42));
+  var wallH=38;
+  /* 벽 (뒤·왼쪽) */
+  box(-0.25,-0.3,12.8,0.3,wallH,CO.wallTop,shade(CO.wallTop,-30),CO.wall);
+  box(-0.25,-0.3,0.3,9.8,wallH,CO.wallTop,CO.wall,shade(CO.wall,-18));
   /* 벽 상단 눈 */
-  box(-0.2,-0.24,12.6,0.34,wallH+3,CO.snow,CO.snow2,CO.snow3);
-  box(-0.24,-0.2,0.34,9.6,wallH+3,CO.snow,CO.snow2,CO.snow3);
-  /* 창문 두 개(뒷벽) */
-  var wins=[[5.2,7.0],[9.6,11.2]];
-  for(var i=0;i<wins.length;i++){
-    var g0=wins[i][0], g1=wins[i][1];
-    var A=P(g0,0.04,16), B=P(g1,0.04,16), C=P(g1,0.04,32), D=P(g0,0.04,32);
-    fillPoly([C,D,A,B], "#22405c");
-    fillPoly([P(g0,0.045,23),P(g1,0.045,23),P(g1,0.045,25),P(g0,0.045,25)], "#5f4732");
-    fillPoly([P(g0,0.045,15),P(g0,0.045,33),P(g0+0.1,0.045,33),P(g0+0.1,0.045,15)], "#6f5138");
-    fillPoly([P(g1-0.1,0.045,15),P(g1-0.1,0.045,33),P(g1,0.045,33),P(g1,0.045,15)], "#6f5138");
-    /* 창밖 눈 */
-    for(var k=0;k<7;k++){
-      rect(P(g0+0.2+k*0.28,0.045,17+((k*7)%11)).x, 0, 1, 1, "rgba(233,241,251,.7)");
-    }
-  }
-  /* 서재 벽난로 굴뚝(벽 위로) */
-  box(8.2,-0.35,1.4,0.4,54,CO.stoneA,shade(CO.stoneA,-28),shade(CO.stoneA,-44));
-  box(8.2,-0.4,1.4,0.45,57,CO.snow,CO.snow2,CO.snow3);
+  box(-0.3,-0.34,12.9,0.36,wallH+4,CO.snow,CO.snow2,CO.snow3,wallH);
+  box(-0.3,-0.34,0.36,9.88,wallH+4,CO.snow,CO.snow2,CO.snow3,wallH);
+  /* 굴뚝 */
+  box(8.1,-0.44,1.5,0.44,52,CO.stoneA,shade(CO.stoneA,-26),shade(CO.stoneA,-42));
+  box(8.06,-0.48,1.58,0.48,56,CO.snow,CO.snow2,CO.snow3,52);
+  /* 창문 */
+  [[4.9,6.9],[9.3,11.3]].forEach(function(w){
+    var g0=w[0], g1=w[1];
+    var A=P(g0,0.005,13), B=P(g1,0.005,13), C=P(g1,0.005,30), D=P(g0,0.005,30);
+    fillPoly([A,B,C,D],"#24425f");
+    fillPoly([P(g0+0.08,0.005,13.3),P(g1-0.08,0.005,13.3),P(g1-0.08,0.005,17.5),P(g0+0.08,0.005,17.5)],"#7ea4c6");
+    fillPoly([P(g0+0.08,0.005,17.5),P(g1-0.08,0.005,17.5),P(g1-0.08,0.005,18.5),P(g0+0.08,0.005,18.5)],"#dfe9f4");
+    outline([A,B,C,D],"#6b4a2c");
+    ctx.strokeStyle="#6b4a2c"; ctx.lineWidth=1.4;
+    var m1=P((g0+g1)/2,0.005,13), m2=P((g0+g1)/2,0.005,30);
+    ctx.beginPath(); ctx.moveTo(m1.x,m1.y); ctx.lineTo(m2.x,m2.y); ctx.stroke();
+    var h1=P(g0,0.005,21.5), h2=P(g1,0.005,21.5);
+    ctx.beginPath(); ctx.moveTo(h1.x,h1.y); ctx.lineTo(h2.x,h2.y); ctx.stroke();
+  });
+  /* 벽 몰딩 */
+  box(-0.05,-0.05,12.5,0.05,3,"#8a5f3a",shade("#8a5f3a",-20),shade("#8a5f3a",-34));
+  /* 방 구분 낮은 벽 */
+  dividerWall(4); dividerWall(8);
 }
 
-/* 가구: 로비 */
+/* 가구: 공통 */
+function outline(pts,c){ ctx.strokeStyle=c||"rgba(40,26,14,.45)"; ctx.lineWidth=1; ctx.beginPath();
+  ctx.moveTo(pts[0].x,pts[0].y); for(var i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y);
+  ctx.closePath(); ctx.stroke(); }
+
+/* 로비 */
 function stairs(){
   for(var i=0;i<7;i++){
-    var g=0.35+i*0.42;
-    box(g,0.45,0.42,3.1,3+i*3.4,"#a9764a",shade("#a9764a",-24),shade("#a9764a",-40));
+    var g=0.4+i*0.42;
+    box(g,0.4,0.42,3.0,3+i*3.2,"#b0814f",shade("#b0814f",-22),shade("#b0814f",-38));
   }
-  /* 난간 */
-  box(0.3,0.45,0.12,3.1,14,"#7d5433",shade("#7d5433",-26),shade("#7d5433",-40));
+  var a=P(0.35,0.4,0), b=P(0.35,3.4,0);
+  ctx.strokeStyle="#6b4a2c"; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(a.x,a.y-4); ctx.lineTo(b.x,b.y-4); ctx.stroke();
+  for(var k=0;k<4;k++){
+    var q=P(0.35,0.5+k*0.8,0); rect(q.x-1,q.y-14,2,14,"#7d5433");
+  }
+  ctx.beginPath(); ctx.moveTo(P(0.35,0.5,14).x,P(0.35,0.5,14).y); ctx.lineTo(P(0.35,3.2,14).x,P(0.35,3.2,14).y);
+  ctx.strokeStyle="#8a5f38"; ctx.lineWidth=2; ctx.stroke();
 }
 function rug(gx,gy,w,d,c1,c2){
   diamond(gx,gy,w,d,0.6,c1);
-  diamond(gx+0.15,gy+0.15,w-0.3,d-0.3,0.7,c2);
-  diamond(gx+0.35,gy+0.35,w-0.7,d-0.7,0.8,c1);
+  diamond(gx+0.14,gy+0.14,w-0.28,d-0.28,0.7,c2);
+  diamond(gx+0.3,gy+0.3,w-0.6,d-0.6,0.8,c1);
+  ctx.strokeStyle="rgba(201,164,92,.5)"; ctx.lineWidth=0.8;
+  var a=P(gx+0.3,gy+0.3,0.82), b=P(gx+w-0.3,gy+d/2,0.82), c=P(gx+w/2,gy+d-0.3,0.82), e=P(gx+0.3,gy+d/2,0.82);
+  ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(e.x,e.y); ctx.closePath(); ctx.stroke();
 }
 function sofa(gx,gy){
-  box(gx,gy,1.5,0.7,7,"#4a5d78",shade("#4a5d78",-24),shade("#4a5d78",-38));
-  box(gx,gy+0.05,1.5,0.16,13,"#5a6f8d",shade("#5a6f8d",-20),shade("#5a6f8d",-34));
-  box(gx+0.08,gy-0.1,0.16,0.7,9,"#5a6f8d",shade("#5a6f8d",-20),shade("#5a6f8d",-34));
-  box(gx+1.26,gy-0.1,0.16,0.7,9,"#5a6f8d",shade("#5a6f8d",-20),shade("#5a6f8d",-34));
+  box(gx,gy,1.5,0.75,6,"#4d6079",shade("#4d6079",-22),shade("#4d6079",-36));
+  box(gx+0.06,gy+0.08,0.62,0.6,3,"#66799a",shade("#66799a",-18),shade("#66799a",-30));
+  box(gx+0.76,gy+0.08,0.62,0.6,3,"#66799a",shade("#66799a",-18),shade("#66799a",-30));
+  box(gx,gy-0.08,1.5,0.16,13,"#5a6f8d",shade("#5a6f8d",-20),shade("#5a6f8d",-34));
+  box(gx-0.08,gy-0.05,0.16,0.6,9,"#5a6f8d",shade("#5a6f8d",-20),shade("#5a6f8d",-34));
+  box(gx+1.42,gy-0.05,0.16,0.6,9,"#5a6f8d",shade("#5a6f8d",-20),shade("#5a6f8d",-34));
 }
 function plant(gx,gy){
-  rect(P(gx,gy,0).x-3,P(gx,gy,0).y-7,6,7,"#7a4a2c");
-  var p=P(gx+0.25,gy+0.25,8);
-  ellipse(p.x,p.y+1,7,5,"#2f6b45");
-  ellipse(p.x-3,p.y-4,5,4,"#3c7d52");
-  ellipse(p.x+3,p.y-5,5,4,"#3c7d52");
-  ellipse(p.x,p.y-8,4,4,"#4a8d5f");
+  var p=P(gx+0.25,gy+0.25,0);
+  fillPoly([{x:p.x-4,y:p.y},{x:p.x+4,y:p.y},{x:p.x+3,y:p.y-7},{x:p.x-3,y:p.y-7}],"#8a4f2e");
+  ellipse(p.x,p.y-11,7,5,"#2f6b45");
+  ellipse(p.x-4,p.y-15,5,4,"#3c7d52");
+  ellipse(p.x+4,p.y-16,5,4,"#3c7d52");
+  ellipse(p.x,p.y-20,4,4,"#4a8d5f");
 }
 function lamp(gx,gy){
-  rect(P(gx,gy,0).x,P(gx,gy,0).y-14,1,14,"#5b4a35");
-  var p=P(gx,gy,15);
-  fillPoly([{x:p.x-6,y:p.y},{x:p.x+6,y:p.y},{x:p.x+4,y:p.y-5},{x:p.x-4,y:p.y-5}],"#f3d9a0");
+  var p=P(gx,gy,0);
+  rect(p.x-1,p.y-15,2,15,"#5b4a35");
+  fillPoly([{x:p.x-6,y:p.y-14},{x:p.x+6,y:p.y-14},{x:p.x+4,y:p.y-20},{x:p.x-4,y:p.y-20}],"#f3d9a0");
+  ellipse(p.x,p.y-17,9,6,"rgba(243,217,160,.16)");
 }
 function keyBox(gx,gy){
   var p=P(gx,gy,0);
-  rect(p.x-9,p.y-30,18,20,"#6b4a2c");
-  rect(p.x-7,p.y-28,14,16,"#8a5f38");
-  for(var r=0;r<3;r++) for(var c=0;c<3;c++) rect(p.x-6+c*5,p.y-26+r*5,4,4,"#c9a45c");
+  rect(p.x-10,p.y-34,20,22,"#6b4a2c");
+  rect(p.x-8,p.y-32,16,18,"#8a5f38");
+  for(var r=0;r<3;r++) for(var c=0;c<3;c++) rect(p.x-7+c*5,p.y-30+r*5,4,4,"#c9a45c");
+  rect(p.x-2,p.y-12,4,1,"#d8dee6");
 }
 function cctv(gx,gy){
   var p=P(gx,gy,0);
-  rect(p.x-4,p.y-31,8,2,"#4a4a52");
-  rect(p.x-5,p.y-29,10,5,"#e8eef8");
-  rect(p.x-5,p.y-27,10,3,"#b9c2cf");
-  rect(p.x+3,p.y-27,4,4,"#3a3f4a");
-  ellipse(p.x-4,p.y-24,1,1,"#d2564c");
+  rect(p.x-4,p.y-35,8,2,"#4a4a52");
+  rect(p.x-6,p.y-33,11,5,"#eef2f8");
+  rect(p.x-6,p.y-31,11,3,"#b9c2cf");
+  rect(p.x+4,p.y-32,4,4,"#3a3f4a");
+  ellipse(p.x-5,p.y-28,1.4,1.4,"#d2564c");
+}
+function coatRack(gx,gy){
+  var p=P(gx,gy,0);
+  rect(p.x,p.y-18,1.5,18,"#5b4a35");
+  fillPoly([{x:p.x-5,y:p.y-18},{x:p.x+6,y:p.y-18},{x:p.x+0.7,y:p.y-21}],"#7d5433");
+  fillPoly([{x:p.x-6,y:p.y-16},{x:p.x-2,y:p.y-12},{x:p.x-3,y:p.y-20}],"#7a3f3a");
 }
 
-/* 가구: 식당 */
+/* 식당 · 주방 */
 function counter(gx,gy){
-  box(gx,gy,3.2,0.9,9,"#c9a97e",shade("#c9a97e",-26),shade("#c9a97e",-44));
-  box(gx,gy,3.2,0.9,2,"#8a6a48",shade("#8a6a48",-22),shade("#8a6a48",-38));
-  box(gx+0.4,gy+0.15,0.5,0.5,4,"#3a3f47",shade("#3a3f47",-10),shade("#3a3f47",-20));
-  ellipse(P(gx+1.5,gy+0.5,0).x,P(gx+1.5,gy+0.5,0).y-10,4,2,"#b8564a");
-  ellipse(P(gx+2.3,gy+0.5,0).x,P(gx+2.3,gy+0.5,0).y-10,3.5,2,"#7d8790");
+  box(gx,gy,3.2,0.95,9,"#c9a97e",shade("#c9a97e",-24),shade("#c9a97e",-40));
+  box(gx,gy+0.02,3.2,0.06,2,"#8a6a48",shade("#8a6a48",-20),shade("#8a6a48",-34));
+  /* 화구 */
+  var s=P(gx+0.45,gy+0.5,0);
+  rect(s.x-6,s.y-11,13,6,"#3a3f47");
+  ellipse(s.x-3,s.y-9,2.2,1.2,"#8a8f98"); ellipse(s.x+3,s.y-9,2.2,1.2,"#8a8f98");
+  /* 냄비 */
+  var q=P(gx+1.5,gy+0.5,0);
+  fillPoly([{x:q.x-5,y:q.y-9},{x:q.x+5,y:q.y-9},{x:q.x+4,y:q.y-15},{x:q.x-4,y:q.y-15}],"#b8564a");
+  rect(q.x-5,q.y-16,10,2,"#d8dee6");
+  /* 접시 */
+  var r=P(gx+2.4,gy+0.5,0);
+  ellipse(r.x,r.y-10,5,2.2,"#f2e8d2"); ellipse(r.x,r.y-10,3,1.2,"#d9c9a8");
 }
 function table(gx,gy,w,d){
-  box(gx,gy,w,d,7,"#b98a5a",shade("#b98a5a",-24),shade("#b98a5a",-42));
-  box(gx+0.15,gy+0.15,w-0.3,d-0.3,8,"#e6dcc4",shade("#e6dcc4",-16),shade("#e6dcc4",-30));
-  for(var i=0;i<3;i++) ellipse(P(gx+0.5+i*0.45,gy+d/2,8).x,P(gx+0.5+i*0.45,gy+d/2,8).y,3,1.6,"#f6f1e4");
+  box(gx,gy,w,d,7,"#a9764a",shade("#a9764a",-22),shade("#a9764a",-38));
+  box(gx+0.12,gy+0.12,w-0.24,d-0.24,8,"#e6dcc4",shade("#e6dcc4",-14),shade("#e6dcc4",-26));
+  for(var i=0;i<3;i++){
+    var p=P(gx+0.45+i*0.42,gy+d/2,8);
+    ellipse(p.x,p.y,3,1.6,"#f8f3e6"); ellipse(p.x,p.y-0.5,1.6,0.8,"#cdbfa2");
+  }
+  var c=P(gx+w/2,gy+d/2,8);
+  ellipse(c.x,c.y+1,3.2,1.6,"#e8dcc0");
+  rect(c.x-1,c.y-4,2,4,"#b8564a");
 }
 function chair(gx,gy,c){
-  box(gx,gy,0.5,0.5,5,c||"#8a5f3a",shade(c||"#8a5f3a",-20),shade(c||"#8a5f3a",-36));
-  box(gx+0.05,gy+0.05,0.4,0.1,10,c||"#8a5f3a",shade(c||"#8a5f3a",-20),shade(c||"#8a5f3a",-36));
+  c=c||"#8a5f3a";
+  box(gx,gy,0.5,0.5,5,c,shade(c,-20),shade(c,-34));
+  box(gx+0.05,gy+0.02,0.4,0.1,10,c,shade(c,-16),shade(c,-30));
 }
 function fridge(gx,gy){
-  box(gx,gy,0.8,0.8,22,"#dfe6ee",shade("#dfe6ee",-16),shade("#dfe6ee",-30));
-  rect(P(gx+0.4,gy+0.8,16).x-2,P(gx+0.4,gy+0.8,16).y,4,1,"#9aa4ae");
+  box(gx,gy,0.85,0.85,22,"#e2e8ef",shade("#e2e8ef",-14),shade("#e2e8ef",-28));
+  var p=P(gx+0.85,gy+0.42,0);
+  rect(p.x-2,p.y-19,3,1,"#9aa4ae");
+  rect(p.x-2,p.y-14,1.5,5,"#b9c2cf");
 }
 function shelfN(gx,gy,w,h,c){
-  box(gx,gy,w,0.4,h,c||"#7a5133",shade(c||"#7a5133",-24),shade(c||"#7a5133",-40));
-  for(var i=0;i<3;i++) rect(P(gx,gy+0.4,h-6-i*6).x-6,P(gx,gy+0.4,h-6-i*6).y,12,1,"#c9a45c");
+  c=c||"#7a5133";
+  box(gx,gy,w,0.45,h,c,shade(c,-22),shade(c,-36));
+  var cols=["#b8564a","#4a6a8a","#c9a45c","#5f8f6a","#8a5f72","#d9c9a8"];
+  for(var r=0;r<3;r++){
+    var hy=h-6-r*7;
+    for(var i=0;i<Math.floor(w*5);i++){
+      var p=P(gx+0.12+i*0.18,gy+0.45,hy);
+      rect(p.x-1.2,p.y-4,2.4,4,cols[(i+r)%cols.length]);
+    }
+    var a=P(gx,gy+0.45,hy-4), b=P(gx+w,gy+0.45,hy-4);
+    ctx.strokeStyle=shade(c,-30); ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+  }
 }
 
-/* 가구: 서재 */
+/* 서재 */
 function fireplace(gx,gy,fireT){
-  box(gx,gy,0.9,1.2,24,CO.stoneA,shade(CO.stoneA,-24),shade(CO.stoneA,-42));
-  var a=P(gx+0.9,gy+0.35,4), b=P(gx+0.9,gy+0.95,4);
-  fillPoly([a,{x:a.x,y:a.y-12},{x:b.x,y:b.y-12},b],"#241a12");
+  box(gx,gy,1.0,1.2,22,CO.stoneA,shade(CO.stoneA,-22),shade(CO.stoneA,-38));
+  box(gx-0.05,gy-0.05,1.1,0.18,24,"#8a857c",shade("#8a857c",-20),shade("#8a857c",-34));
+  var a=P(gx+1.0,gy+0.32,3), b=P(gx+1.0,gy+1.0,3);
+  fillPoly([a,{x:a.x,y:a.y-12},{x:b.x,y:b.y-12},b],"#1d1410");
+  var f=P(gx+1.0,gy+0.66,2);
   if(fireT){
-    var f=P(gx+0.9,gy+0.65,3);
-    var hgt=4+Math.round(Math.sin(fireT*9)*1.6)+1;
-    fillPoly([{x:f.x-4,y:f.y},{x:f.x,y:f.y-hgt-3},{x:f.x+4,y:f.y}],"#f0a33c");
+    var hgt=4+Math.round(Math.sin(fireT*8)*1.5)+1;
+    fillPoly([{x:f.x-4,y:f.y},{x:f.x,y:f.y-hgt-4},{x:f.x+4,y:f.y}],"#ef9a34");
     fillPoly([{x:f.x-2,y:f.y},{x:f.x,y:f.y-hgt},{x:f.x+2,y:f.y}],"#ffe07a");
+    ellipse(f.x,f.y-2,7,4,"rgba(239,154,52,.18)");
   } else {
-    rect(P(gx+0.9,gy+0.65,3).x-4,P(gx+0.9,gy+0.65,3).y-2,8,2,"#8a3a2a");
+    rect(f.x-4,f.y-2,8,2,"#8a3a2a");
   }
+  /* 장작 */
+  var l=P(gx+1.0,gy+1.1,0);
+  rect(l.x-3,l.y-2,7,2,"#6b4a2c"); rect(l.x-2,l.y-4,6,2,"#7d5a38");
   /* 도구걸이 */
-  var t=P(gx+1.05,gy+0.2,0);
-  rect(t.x,t.y-12,1,12,"#5a5a62"); rect(t.x+4,t.y-11,1,11,"#5a5a62");
-  rect(t.x-3,t.y-3,12,2,"#4a4a52");
+  var t=P(gx+1.15,gy+0.15,0);
+  rect(t.x,t.y-13,1,13,"#5a5a62"); rect(t.x+4,t.y-12,1,12,"#5a5a62");
+  rect(t.x-2,t.y-3,11,1.5,"#4a4a52");
 }
 function desk(gx,gy,w,d){
-  box(gx,gy,w,d,9,"#8a5a35",shade("#8a5a35",-26),shade("#8a5a35",-44));
-  box(gx+0.05,gy+0.05,w-0.1,d-0.1,10,"#a9764a",shade("#a9764a",-18),shade("#a9764a",-34));
+  /* 다리 */
+  var legs=[[0.05,0.06],[w-0.13,0.06],[0.05,d-0.13],[w-0.13,d-0.13]];
+  legs.forEach(function(l){ box(gx+l[0],gy+l[1],0.1,0.1,9,"#7a512f",shade("#7a512f",-18),shade("#7a512f",-32)); });
+  box(gx,gy,w,d,1.6,"#8a5a35",shade("#8a5a35",-24),shade("#8a5a35",-40),8);
+  box(gx+0.04,gy+0.04,w-0.08,d-0.08,0.8,"#a9764a",shade("#a9764a",-16),shade("#a9764a",-30),9.2);
   /* 서류 */
-  rect(P(gx+0.6,gy+d/2,10).x-6,P(gx+0.6,gy+d/2,10).y-3,14,5,"#efe6d2");
-  rect(P(gx+0.9,gy+d/2,10).x-4,P(gx+0.9,gy+d/2,10).y-5,10,4,"#f7f1e2");
+  var p=P(gx+0.55,gy+d/2,10);
+  rect(p.x-7,p.y-2,15,4,"#efe6d2"); rect(p.x-5,p.y-4,11,3,"#f9f4e6");
+  rect(p.x+1,p.y-5,8,2,"#e3d8bf");
+  /* 만년필 */
+  rect(p.x-9,p.y+2,5,1,"#2b2b33");
+  /* 램프 */
+  var q=P(gx+w-0.25,gy+0.2,10);
+  rect(q.x,q.y-6,1,6,"#5b4a35");
+  fillPoly([{x:q.x-4,y:q.y-6},{x:q.x+5,y:q.y-6},{x:q.x+3,y:q.y-10},{x:q.x-2,y:q.y-10}],"#f3d9a0");
 }
 function clockObj(gx,gy){
   var p=P(gx,gy,16);
-  ellipse(p.x,p.y+3,6,2.4,"rgba(0,0,0,.3)");
-  rect(p.x-5,p.y-5,10,9,"#c9a45c");
-  rect(p.x-4,p.y-4,8,7,"#f2e8d2");
-  rect(p.x,p.y-3,1,4,"#4a3a24"); rect(p.x,p.y,3,1,"#4a3a24");
+  ellipse(p.x,p.y+4,6,2.4,"rgba(0,0,0,.3)");
+  rect(p.x-6,p.y-6,12,10,"#b98b42");
+  rect(p.x-5,p.y-5,10,8,"#f5ecd8");
+  rect(p.x,p.y-4,1,5,"#4a3a24"); rect(p.x,p.y-1,4,1,"#4a3a24");
+  rect(p.x-6,p.y+3,12,1,"#8d6f36");
 }
 function glassObj(gx,gy){
   var p=P(gx,gy,16);
-  rect(p.x-5,p.y-4,4,6,"rgba(220,235,245,.85)"), rect(p.x-5,p.y-4,4,2,"#c98a4a");
-  rect(p.x+1,p.y-3,4,5,"rgba(220,235,245,.85)"), rect(p.x+1,p.y-3,4,2,"#dfe9c8");
+  rect(p.x-6,p.y-3,5,5,"rgba(226,238,246,.9)"); rect(p.x-6,p.y-3,5,2,"#c98a4a");
+  rect(p.x+1,p.y-4,5,6,"rgba(226,238,246,.9)"); rect(p.x+1,p.y-4,5,2,"#e2edc9");
 }
 function phoneObj(gx,gy){
   var p=P(gx,gy,3);
-  rect(p.x-3,p.y-2,7,9,"#20262f");
-  rect(p.x-2,p.y-1,5,7,"#4a6a8a");
+  rect(p.x-4,p.y-2,8,10,"#1e242c");
+  rect(p.x-3,p.y-1,6,8,"#4f7ba6");
+  rect(p.x-1,p.y+7,3,1,"#3a424c");
 }
 function safeObj(gx,gy){
-  box(gx,gy,0.7,0.7,10,"#7e8791",shade("#7e8791",-18),shade("#7e8791",-32));
-  var p=P(gx+0.55,gy+0.35,7);
-  rect(p.x-2,p.y-3,5,6,"#5f6872");
-  ellipse(p.x,p.y,1.4,1.4,"#d8dee6");
+  box(gx,gy,0.75,0.75,11,"#8b949e",shade("#8b949e",-16),shade("#8b949e",-30));
+  var p=P(gx+0.75,gy+0.38,0);
+  rect(p.x-4,p.y-9,7,8,"#6b747e");
+  ellipse(p.x-1,p.y-5,1.8,1.8,"#d8dee6");
+  rect(p.x+1,p.y-6,3,1,"#b9c2cf");
 }
 function wash(gx,gy){
-  box(gx,gy,0.7,0.6,7,"#b7c3cc",shade("#b7c3cc",-18),shade("#b7c3cc",-32));
-  box(gx+0.08,gy+0.08,0.54,0.44,3,"#e8eef4",shade("#e8eef4",-12),shade("#e8eef4",-24));
-  /* 거울(벽) */
-  var m=P(gx+0.3,gy-0.1,30);
-  rect(m.x-5,m.y-8,11,14,"#c9a45c"); rect(m.x-4,m.y-7,9,12,"#9fb6c9");
+  box(gx,gy,0.75,0.65,7,"#b7c3cc",shade("#b7c3cc",-16),shade("#b7c3cc",-30));
+  box(gx+0.1,gy+0.1,0.55,0.45,3,"#eef3f8",shade("#eef3f8",-10),shade("#eef3f8",-22));
+  var t=P(gx+0.7,gy+0.3,0);
+  rect(t.x-3,t.y-9,5,9,"#e8eef4");
+  /* 거울 */
+  var m=P(gx+0.35,gy-0.05,0);
+  rect(m.x-6,m.y-34,13,15,"#c9a45c"); rect(m.x-5,m.y-33,11,13,"#a8c0d2");
+  rect(m.x-4,m.y-32,4,3,"rgba(255,255,255,.55)");
 }
 function armchair(gx,gy){
-  box(gx,gy,0.9,0.9,8,"#6b3f36",shade("#6b3f36",-24),shade("#6b3f36",-40));
-  box(gx+0.05,gy+0.6,0.8,0.3,16,"#7d4a3f",shade("#7d4a3f",-22),shade("#7d4a3f",-38));
-  box(gx-0.08,gy+0.05,0.22,0.8,11,"#7d4a3f",shade("#7d4a3f",-22),shade("#7d4a3f",-38));
-  box(gx+0.78,gy+0.05,0.22,0.8,11,"#7d4a3f",shade("#7d4a3f",-22),shade("#7d4a3f",-38));
+  box(gx,gy,0.95,0.95,8,"#6b3f36",shade("#6b3f36",-22),shade("#6b3f36",-38));
+  box(gx+0.08,gy+0.6,0.8,0.3,17,"#7d4a3f",shade("#7d4a3f",-20),shade("#7d4a3f",-34));
+  box(gx-0.06,gy+0.05,0.2,0.85,11,"#7d4a3f",shade("#7d4a3f",-20),shade("#7d4a3f",-34));
+  box(gx+0.82,gy+0.05,0.2,0.85,11,"#7d4a3f",shade("#7d4a3f",-20),shade("#7d4a3f",-34));
+  box(gx+0.1,gy+0.1,0.7,0.6,2,"#8a5a4a",shade("#8a5a4a",-16),shade("#8a5a4a",-28));
 }
 function terraceDoor(gx,gy){
-  /* 유리문: 기둥 + 반투명 유리 */
   var h=30;
-  var a=P(gx,gy,h), b=P(gx,gy+0.9,h), c=P(gx,gy+0.9,0), d=P(gx,gy,0);
-  fillPoly([a,b,c,d],"rgba(169,198,222,.42)");
-  fillPoly([P(gx,gy,0),P(gx,gy+0.9,0),P(gx,gy+0.9,3),P(gx,gy,3)],"#7a5a3c");
+  fillPoly([P(gx,gy,h),P(gx,gy+0.9,h),P(gx,gy+0.9,0),P(gx,gy,0)],"rgba(170,205,228,.4)");
+  /* 창살 */
+  ctx.strokeStyle="rgba(120,150,175,.55)"; ctx.lineWidth=1;
+  [5,10,15,20,25].forEach(function(k){
+    var a=P(gx,gy,k), b=P(gx,gy+0.9,k);
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+  });
+  var m=P(gx,gy+0.45,15);
+  rect(m.x-0.6,m.y-15,1.2,30,"#7a5a3c");
   fillPoly([P(gx,gy,27),P(gx,gy+0.9,27),P(gx,gy+0.9,30),P(gx,gy,30)],"#7a5a3c");
-  fillPoly([P(gx,gy,14),P(gx,gy+0.9,14),P(gx,gy+0.9,15),P(gx,gy,15)],"#7a5a3c");
-  var k=P(gx,gy+0.45,15);
-  ellipse(k.x,k.y,1.4,1.4,"#c9a45c");
+  fillPoly([P(gx,gy,0),P(gx,gy+0.9,0),P(gx,gy+0.9,3),P(gx,gy,3)],"#7a5a3c");
+  ellipse(m.x+3,m.y-1,1.4,1.4,"#c9a45c");
 }
 function deck(gx,gy){
-  /* 눈 덮인 데크 */
-  diamond(gx,gy,2.2,3.2,0.4,CO.snow);
-  diamond(gx+0.1,gy+0.1,2.0,3.0,0.5,CO.snow2);
-  /* 난간 */
+  diamond(gx,gy,2.2,3.4,0.4,"#cdd8e6");
+  diamond(gx+0.1,gy+0.1,2.0,3.2,0.5,CO.snow);
+  ctx.strokeStyle="rgba(120,140,165,.5)"; ctx.lineWidth=1;
   for(var i=0;i<4;i++){
-    var p=P(gx+2.15,gy+0.3+i*0.9,0);
-    rect(p.x,p.y-12,1.5,12,"#6b4a2c");
+    var a=P(gx,gy+0.4+i*0.8,0.45), b=P(gx+2.0,gy+0.4+i*0.8,0.45);
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
   }
-  var r0=P(gx+2.15,gy+0.3,12), r1=P(gx+2.15,gy+3.1,12);
-  ctx.strokeStyle="#8a5f38"; ctx.lineWidth=1.5;
+  for(var j=0;j<5;j++){
+    var p=P(gx+2.15,gy+0.3+j*0.75,0);
+    rect(p.x,p.y-13,1.6,13,"#6b4a2c");
+    rect(p.x,p.y-14,1.6,2,CO.snow);
+  }
+  ctx.strokeStyle="#8a5f38"; ctx.lineWidth=1.6;
+  var r0=P(gx+2.15,gy+0.2,12), r1=P(gx+2.15,gy+3.2,12);
   ctx.beginPath(); ctx.moveTo(r0.x,r0.y); ctx.lineTo(r1.x,r1.y); ctx.stroke();
-  /* 데크 발자국 */
-  for(var j=0;j<4;j++){
-    var f=P(gx+0.9-j*0.28,gy+1.0+j*0.5,0.6);
-    ellipse(f.x,f.y,2,1,"#b9c9dd");
+  for(var k=0;k<5;k++){
+    var f=P(gx+0.8-k*0.24,gy+0.9+k*0.42,0.6);
+    ellipse(f.x,f.y,2,0.9,"#b6c7db");
   }
 }
 function pine(gx,gy,h){
   var p=P(gx,gy,0);
-  rect(p.x-1.5,p.y-h*0.35,3,h*0.35,"#5a3d28");
+  rect(p.x-1.5,p.y-h*0.3,3,h*0.3,"#4f3624");
   for(var i=0;i<3;i++){
-    var y=p.y-h*0.3-i*h*0.2;
-    fillPoly([{x:p.x-9+i*2,y:y},{x:p.x+9-i*2,y:y},{x:p.x,y:y-11}],"#2c5a41");
-    fillPoly([{x:p.x-6+i*2,y:y-2},{x:p.x+6-i*2,y:y-2},{x:p.x,y:y-8}],"#e9f1fb");
+    var y=p.y-h*0.26-i*h*0.2;
+    fillPoly([{x:p.x-10+i*2,y:y},{x:p.x+10-i*2,y:y},{x:p.x,y:y-12}],"#27543b");
+    fillPoly([{x:p.x-6+i*2,y:y-1},{x:p.x+6-i*2,y:y-1},{x:p.x,y:y-7}],"#eef4fb");
   }
 }
 function lampPost(gx,gy){
   var p=P(gx,gy,0);
-  rect(p.x-1,p.y-26,2,26,"#4a3f33");
-  rect(p.x-4,p.y-30,8,5,"#f3d9a0");
-  ellipse(p.x,p.y-27,7,4,"rgba(243,217,160,.22)");
+  rect(p.x-1,p.y-30,2,30,"#3f362c");
+  rect(p.x-5,p.y-35,10,5,"#f3d9a0");
+  rect(p.x-6,p.y-36,12,2,"#4a3f33");
+  ellipse(p.x,p.y-30,11,7,"rgba(243,217,160,.16)");
 }
 function snowman(gx,gy){
   var p=P(gx,gy,0);
-  ellipse(p.x,p.y-4,6,5,"#f4f8fd"); ellipse(p.x,p.y-12,4.4,4,"#f4f8fd");
-  ellipse(p.x,p.y-19,3.2,3.2,"#f4f8fd");
+  ellipse(p.x,p.y-4,6,5,"#f7fafd"); ellipse(p.x,p.y-12,4.4,4,"#f7fafd"); ellipse(p.x,p.y-19,3.2,3.2,"#f7fafd");
   rect(p.x-2,p.y-20,1,1,"#2b2418"); rect(p.x+1,p.y-20,1,1,"#2b2418");
   rect(p.x-1,p.y-17,2,1,"#c9704a");
-  rect(p.x-3,p.y-24,6,3,"#3a3f47");
+  rect(p.x-3,p.y-24,6,3,"#3a3f47"); rect(p.x-4,p.y-22,8,1,"#3a3f47");
 }
 function fence(gx,gy,w){
-  for(var i=0;i<w;i+=0.6){
+  for(var i=0;i<=w;i+=0.5){
     var p=P(gx+i,gy,0);
-    rect(p.x,p.y-9,1.5,9,"#7a5a3c");
+    rect(p.x,p.y-10,1.6,10,"#7a5a3c");
+    rect(p.x,p.y-11,1.6,1.5,CO.snow);
   }
-  var a=P(gx,gy,7), b=P(gx+w,gy,7);
-  ctx.strokeStyle="#9a7550"; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+  ctx.strokeStyle="#9a7550"; ctx.lineWidth=1.6;
+  var a=P(gx,gy,8), b=P(gx+w,gy,8);
+  ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+}
+function woodpile(gx,gy){
+  for(var i=0;i<4;i++){
+    var p=P(gx+i*0.22,gy,0);
+    ellipse(p.x,p.y-2,4,3,"#6b4a2c"); ellipse(p.x,p.y-2,2,1.4,"#a9764a");
+  }
+  box(gx-0.05,gy-0.2,1.1,0.3,1,CO.snow,CO.snow2,CO.snow3);
+}
+function chandelier(gx,gy){
+  var p=P(gx,gy,0);
+  rect(p.x-0.5,p.y-32,1,10,"#5b4a35");
+  ellipse(p.x,p.y-22,7,4,"#c9a45c");
+  for(var i=0;i<5;i++){
+    var a=i/5*Math.PI*2;
+    var q={x:p.x+Math.cos(a)*6,y:p.y-21+Math.sin(a)*3};
+    rect(q.x,q.y,1.4,2,"#f3d9a0");
+  }
+  ellipse(p.x,p.y-22,14,7,"rgba(243,217,160,.12)");
 }
 
 /* ── 씬 구성 ────────────────────────────── */
@@ -1215,10 +1326,14 @@ function buildScene(){
   add(7.35,0.4,0.8,0.8,function(){ fridge(7.35,0.4); });
   add(4.5,6.2,1.6,1.5,function(){ rug(4.5,6.2,1.6,1.5,"#7a5133","#9a7550"); },0.95);
 
+  add(0.4,7.6,0.5,0.5,function(){ coatRack(0.45,7.7); });
+  add(6.05,3.9,0.4,0.4,function(){ chandelier(6.05,3.9); });
+
   /* 테라스 */
   add(11.9,5.4,2.1,3.4,function(){ deck(11.9,5.4); });
 
   /* 마당 */
+  add(2.2,9.3,1.0,0.6,function(){ woodpile(2.2,9.25); });
   add(0.6,11.0,0.6,0.6,function(){ pine(0.7,11.2,40); });
   add(9.4,10.8,0.6,0.6,function(){ pine(9.5,11.0,34); });
   add(7.4,10.1,0.5,0.5,function(){ lampPost(7.4,10.1); });
@@ -1243,33 +1358,54 @@ function drawChar(c){
   var p=P(c.x,c.y,0), x=Math.round(p.x), y=Math.round(p.y);
   var bob = c.moving ? (Math.floor(c.t*8)%2) : 0;
   var by = y - bob;
-  ellipse(x,y,6.5,3,"rgba(0,0,0,.3)");
+  ellipse(x,y,7,3.2,"rgba(0,0,0,.32)");
+  /* 외곽선 */
+  rect(x-6,by-15,12,11,"rgba(28,18,10,.55)");
+  rect(x-5,by-23,10,9,"rgba(28,18,10,.55)");
+  rect(x-4,by-7,3,7,"rgba(28,18,10,.45)"); rect(x+1,by-7,3,7,"rgba(28,18,10,.45)");
+  /* 다리 */
   rect(x-4,by-6,3,6,c.pal.pants); rect(x+1,by-6,3,6,c.pal.pants);
+  rect(x-4,by-1,3,1,"#2a2118"); rect(x+1,by-1,3,1,"#2a2118");
+  /* 몸통 */
   rect(x-5,by-14,10,9,c.pal.coat);
-  rect(x-7,by-13,2,6,shade(c.pal.coat,-16)); rect(x+5,by-13,2,6,shade(c.pal.coat,-16));
-  rect(x-4,by-21,8,7,c.pal.skin);
-  rect(x-5,by-22,10,3,c.pal.hair);
-  rect(x-5,by-19,2,3,c.pal.hair); rect(x+3,by-19,2,3,c.pal.hair);
+  rect(x-5,by-14,10,2,shade(c.pal.coat,18));
+  rect(x-7,by-13,2,5,shade(c.pal.coat,-18)); rect(x+5,by-13,2,5,shade(c.pal.coat,-18));
+  /* 목도리 */
+  rect(x-5,by-16,10,2,"#b8564a");
+  /* 머리 */
+  rect(x-4,by-21,9,7,c.pal.skin);
+  rect(x-5,by-23,10,4,c.pal.hair);
+  rect(x-5,by-20,2,3,c.pal.hair); rect(x+3,by-20,2,3,c.pal.hair);
   rect(x-2,by-18,1,2,"#2b2418"); rect(x+2,by-18,1,2,"#2b2418");
-  if(c.pal.cap){ rect(x-5,by-22,10,2,c.pal.cap); rect(x-6,by-20,8,1,c.pal.cap); }
+  rect(x-1,by-15,2,1,"#c08b7a");
+  if(c.pal.cap){ rect(x-5,by-23,10,2,c.pal.cap); rect(x-6,by-21,9,1,c.pal.cap); }
   if(c.isPlayer){
-    /* 나(플레이어) 표시 */
     var t=Math.sin(c.t*3)*1.5;
-    fillPoly([{x:x,y:by-28+t},{x:x-3,y:by-32+t},{x:x+3,y:by-32+t}],"#c9a45c");
+    fillPoly([{x:x,y:by-29+t},{x:x-3,y:by-33+t},{x:x+3,y:by-33+t}],"#c9a45c");
+    ctx.strokeStyle="rgba(58,40,16,.8)"; ctx.lineWidth=1; ctx.stroke();
   }
 }
-
 function drawMarker(c){
-  if(state.clues[c.id]) return;
-  var pulse=0.6+0.4*Math.sin(world.t*3+c.x);
-  var p=P(c.x+0.05,c.y+0.05,c.h+12+Math.sin(world.t*2.5+c.y)*1.5);
-  var rr=7;
-  ellipse(p.x,p.y,rr+3,rr*0.7+2,"rgba(201,164,92,"+(0.12+0.1*pulse).toFixed(2)+")");
-  ctx.beginPath(); ctx.arc(p.x,p.y,rr,0,Math.PI*2);
-  ctx.fillStyle="#f3e9d6"; ctx.fill(); ctx.lineWidth=1.4; ctx.strokeStyle="#8d6f36"; ctx.stroke();
-  ctx.fillStyle="#8d6f36"; ctx.font="bold 9px system-ui,sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
-  ctx.fillText("?", p.x, p.y+0.5);
-  ctx.textAlign="left"; ctx.textBaseline="alphabetic";
+  var done=!!state.clues[c.id];
+  if(done && !world.hint) return;
+  var bob=Math.sin(world.t*2.2+c.x*1.7)*1.2;
+  var p=P(c.x+0.05,c.y+0.05,c.h+11+bob);
+  var al=done?0.4:(0.8+0.2*Math.sin(world.t*3+c.x));
+  ctx.globalAlpha=al;
+  ctx.beginPath();
+  ctx.moveTo(p.x,p.y-6); ctx.lineTo(p.x+4.2,p.y); ctx.lineTo(p.x,p.y+6); ctx.lineTo(p.x-4.2,p.y); ctx.closePath();
+  ctx.fillStyle=done?"#7fae94":"#f2cf82"; ctx.fill();
+  ctx.lineWidth=1; ctx.strokeStyle="rgba(58,40,16,.85)"; ctx.stroke();
+  ctx.beginPath(); ctx.arc(p.x,p.y,1.3,0,7); ctx.fillStyle="#fff9ea"; ctx.fill();
+  ctx.globalAlpha=1;
+  if(world.hint && !done){
+    ctx.beginPath(); ctx.arc(p.x,p.y,11,0,7);
+    ctx.strokeStyle="rgba(201,164,92,.6)"; ctx.lineWidth=1.2; ctx.stroke();
+    ctx.fillStyle="#f3e9d6"; ctx.font="bold 8px system-ui,sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(c.no,p.x,p.y-15);
+    ctx.textAlign="left"; ctx.textBaseline="alphabetic";
+  }
 }
 function drawTick(c){
   if(!state.clues[c.id]) return;
@@ -1295,6 +1431,11 @@ function drawGround(){
   diamond(0,11.2,2.4,0.8,1.5,CO.snow);
   diamond(9.2,11.4,2.8,0.6,1.2,CO.snow);
 
+  /* 진입로 발자국 */
+  for(var f2=0; f2<10; f2++){
+    var fp=P(5.6-f2*0.42, 9.6+f2*0.24, 0.5);
+    ellipse(fp.x+(f2%2?2:-2), fp.y, 2.2, 1.1, "#a9b8cc");
+  }
   /* 진입로 */
   for(var i=0;i<9;i++){
     var g=0.2+i*0.34;
@@ -1334,6 +1475,8 @@ function drawSnow(dt){
     var f=flakes[i];
     f.y+=f.v*dt; f.x+=Math.sin(world.t*0.8+f.d)*6*dt;
     if(f.y>MH){ f.y=-4; f.x=Math.random()*MW; }
+    var g=fromScreen(f.x,f.y);
+    if(g.x>0.1 && g.x<12.1 && g.y>0.1 && g.y<9.5) continue;
     ctx.fillRect(Math.round(f.x),Math.round(f.y),f.s,f.s);
   }
 }
@@ -1724,7 +1867,7 @@ function ensureBubbles(){
     d.className="bub"; d.style.display="none";
     box.appendChild(d); bubEls[c.id]=d;
   });
-  [["로비",1.9,5.1],["식당·주방",5.9,6.6],["서재",9.8,7.8],["마당",4.6,11.0],["테라스",12.9,8.6]].forEach(function(r){
+  [["로비",1.7,6.2],["식당·주방",5.9,6.4],["서재",9.9,6.6],["마당",4.3,10.8],["테라스",13.0,7.4]].forEach(function(r){
     var p=P(r[1],r[2],0);
     var d=document.createElement("div");
     d.className="wtag"; d.style.position="absolute"; d.style.transform="translate(-50%,-50%)";
@@ -1734,9 +1877,12 @@ function ensureBubbles(){
   });
 }
 function updateBubbles(){
+  var talking=chars.filter(function(c){ return !!c.say; }).sort(function(a,b){ return b.sayT-a.sayT; });
+  var allowed={};
+  talking.slice(0,2).forEach(function(c){ allowed[c.id]=true; });
   chars.forEach(function(c){
     var el=bubEls[c.id]; if(!el) return;
-    if(!c.say){ el.style.display="none"; return; }
+    if(!c.say || !allowed[c.id]){ el.style.display="none"; return; }
     var p=P(c.x,c.y,26);
     el.style.display="block";
     el.style.left=(p.x/MW*100)+"%";
