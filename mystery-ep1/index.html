@@ -5,14 +5,14 @@
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e))});addEventListener("unhandledrejection",function(e){window.__errs.push(String(e.reason))});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>눈 내린 청운산장 — 23시 10분의 잠긴 서재 | 미니어처 추리 게임 · 세픽기획</title>
-<meta name="description" content="눈보라 속 산장을 미니어처로 들여다보는 추리 게임. 역할을 고르고, 미니월드의 방과 가구를 눌러 자료 열 곳을 조사하고, 모은 자료를 직접 증거로 채택하거나 제외하세요. 돌아다니는 용의자 네 명과 동석자 세 명을 심문해 진범·트릭·동기를 지목하면 S/A/B/C 등급과 증거 선별 평가, 전말이 열립니다. 100% 창작 사건, 설치·회원가입 없이 무료.">
+<meta name="description" content="눈보라 속 산장을 미니어처로 들여다보는 추리 게임. 역할을 고르고, 미니월드의 방과 가구를 눌러 자료 열 곳을 조사하고, 모은 자료를 직접 증거로 채택하거나 제외하세요. 용의자 네 명과 동석자 세 명을 심문하고 시간표를 대조해 진범·트릭·동기를 지목하면 S/A/B/C 등급과 증거 선별 평가, 전말이 열립니다. 결과 카드로 공유할 수 있고, 100% 창작 사건·설치·회원가입 없이 무료.">
 <link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/mystery-ep1/">
 <meta name="theme-color" content="#0a0f18">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="세픽기획 | Sepik Planning">
 <meta property="og:title" content="눈 내린 청운산장 — 23시 10분의 잠긴 서재">
-<meta property="og:description" content="눈보라 속 산장을 미니어처로. 방과 가구를 눌러 자료를 모으고, 직접 증거로 채택해 용의자를 심문하고 진범을 지목하는 인터랙티브 추리 게임.">
+<meta property="og:description" content="눈보라 속 산장을 미니어처로. 방과 가구를 눌러 자료를 모으고, 직접 증거로 채택해 용의자와 동석자를 심문하고, 시간표를 대조해 진범을 지목하는 인터랙티브 추리 게임.">
 <meta property="og:url" content="https://savejeongpick-boop.github.io/content-studio/mystery-ep1/">
 <meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-kr.png">
 <meta property="og:locale" content="ko_KR">
@@ -27,7 +27,7 @@
   "@type": "VideoGame",
   "name": "눈 내린 청운산장 — 23시 10분의 잠긴 서재",
   "url": "https://savejeongpick-boop.github.io/content-studio/mystery-ep1/",
-  "description": "눈보라로 고립된 산장을 미니어처 미니월드로 재현한 인터랙티브 추리 게임. 역할 선택, 단서 수집, 용의자 심문, 범인·트릭·동기 지목. 100% 창작 사건.",
+  "description": "눈보라로 고립된 산장을 미니어처 미니월드로 재현한 인터랙티브 추리 게임. 역할 선택, 단서 수집, 용의자·동석자 심문, 시간표 대조, 증거 채택과 범인·트릭·동기 지목, 결과 카드 공유. 100% 창작 사건.",
   "genre": ["Mystery", "Puzzle", "Adventure"],
   "gamePlatform": "Web browser",
   "inLanguage": "ko",
@@ -492,6 +492,65 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
   .srow{grid-template-columns:repeat(4,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
+
+/* ── 모바일 하단 고정 도크 (390px 대응) ─────── */
+.dock{display:none}
+@media (max-width:600px){
+  body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  .dock{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;position:fixed;left:0;right:0;bottom:0;z-index:40;
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(8,13,22,.97);backdrop-filter:blur(14px);
+    border-top:1px solid var(--brass-soft);box-shadow:0 -8px 24px rgba(0,0,0,.45)}
+  .dk{display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;padding:7px 2px 6px;border-radius:11px;
+    color:var(--paper2);min-height:48px;justify-content:center}
+  .dk .di{font-size:16px;line-height:1;filter:saturate(.85)}
+  .dk .dl{font-size:10px;letter-spacing:-.01em;color:var(--muted)}
+  .dk.on{background:rgba(201,164,92,.14);box-shadow:inset 0 0 0 1px rgba(201,164,92,.35)}
+  .dk.on .dl{color:var(--paper)}
+  .dk .dbadge{position:absolute;top:3px;right:calc(50% - 22px);min-width:16px;height:16px;border-radius:999px;background:var(--brass);
+    color:#12180f;font-size:9.5px;font-weight:800;font-style:normal;display:flex;align-items:center;justify-content:center;padding:0 4px}
+  .dk .dbadge.off{display:none}
+  /* 자료 카드: 채택/제외 바를 시트 하단에 고정 */
+  .sheet .evbar{position:sticky;bottom:0;z-index:3;margin:14px -16px -4px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,rgba(247,238,218,.86),#f7eeda 42%);border-top:1px solid rgba(90,70,35,.22)}
+  .sheet .evbar .pinbtn{flex:1;justify-content:center;min-height:44px;font-size:13px;font-weight:700}
+  .sheet .evbar .evstat{flex:1 0 100%;text-align:center;order:3;font-size:10.5px;margin-top:2px}
+  /* 찾은 자료 제시 칩: 한 줄 가로 스크롤 */
+  .chips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:2px 0 7px;scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;min-height:38px;font-size:12px;scroll-snap-align:start}
+  .qfilt{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;margin-top:-2px}
+  .qfilt button{flex:0 0 auto;font-size:11px;padding:6px 10px;border-radius:999px;border:1px solid rgba(90,70,35,.28);background:rgba(255,255,255,.6);color:#3a3020}
+  .qfilt button[aria-pressed="true"]{background:#7a5c22;border-color:#7a5c22;color:#f7eeda}
+  .dock .dk:active{transform:translateY(1px)}
+}
+
+/* ── 동석자 신뢰도 태그 ─────────────────── */
+.ttag{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;letter-spacing:.02em;
+  border-radius:999px;padding:1px 6px;margin-left:6px;vertical-align:2px;border:1px solid}
+.ttag.seen{color:#1f4a33;background:rgba(127,174,148,.24);border-color:rgba(80,130,105,.5)}
+.ttag.known{color:#2a3f5c;background:rgba(159,192,228,.26);border-color:rgba(90,130,175,.45)}
+.ttag.guess{color:#6b5540;background:rgba(160,130,90,.16);border-color:rgba(150,120,80,.4);border-style:dashed}
+
+/* ── 수첩 시간표 대조 ─────────────────── */
+.tlx{width:100%;border-collapse:collapse;font-size:11.5px}
+.tlx th{font-size:9.5px;letter-spacing:.1em;color:#9a7c42;text-align:left;padding:0 0 5px;font-weight:700}
+.tlx td{padding:6px 6px 6px 0;border-top:1px dashed rgba(90,70,35,.22);vertical-align:top;line-height:1.55;color:#2b2418}
+.tlx td.t{font-variant-numeric:tabular-nums;color:#8a6a2f;font-weight:700;white-space:nowrap;width:52px}
+.tlx td.src{font-size:10px;color:#8a7550;white-space:nowrap;width:64px;text-align:right}
+.tlx tr.mis td{background:rgba(176,66,56,.07)}
+.tlx tr.mis td.t{color:#b8413a}
+
+/* ── 결과 공유 카드 ─────────────────── */
+.sharecard{margin:12px 0 0;border:1px solid var(--brass-soft);border-radius:12px;padding:10px;background:rgba(10,17,29,.6);text-align:center}
+.sharecard canvas{display:block;width:100%;max-width:330px;margin:0 auto;border-radius:8px;border:1px solid rgba(201,164,92,.28)}
+.sharecard p{font-size:10.5px;color:var(--muted);margin:8px 0 0;line-height:1.6}
+.gridchip{display:inline-flex;gap:2px;font-size:11px;letter-spacing:0}
+
+/* 결과 요약 표 */
+.evtable{width:100%;border-collapse:collapse;font-size:11px;margin-top:4px}
+.evtable th{font-size:9.5px;letter-spacing:.08em;color:#9a7c42;text-align:left;padding:0 0 4px;font-weight:700}
+.evtable td{padding:5px 4px 5px 0;border-top:1px dashed rgba(90,70,35,.2);color:#3a3020;line-height:1.5}
+.evtable b{color:#2b2418}
 </style>
 </head>
 <body>
@@ -513,7 +572,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     <p class="kicker">세픽기획 · <b>미니어처 미스터리</b> · EP.01</p>
     <h1>눈 내린 청운산장</h1>
     <p class="sub">23시 10분의 <span class="dash">잠긴 서재</span></p>
-    <p class="tagline">미니월드 · 자료 10 · 용의자 4 · 동석자 3 · 잠긴 문 하나</p>
+    <p class="tagline">미니월드 · 자료 10 · 용의자 4 · 동석자 3 · 시간표 대조 · 잠긴 문 하나</p>
     <div class="hud">
       <span class="hud-item" id="hudRole">역할 <b>—</b></span>
       <span class="hud-item">자료 <b id="hudClues">0</b>/10</span>
@@ -579,6 +638,9 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
         <li>미니월드를 돌아다니는 <b>용의자를 누르면 1:1 심문</b>. <b>🔊 듣기</b>로 대사를 들으며 알리바이와 기본 질문을 묻고, 자료를 제시해 모순을 깹니다.</li>
         <li><b>같이 묵은 사람들(동석자)</b>도 같은 방식으로 심문할 수 있습니다. 이들은 범인 후보가 아니라, 각자의 자리에서 본 것을 말해 주는 참고인입니다.</li>
         <li><b>최종 추리</b>에서 범인·트릭 두 가지·동기와 함께 <b>내가 채택한 핵심 증거</b>를 골라 제출합니다. 결과에 증거 선별 평가가 함께 열립니다.</li>
+        <li>수첩에서 <b>시간표 대조</b>를 열면 모은 시각 기록이 실제 시각 순으로 한 줄씩 늘어서서, 어긋나는 지점을 찾기 쉬워집니다.</li>
+        <li>동석자 답변에는 <b>아는 기록 / 직접 본 것 / 소견·추정</b> 태그가 붙습니다. 무엇을 믿을지 직접 판단해 보세요.</li>
+        <li>휴대폰 화면 아래에는 <b>미니월드·심문·수첩·음성</b> 빠른 버튼이 고정되어 있습니다.</li>
       </ol>
     </div>
 
@@ -644,6 +706,13 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
   <div id="sheetContent"></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<nav class="dock" id="dock" aria-label="빠른 이동">
+  <button class="dk" type="button" data-dock="world" aria-label="미니월드로 이동"><span class="di" aria-hidden="true">🏚</span><span class="dl">미니월드</span></button>
+  <button class="dk" type="button" data-dock="talk" aria-label="용의자·동석자 심문"><span class="di" aria-hidden="true">🗣</span><span class="dl">심문</span></button>
+  <button class="dk" type="button" data-dock="note" aria-label="수첩 열기"><span class="di" aria-hidden="true">📓</span><span class="dl">수첩</span><i class="dbadge off" id="dockNote">0</i></button>
+  <button class="dk" type="button" data-dock="voice" id="dockVoice" aria-label="심문 음성 켜기/끄기" aria-pressed="true"><span class="di" aria-hidden="true" id="dockVoiceIco">🔊</span><span class="dl">음성 ON</span></button>
+</nav>
 <script>
 (function(){
 "use strict";
@@ -860,9 +929,10 @@ var CLUES = [
       "21:58 발신 — 백지훈(청운출판 편집자), 1분 04초.",
       "22:27 수신 문자 — <b>서지안: “지금 서재로 내려갈게요. 원고 이야기 마저 해요.”</b>",
       "22:36 수신 — 백지훈, 3분 12초. 편집자의 진술로 확인된 통화 내용: “다음 주에 다른 이름으로 넘깁니다. 계약서 6조대로 권리는 출판사에 있으니 문제없습니다.”",
-      "22:41 발신 시도 — 백지훈, 연결 0초. 화면이 켜진 채 바닥에 떨어져 있었다."
+      "22:41 발신 시도 — 백지훈, 연결 0초. 화면이 켜진 채 바닥에 떨어져 있었다. <b>발신 버튼을 누른 것은 피해자 자신이었다 — 첫 타격으로 쓰러졌지만 곧 정신이 들었고, 그래서 이 0초 기록이 남았다.</b>",
+      "책상 위 시계가 멈춘 23시 10분은 <b>시계가 가리키는 값</b>일 뿐, 피해자가 그 시각에 죽었다는 뜻은 아니다. 0초 발신은 그 뒤에도 피해자가 살아 있었다는 증거다."
     ],
-    memo:"22:27 서지안의 문자, 22:36 편집자와 3분 12초 통화, 22:41 0초 발신 시도. 휴대폰은 화면이 켜진 채 바닥에 떨어져 있었다." },
+    memo:"22:27 서지안의 문자, 22:36 편집자와 3분 12초 통화, 22:41 0초 발신 시도. 발신 버튼을 누른 것은 쓰러졌다 정신이 든 피해자 자신 — 시계가 멈춘 23시 10분보다 그 뒤에 살아 있었다." },
 
   { id:"cctv", no:"05", name:"CCTV", tag:"로비 · 천장 카메라", icon:"cctv",
     x:3.55, y:0.3, h:30, r:17,
@@ -870,11 +940,13 @@ var CLUES = [
     facts:[
       "현관 복도 천장에 카메라 한 대. 서재 문과 그 앞 복도는 큰 야자수 화분에 가려 사각지대다. 계단참과 부엌 입구는 찍힌다.",
       "22:36:40 윤세라가 부엌 쪽으로 내려갔다가 22:38:10 계단으로 돌아간다.",
+      "<b>22:38:10부터 22:47:50까지, 계단참을 지난 사람이 한 명도 없다.</b> 2층으로 오르내리는 길은 이 계단 하나뿐이다 — 그 아홉 분 동안 윤세라는 위층에 있었고, 아래층에는 내려오지 않았다.",
       "<b>22:48:05 서지안이 계단참을 올라간다.</b> 흰 니트, 오른쪽 소매가 젖어 어둡게 보인다.",
-      "22:52:20 윤세라가 컵을 들고 부엌으로 내려간다.",
+      "22:50:30 윤세라가 계단참을 내려간다. 서지안이 올라간 지 2분 뒤, 두 사람이 계단참에서 스친다.",
+      "22:52:20 윤세라가 컵을 들고 부엌 입구를 지난다.",
       "23:18:30 강태오가 현관 밖에서 들어온다. 어깨와 모자에 눈이 쌓여 있다."
     ],
-    memo:"서재 문은 화분에 가려 찍히지 않는다. 계단참과 부엌 입구는 찍힌다. 22:48:05 서지안이 계단참을 올랐고 오른쪽 소매가 젖어 있다. 23:18:30 강태오가 밖에서 들어온다." },
+    memo:"서재 문은 화분에 가려 찍히지 않는다. 계단참과 부엌 입구는 찍힌다. 22:38:10~22:47:50 계단참 통행 0명, 22:48:05 서지안이 올라가고 소매가 젖어 있다. 22:50:30 윤세라 하행, 23:18:30 강태오가 밖에서 들어온다." },
 
   { id:"glass", no:"06", name:"유리잔", tag:"서재 · 책상", icon:"glass",
     x:10.5, y:3.05, h:16, r:14,
@@ -969,9 +1041,9 @@ var SUSPECTS = [
       secretary:"저한테는 아무것도 안 물으셨어요. 비서님께 다 맡기셨으니까요."
     },
     breakClue:"cctv", breakTitle:"두 번 내려갔다",
-    truth:"…맞아요. 내려갔어요. 22시 36분에 꿀차를 타러 부엌에 갔고, 22시 52분에 물을 가지러 또 내려갔어요. 부엌에서 서재 쪽으로 여자 목소리가 들렸어요. ‘돌려주세요’라고, 두 번. 그리고 22시 38분에 올라가서 22시 40분쯤에 ‘쿵’ 소리를 들었어요. 22시 50분에 내려가다가 계단참에서 서지안 씨를 마주쳤어요. 올라가는 중이었고, 얼굴이 새하얗고 오른쪽 소매가 젖어 있었어요. 무서워서 말 못 했어요. 제가 유일한 상속인이니까, 괜히 의심받을까 봐.",
-    after:"…맞아요, 두 번 내려갔어요. 22시 36분에 꿀차를 타러, 22시 52분에 물을 가지러. 22시 40분쯤 서재에서 ‘쿵’ 소리를 들었고, 계단참에서 서지안 씨를 봤어요. 얼굴이 새하얗고 소매가 젖어 있었어요.",
-    note:"윤세라는 22시 52분 부엌에 있었고, 22시 40분쯤 서재에서 쿵 소리를, 22시 50분 계단참에서 젖은 소매의 서지안을 봤다.",
+    truth:"…맞아요. 내려갔어요. 22시 36분에 꿀차를 타러 부엌에 갔고, 22시 38분에 계단으로 올라가 제 방에 있었어요. 방에서 서재 쪽으로 여자 목소리가 들렸어요. ‘돌려주세요’라고, 두 번. 그리고 22시 40분쯤 ‘쿵’ 소리를 들었어요. 무서워서 문을 잠그고 나오지 않았어요. 22시 50분에 물을 가지러 내려가는데, 계단참에서 서지안 씨를 마주쳤어요. 올라가는 중이었고, 얼굴이 새하얗고 오른쪽 소매가 젖어 있었어요. 무서워서 말 못 했어요. 제가 유일한 상속인이니까, 괜히 의심받을까 봐.",
+    after:"…맞아요, 두 번 내려갔어요. 22시 36분에 꿀차를 타러, 22시 50분에 물을 가지러. 그 사이에는 2층 제 방에 있었고, 22시 40분쯤 서재에서 ‘쿵’ 소리를 들었어요. 내려가다 계단참에서 서지안 씨를 봤고, 얼굴이 새하얗고 소매가 젖어 있었어요.",
+    note:"윤세라는 22시 38분부터 22시 50분까지 2층 자기 방에 있었다. 22시 40분쯤 서재에서 쿵 소리를 들었고, 22시 50분 계단참에서 젖은 소매의 서지안(올라가는 중)을 봤다.",
     deflects:{
       clock:"시계는… 무서워서 쳐다보지도 못했어요. 그게 왜 제 이야기와 상관이 있죠?",
       snow:"마당이요? 눈이 그렇게 쏟아지는데 제가 거기 왜 나가요.",
@@ -1089,9 +1161,9 @@ var SUSPECTS = [
       secretary:"저는 그 말을 못 들었어요. 그건 편집자한테 하신 말씀이잖아요."
     },
     breakClue:"phone", breakTitle:"22시 27분의 문자",
-    truth:"…문자요. 네, 내려갔어요. 22시 27분에 서재로 내려가서 22시 45분에 올라왔습니다. 원고를 돌려 달라고 했더니 계약서 6조를 읽어 주시더군요. ‘권리는 출판사에 있다. 다음 주에 다른 이름으로 나간다.’ 3년 쓴 원고였어요. 저는 그냥 나왔습니다. 나올 때 선생님은 살아 계셨어요.",
-    after:"22시 27분에 내려가서 22시 45분에 올라왔습니다. 원고를 돌려 달라고 했고, 계약서 6조를 들었습니다. 나올 때는 살아 계셨어요.",
-    note:"서지안은 22시 27분~22시 45분 서재에 있었다고 인정했다. 시계가 30분 빠르다면 그 안에 사망 시각이 들어온다.",
+    truth:"…문자요. 네, 내려갔어요. 22시 27분에 서재로 내려가서 22시 48분에 계단참을 올랐습니다. 원고를 돌려 달라고 했더니 계약서 6조를 읽어 주시더군요. ‘권리는 출판사에 있다. 다음 주에 다른 이름으로 나간다.’ 3년 쓴 원고였어요. …나올 때는 이미 숨이 멎어 계셨어요. 그래서 더 무서웠어요.",
+    after:"22시 27분에 내려가서 22시 48분에 계단참을 올랐습니다. 원고를 돌려 달라고 했고, 계약서 6조를 들었습니다. …그 방을 나올 때는 이미 숨이 멎어 있었습니다.",
+    note:"서지안은 22시 27분부터 22시 48분 계단참(22:48:05 CCTV)까지 서재에 있었다고 인정했다. 나올 때 피해자는 이미 숨이 멎어 있었다고 말한다 — 사망 시각은 22:41(0초 발신)과 22:47(퇴실) 사이.",
     second:{ clue:"clock", title:"문을 닫기만 했다",
       truth:"시계가 30분 빠르다고요? …그럼 23시 10분이 22시 40분이라는 거예요? 그, 그럼 제가 나올 때 이미… 아니에요. 전 그냥 나왔어요. 문을 닫았을 뿐이에요. 잠그지 않았어요. 닫기만 하면 잠기는 줄은… 알았어요. 늘 그랬으니까.",
       note:"서지안은 ‘문을 닫기만 했다’고 말했다. 자동 잠금과 맞아떨어진다." },
@@ -1985,8 +2057,17 @@ function renderVoiceBtn(){
 }
 
 /* ── 증거 채택 ──────────────────────────── */
-var KEY_EVIDENCE=["clock","key","phone","cctv","safe"];
+/* 증거 3분류 — 결정적 6 · 함정 2 · 참고 2 (정확도 분모는 고정 8) */
+var KEY_EVIDENCE=["clock","key","phone","cctv","sink","safe"];
 var DECOY_EVIDENCE=["snow","terrace"];
+var NEUTRAL_EVIDENCE=["glass","fireplace"];
+var EV_POOL=KEY_EVIDENCE.length+DECOY_EVIDENCE.length;
+function evKind(id){
+  if(KEY_EVIDENCE.indexOf(id)>=0) return "key";
+  if(DECOY_EVIDENCE.indexOf(id)>=0) return "decoy";
+  return "neutral";
+}
+function neutralCount(){ var n=0; NEUTRAL_EVIDENCE.forEach(function(id){ if(state.clues[id] && !isAdopted(id) && !isExcluded(id)) n++; }); return n; }
 function isAdopted(id){ return state.verdict[id]==="adopt"; }
 function isExcluded(id){ return state.verdict[id]==="exclude"; }
 function adoptedIds(){ var a=[]; for(var i=0;i<CLUES.length;i++){ if(isAdopted(CLUES[i].id)) a.push(CLUES[i].id); } return a; }
@@ -2099,6 +2180,19 @@ function updateHud(){
   var tabs={ world:clueCount()>0, final:state.solved };
   $$(".tab").forEach(function(b){ b.classList.toggle("has", !!tabs[b.getAttribute("data-tab")]); });
   renderVoiceBtn();
+  syncDock();
+}
+function syncDock(){
+  var dn=$("#dockNote");
+  if(dn){ var n=clueCount()+brokenCount(); dn.textContent=n; dn.classList.toggle("off", n===0); }
+  var dv=$("#dockVoice");
+  if(dv){ dv.setAttribute("aria-pressed",state.voiceOn?"true":"false");
+    var l=$(".dl",dv); if(l) l.textContent="음성 "+(state.voiceOn?"ON":"OFF");
+    var ic=$("#dockVoiceIco"); if(ic) ic.textContent=state.voiceOn?"🔊":"🔇"; }
+  $$(".dk[data-dock]").forEach(function(b){
+    var k=b.getAttribute("data-dock");
+    b.classList.toggle("on", k===state.tab);
+  });
 }
 function setTab(name, opts){
   if(!state.persona && name!=="brief"){ openGate(); return; }
@@ -2109,6 +2203,7 @@ function setTab(name, opts){
   if(name==="world"){ renderStrip(); renderFound(); updateProgress(); startWorld(); }
   if(name==="final") renderFinal();
   if(name==="brief"){ renderResume(); renderRoleBox(); }
+  syncDock();
   if(!opts || !opts.noScroll){
     var y=$(".tabs").getBoundingClientRect().top+window.pageYOffset;
     if(window.pageYOffset>y+4) window.scrollTo({top:y,behavior:"smooth"});
@@ -2164,9 +2259,13 @@ function renderRoleBox(){
   if(!p){ box.innerHTML=""; return; }
   box.innerHTML='<div class="rolebar"><div><div class="rk">YOUR ROLE</div><div class="rn">'+p.name+'</div>'+
     '<div class="rs">'+p.sub+' · 특전 자료: '+clueName(p.bonus)+'</div></div>'+
-    '<button class="rbtn" type="button" id="roleChange">역할 바꾸기</button></div>'+
+    '<div style="display:flex;flex-direction:column;gap:6px;flex:0 0 auto">'+
+      '<button class="rbtn" type="button" id="rolePerk">특전 자료 보기</button>'+
+      '<button class="rbtn" type="button" id="roleChange">역할 바꾸기</button>'+
+    '</div></div>'+
     '<div class="secretcard"><div class="sl">SECRET MEMO · '+p.name+'</div><p>'+p.secret+'</p></div>';
   var b=$("#roleChange"); if(b) b.addEventListener("click",openGate);
+  var pk=$("#rolePerk"); if(pk) pk.addEventListener("click",function(){ openClue(p.bonus); });
 }
 function renderPeople(){
   var box=$("#peopleList"); box.innerHTML="";
@@ -2531,6 +2630,23 @@ function present(sid,clueId){
 }
 
 /* ── 동석자 심문 (선택되지 않은 페르소나) ── */
+/* 동석자 진술의 무게 — 아는 기록 / 직접 본 것 / 소견 분리 */
+var WIT_KNOWN={
+  investigator:["cctv","snow","phone"],
+  lawyer:["safe","phone","key"],
+  doctor:["glass","sink","fireplace"],
+  secretary:["phone","key","cctv","safe","snow","fireplace"]
+};
+var WIT_SEEN=["snow","glass","fireplace","sink","terrace","cctv"];
+function witTrust(per,cid){
+  var known=(WIT_KNOWN[per.id]||[]);
+  if(known.indexOf(cid)>=0) return {k:"known",label:"아는 기록"};
+  if(WIT_SEEN.indexOf(cid)>=0) return {k:"seen",label:"직접 본 것"};
+  return {k:"guess",label:"소견·추정"};
+}
+function ttag(t){
+  return '<span class="ttag '+t.k+'">'+t.label+'</span>';
+}
 function witQuestionList(w){
   var pl=curP(), qs=(w.asks||[]).slice();
   if(pl) qs.push({q:pl.q, a:(w.pa&&w.pa[pl.id])||"…그건 말씀드리기 어렵습니다.", persona:true});
@@ -2545,7 +2661,8 @@ function witAnswerHtml(wid){
   if(!ids.length) return '<p class="evnote" style="color:#7c6a4c;margin:6px 0 0">찾은 자료를 제시하면 이 사람의 시각으로 답합니다. 정답을 대신 말해 주지는 않습니다.</p>';
   return ids.map(function(cid){
     var c=clueById(cid); if(!c) return "";
-    return '<div class="iq wit" data-wclue="'+cid+'"><div class="ql">제시 · '+c.name+
+    var t=witTrust(per,cid);
+    return '<div class="iq wit" data-wclue="'+cid+'"><div class="ql">제시 · '+c.name+ttag(t)+
       '<button type="button" class="vplay" data-playc="'+cid+'" aria-label="답변 듣기">🔊</button></div><p>'+witTxt(per,cid)+'</p></div>';
   }).join("");
 }
@@ -2565,7 +2682,7 @@ function openWitness(wid, keepScroll){
       '<span class="qi">'+(item.persona?"★":"Q"+(i+1))+'</span><span class="qq">'+item.q+'</span>'+
       (on?'<span class="qx">접기</span>':'<span class="qx">듣기</span>')+'</button>'+
       '<button type="button" class="vplay" data-playq="'+qid+'" aria-label="질문과 대답 듣기">🔊</button></div>'+
-      (on?'<div class="qa">“'+item.a+'”</div>':'');
+      (on?'<div class="qa">“'+item.a+'”'+(item.persona?'<span class="ttag guess">소견·추정</span>':'')+'</div>':'');
   }).join("");
   var chips=CLUES.map(function(c){
     var locked=!state.clues[c.id];
@@ -2580,9 +2697,10 @@ function openWitness(wid, keepScroll){
       '<div class="stag">'+per.tag+'</div></div>'+
       '<button class="closex" type="button" aria-label="닫기" data-close>×</button></div>'+
     '<div class="sheetbody">'+
-      '<div class="iq wit" id="iquote"><div class="ql">알리바이'+
+      '<div class="iq wit" id="iquote"><div class="ql">알리바이<span class="ttag guess">자기 진술</span>'+
         '<button type="button" class="vplay" id="playClaim" aria-label="알리바이 듣기">🔊</button></div>'+
         (to?'<div class="voice">'+to+'</div>':'')+'<p>'+w.alibi+'</p></div>'+
+      '<p class="evnote" style="color:#7c6a4c;margin:10px 0 0;font-size:11px">진술의 무게를 구분해 두었습니다 — <span class="ttag known">아는 기록</span> 이 집의 장부·기록을 직접 다루는 사람, <span class="ttag seen">직접 본 것</span> 그 자리에서 눈으로 본 것, <span class="ttag guess">소견·추정</span> 들어서 알거나 짐작한 것.</p>'+
       '<div class="qlabel2">질문</div><div class="qlist">'+qhtml+'</div>'+
       '<div class="qlabel2">찾은 자료 제시 · 📌 내 증거</div><div class="chips">'+chips+'</div>'+
       '<div class="qlabel2">이 사람의 진술 · '+witCount(wid)+'건</div>'+
@@ -2660,6 +2778,50 @@ function presentWit(wid, clueId){
 }
 
 /* ── 수첩 ───────────────────────────────── */
+var TL_ROWS=[
+  {t:"21:05",src:"눈 위 발자국",need:["c"],ids:["snow"],text:"피해자, 테라스로 나가 장작 세 개를 가져온다. 왕복 발자국이 22:50 전에 찍힌다."},
+  {t:"21:20",src:"비상열쇠",need:["c","b"],ids:["key","brk:tae"],text:"강태오, 비상열쇠로 서재 창문 걸쇠를 손보고 21:40에 제자리에 돌려놓는다."},
+  {t:"21:58",src:"통화기록",need:["c"],ids:["phone"],text:"피해자 → 백지훈(편집자), 1분 04초."},
+  {t:"22:16",src:"문경수 진술",need:["b"],ids:["brk:gyeong"],text:"문경수, 서재에서 3천만 원을 부탁했다가 거절당한다."},
+  {t:"22:27",src:"통화기록",need:["c"],ids:["phone"],text:"서지안 문자 — “지금 서재로 내려갈게요.”"},
+  {t:"22:30",src:"문경수 진술",need:["b"],ids:["brk:gyeong"],text:"문경수, 서재를 나온다. 나오는 길에 원고 봉투를 든 서지안과 스친다."},
+  {t:"22:36",src:"통화기록",need:["c"],ids:["phone"],text:"피해자 ↔ 백지훈, 3분 12초. “다음 주에 다른 이름으로 넘깁니다.”"},
+  {t:"22:36:40",src:"CCTV",need:["c"],ids:["cctv"],text:"윤세라, 부엌 쪽으로 내려갔다가 계단으로 돌아간다(22:38:10)."},
+  {t:"22:40",src:"탁상시계·진술",need:["c"],ids:["clock"],text:"탁상시계가 멈춘 23:10의 실제 시각(30분 빠름). 윤세라가 위층에서 쿵 소리를 듣는다."},
+  {t:"22:41",src:"통화기록",need:["c"],ids:["phone"],text:"피해자 → 백지훈, 연결 0초. 피해자가 직접 누른 발신 — 이때까지 살아 있었다."},
+  {t:"22:38~22:47",src:"CCTV",need:["c"],ids:["cctv"],text:"계단참을 지난 사람 0명. 2층으로 오르내리는 길은 이 계단 하나뿐이다."},
+  {t:"22:48",src:"서지안 진술",need:["b"],ids:["brk:jian"],text:"서지안, 세면대에서 손을 씻고 부지깽이를 닦아 숨긴 뒤 문을 닫고 나온다."},
+  {t:"22:48:05",src:"CCTV",need:["c"],ids:["cctv"],text:"서지안, 계단참을 올라간다. 오른쪽 소매가 젖어 있다."},
+  {t:"22:50:30",src:"CCTV",need:["c"],ids:["cctv"],text:"윤세라, 계단참을 내려가 서지안과 스친다."},
+  {t:"22:52:20",src:"CCTV",need:["c"],ids:["cctv"],text:"윤세라, 컵을 들고 부엌 입구를 지난다."},
+  {t:"23:10",src:"탁상시계",need:["c"],ids:["clock"],text:"시계가 가리키는 값 — 실제 사망 시각이 아니라 시계가 멈춘 표시다.",mis:true},
+  {t:"23:18:30",src:"CCTV",need:["c"],ids:["cctv"],text:"강태오, 현관 밖에서 들어온다. 어깨와 모자에 눈이 쌓여 있다."},
+  {t:"23:35",src:"사건 개요",need:[],ids:[],text:"서재 문이 부서지고 시신이 발견된다. 모두가 23:10을 사망 시각으로 믿는다."}
+];
+function tlMin(s){
+  var m=String(s).split(":"); return (+m[0])*60+(+m[1])+(m[2]?(+m[2])/60:0);
+}
+function tlOpen(row){
+  if(!row.ids.length) return true;
+  for(var i=0;i<row.ids.length;i++){
+    var id=row.ids[i];
+    if(id.indexOf("brk:")===0){ if((state.breaks[id.slice(4)]||0)>0) return true; }
+    else if(state.clues[id]) return true;
+  }
+  return false;
+}
+function timeRowsHtml(){
+  var rows=TL_ROWS.filter(tlOpen).slice().sort(function(a,b){
+    var ta=tlMin(a.t.split("~")[0]), tb=tlMin(b.t.split("~")[0]);
+    return ta-tb;
+  });
+  var h='<table class="tlx"><thead><tr><th>시각</th><th>기록</th><th style="text-align:right">출처</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    h+='<tr'+(r.mis?' class="mis"':'')+'><td class="t">'+r.t+'</td><td>'+r.text+'</td><td class="src">'+r.src+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  return h;
+}
 function openNotebook(){
   cancelSpeech();
   var ad=adoptedIds();
@@ -2679,6 +2841,9 @@ function openNotebook(){
   else h+='<div class="evlist">'+rest.map(function(c){ return evRowHtml(c); }).join("")+'</div>';
 
   var testi=state.notes.filter(function(n){ return n.cat==="testimony"; });
+  h+='<div class="qlabel2">시간표 대조 · 실제 시각 순</div>'+
+     '<p class="evnote" style="margin-top:0">모은 자료와 깨뜨린 진술에서 시각 기록만 뽑아 한 줄로 세웠습니다. 기록끼리 어긏나는 지점을 찾아보세요. <b style="color:#b8413a">붉은 줄</b>은 “시계가 가리키는 시각”처럼 사건 시각으로 쓸 수 없는 값입니다.</p>'+
+     timeRowsHtml();
   if(testi.length){
     h+='<div class="qlabel2">용의자 심문 기록</div>';
     testi.forEach(function(n){ h+='<div class="noteitem"><div class="ns">'+n.src+'</div><p>'+n.text+'</p></div>'; });
@@ -2750,8 +2915,11 @@ function renderFinal(){
       '<span class="pill'+(ad.length?" on":"")+'">내 증거 <b>'+ad.length+'</b></span>'+
       '<span class="pill'+(brokenCount()===4?" on":"")+'">모순 <b>'+brokenCount()+'</b>/4</span>'+
       '<span class="pill">제출 <b>'+state.attempts+'</b>회</span></div>'+
+    '<div style="display:flex;gap:7px;margin:-8px 0 16px;flex-wrap:wrap">'+
+      '<button class="btn ghost sm" type="button" id="tlBtn">🕒 시간표 대조</button>'+
+      '<button class="btn ghost sm" type="button" id="noteBtn2">📓 수첩 열기</button></div>'+
     '<div class="fieldset"><h3>내 증거함<em>증거 '+ad.length+' · 제외 '+excludedCount()+' · 미정 '+undecidedCount()+'</em></h3>'+
-      '<p class="evnote">조사한 자료는 모두 여기 쌓입니다. 증거로 삼을 자료는 📌, 버릴 자료는 제외로 표시하세요. 채택한 자료만 아래 핵심 증거 후보가 됩니다.</p><div class="evlist">';
+      '<p class="evnote">조사한 자료는 모두 여기 쌓입니다. 증거로 삼을 자료는 📌, 버릴 자료는 제외로 표시하세요. 채택한 자료만 아래 핵심 증거 후보가 됩니다.<br><b style="color:#d9cfba">자료 10개는 결정적 6 · 함정 2 · 참고 2로 나뉩니다. 참고 2개는 채택해도 제외해도 감점이 없고, 정확도는 모은 개수가 아니라 8로 나눕니다.</b> 어느 것이 결정적인지는 결과에서 공개됩니다.</p><div class="evlist">';
   CLUES.forEach(function(c){
     if(!state.clues[c.id]){
       h+='<div class="evrow gone"><span class="eno">'+c.no+'</span><span class="evmeta"><b>아직 찾지 못한 자료</b><span>미니월드에서 조사하지 않았습니다</span></span></div>';
@@ -2848,6 +3016,8 @@ function renderFinal(){
   }
 
   bindEvControls(root);
+  var tlb=$("#tlBtn"); if(tlb) tlb.addEventListener("click",openNotebook);
+  var nb2=$("#noteBtn2"); if(nb2) nb2.addEventListener("click",openNotebook);
   var sb=$("#submitBtn");
   sb.disabled=(!picks.culprit||picks.tricks.length!==2||!picks.motive||picks.evidence.length<1);
   sb.addEventListener("click",submitFinal);
@@ -2864,6 +3034,7 @@ function submitFinal(){
     var rep=evidenceReport();
     state.evReport={ acc:rep.acc, keyHit:rep.keyHit.slice(), keyMiss:rep.keyMiss.slice(), keyCollected:rep.keyCollected,
       decoyOut:rep.decoyOut.slice(), decoyIn:rep.decoyIn.slice(), decoyCollected:rep.decoyCollected,
+      neutralSel:rep.neutralSel.slice(), neutralAll:rep.neutralAll, pool:rep.pool,
       sel:rep.sel.slice(), selKey:rep.selKey, adopted:rep.adopted.slice(), keyAll:rep.keyAll, decoyAll:rep.decoyAll };
     missInfo=null; save(); updateHud(); renderFinal();
     var y=$("#finalRoot").getBoundingClientRect().top+window.pageYOffset-56;
@@ -2883,9 +3054,10 @@ function submitFinal(){
 }
 
 function evidenceReport(){
-  if(state.evReport) return state.evReport;
+  var cached=state.evReport;
+  if(cached && cached.pool===EV_POOL && cached.neutralSel) return cached;
   var adopted=adoptedIds();
-  var keyAll=KEY_EVIDENCE.length, decoyAll=DECOY_EVIDENCE.length;
+  var keyAll=KEY_EVIDENCE.length, decoyAll=DECOY_EVIDENCE.length, neutralAll=NEUTRAL_EVIDENCE.length;
   var keyCollected=0, keyHit=[], keyMiss=[];
   KEY_EVIDENCE.forEach(function(id){
     if(state.clues[id]) keyCollected++;
@@ -2898,18 +3070,20 @@ function evidenceReport(){
     decoyCollected++;
     if(isExcluded(id)) decoyOut.push(id); else decoyIn.push(id);
   });
-  var pool=keyCollected+decoyCollected;
-  var acc=pool?Math.round((keyHit.length+decoyOut.length)/pool*100):0;
+  var neutralSel=[];
+  NEUTRAL_EVIDENCE.forEach(function(id){ if(state.clues[id]) neutralSel.push(id); });
+  /* 분모는 ‘수집한 만큼’이 아니라 평가 대상 8개 고정 — 적게 모아 100%를 만드는 꼼수를 막는다 */
+  var acc=Math.round((keyHit.length+decoyOut.length)/EV_POOL*100);
   var sel=state.evidenceSel||[];
   var selKey=0;
   sel.forEach(function(id){ if(KEY_EVIDENCE.indexOf(id)>=0) selKey++; });
-  return { adopted:adopted, keyAll:keyAll, decoyAll:decoyAll, keyCollected:keyCollected, keyHit:keyHit, keyMiss:keyMiss,
-    decoyCollected:decoyCollected, decoyOut:decoyOut, decoyIn:decoyIn, acc:acc, sel:sel, selKey:selKey };
+  return { adopted:adopted, keyAll:keyAll, decoyAll:decoyAll, neutralAll:neutralAll, keyCollected:keyCollected, keyHit:keyHit, keyMiss:keyMiss,
+    decoyCollected:decoyCollected, decoyOut:decoyOut, decoyIn:decoyIn, neutralSel:neutralSel, pool:EV_POOL, acc:acc, sel:sel, selKey:selKey };
 }
 function evidenceWord(acc){
-  if(acc>=90) return "증거 선별이 정확했습니다. 사건을 떠받치는 자료만 남기고 나머지는 걸러 냈습니다.";
-  if(acc>=70) return "핵심은 짚었습니다. 몇 개의 판단은 전말을 읽고 다시 다듬을 수 있습니다.";
-  if(acc>=50) return "절반은 정확했습니다. 사건과 무관한 자료도 증거함에 남아 있습니다.";
+  if(acc>=85) return "증거 선별이 정확했습니다. 사건을 떠받치는 자료만 남기고 나머지는 걸러 냈습니다.";
+  if(acc>=65) return "핵심은 짚었습니다. 몇 개의 판단은 전말을 읽고 다시 다듬을 수 있습니다.";
+  if(acc>=40) return "절반은 정확했습니다. 사건과 무관한 자료도 증거함에 남아 있습니다.";
   return "증거함이 사건과 어긋났습니다. 전말을 읽고 결정적 자료를 다시 골라 보세요.";
 }
 
@@ -2943,10 +3117,12 @@ function renderResult(root){
     '<div class="evmini">'+
       '<span>결정적 증거 '+ev.keyHit.length+'/'+ev.keyCollected+' 채택</span>'+
       '<span>함정 자료 '+ev.decoyOut.length+'/'+ev.decoyCollected+' 제외</span>'+
-      (ev.sel.length?'<span>제출한 증거 '+ev.sel.length+'개 중 '+ev.selKey+'개가 결정적</span>':'')+
+      '<span>참고 자료 '+ev.neutralSel.length+'개 (감점 없음)</span>'+
+      (ev.sel.length?'<span>제출 증거 '+ev.sel.length+'개 중 '+ev.selKey+'개가 결정적</span>':'')+
     '</div>'+
     (ev.keyMiss.length?'<p>증거함에 넣지 않은 결정적 자료 — '+ev.keyMiss.map(clueName).join(", ")+'</p>':'')+
     (ev.decoyIn.length?'<p>증거로 채택했지만 사건을 설명하지 않는 자료 — '+ev.decoyIn.map(clueName).join(", ")+'</p>':'')+
+    '<p style="margin-top:8px;color:#a99e8a">정확도 = (채택한 결정적 자료 + 제외한 함정 자료) ÷ 8. 자료 10개는 <b>결정적 6</b> · <b>함정 2</b> · <b>참고 2</b>로 나뉘고, 참고 자료는 채택하든 제외하든 점수에 들어가지 않습니다. 일부만 모아 놓고도 100%가 나오지 않도록 분모는 모은 개수가 아니라 8로 고정했습니다.</p>'+
     '</div>';
   h+='<p style="font-size:11px;color:var(--muted);margin:12px 0 13px;text-align:center">등급 기준 — S: 자료 9개 이상·모순 3개 이상·단번에 지목 / A: 자료 7개 이상·2회 이내 / B: 4회 이내 정답 / C: 그 외 정답<br>증거 선별 평가는 등급과 별도로 계산됩니다.</p>';
 
@@ -2955,32 +3131,33 @@ function renderResult(root){
     '<li><time>21:20</time><span class="ev">강태오, 비상열쇠로 서재 창문 걸쇠를 손본다. 21:40 제자리에 돌려놓는다.</span></li>'+
     '<li><time>22:16</time><span class="ev">문경수, 서재에서 3천만 원을 부탁했다가 거절당한다. 보리차 한 잔을 두고 22:30에 나온다.</span></li>'+
     '<li><time>22:27</time><span class="ev">서지안, “지금 서재로 내려갈게요” 문자를 남긴다. 계단에서 문경수와 마주친다.</span></li>'+
-    '<li><time>22:36</time><span class="ev">한도현, 편집자 백지훈과 통화. “다음 주에 다른 이름으로 넘깁니다.” 윤세라가 부엌에서 여자 목소리를 듣는다.</span></li>'+
-    '<li class="crit"><time>22:40</time><span class="ev">서지안의 타격. 탁상시계가 떨어져 23:10(실제 22:40)에 멈춘다. 윤세라가 위층에서 쿵 소리를 듣는다.</span></li>'+
-    '<li><time>22:41</time><span class="ev">한도현, 편집자에게 발신을 시도한다. 연결 0초. 휴대폰이 바닥으로 떨어진다.</span></li>'+
-    '<li><time>22:47</time><span class="ev">서지안, 세면대에서 손을 씻고 자기 잔을 둔 채 문을 닫고 나온다. 문은 닫히며 잠긴다.</span></li>'+
-    '<li><time>22:48</time><span class="ev">CCTV, 서지안이 계단참을 오른다. 오른쪽 소매가 젖어 있다.</span></li>'+
-    '<li><time>22:50</time><span class="ev">윤세라, 계단참에서 서지안과 마주친다. 22:52 부엌으로 내려간다.</span></li>'+
+    '<li><time>22:36</time><span class="ev">한도현, 편집자 백지훈과 통화. “다음 주에 다른 이름으로 넘깁니다.” 윤세라가 부엌에서 여자 목소리 ‘돌려주세요’를 두 번 듣고 22:38:10 계단으로 올라간다.</span></li>'+
+    '<li class="crit"><time>22:40</time><span class="ev">서지안의 타격. 탁상시계가 떨어져 23:10(실제 22:40)에 멈춘다. 윤세라가 위층에서 쿵 소리를 듣는다. 타격은 즉사가 아니었다.</span></li>'+
+    '<li><time>22:41</time><span class="ev">한도현, 정신이 들어 편집자에게 발신을 시도한다. 연결 0초. 휴대폰이 바닥으로 떨어진다. 이 무렵 숨이 멎는다.</span></li>'+
+    '<li><time>22:47</time><span class="ev">서지안, 세면대에서 손을 씻고 부지깽이를 닦아 책장 뒤로 밀어 넣은 뒤 자기 잔을 둔 채 문을 닫고 나온다. 문은 닫히며 잠긴다.</span></li>'+
+    '<li><time>22:48:05</time><span class="ev">CCTV, 서지안이 계단참을 오른다. 오른쪽 소매가 젖어 있다. 22:38:10부터 이 순간까지 계단참을 지난 사람은 그뿐이다.</span></li>'+
+    '<li><time>22:50:30</time><span class="ev">윤세라, 물을 가지러 내려가다 계단참에서 서지안과 스친다. 22:52 부엌 입구를 지난다.</span></li>'+
     '<li class="crit"><time>23:35</time><span class="ev">서재 문이 부서지고 시신이 발견된다. 모두가 23:10을 사망 시각으로 믿는다.</span></li>'+
   '</ul></div></details>';
 
   h+='<details class="rep"><summary>사건의 전말</summary><div class="repbody">'+
     '<p>서지안의 원고 「겨울의 문」은 3년이 걸린 소설이었다. 계약서 6조는 원고의 권리를 출판사에 두었다. 한도현은 그 원고를 다음 주, 다른 이름으로 출간할 참이었다. 22시 36분의 통화가 그것을 확정지었다.</p>'+
-    '<p>22시 27분, 서지안은 원고 봉투를 들고 서재로 내려갔다. 돌려 달라는 말은 계약서 6조로 잘렸다. 벽난로 옆 무쇠 부지깽이가 그 자리에 있었다. 22시 40분, 한 번의 타격이었다. 한도현은 책상 모서리를 붙잡다가 황동 탁상시계를 떨어뜨렸고, 시계는 23시 10분에서 멈췄다.</p>'+
+    '<p>22시 27분, 서지안은 원고 봉투를 들고 서재로 내려갔다. 돌려 달라는 말은 계약서 6조로 잘렸다. 벽난로 옆 무쇠 부지깽이가 그 자리에 있었다. 22시 40분, 한 번의 타격이었다. 한도현은 책상 모서리를 붙잡다가 황동 탁상시계를 떨어뜨렸고, 시계는 23시 10분에서 멈췄다. 그는 곧바로 죽지 않았다. 22시 41분, 바닥에서 정신이 든 그의 손이 편집자에게 전화를 걸었다가 끊겼다. 0초의 발신 기록이 그것을 남겼다.</p>'+
     '<p>그 시계는 주인이 밤 11시에 펜을 놓으려고 30분 빠르게 맞춰 둔 시계였다. 서지안은 그 습관을 알고 있었다. 22시 41분, 쓰러진 한도현의 손이 휴대폰을 눌렀다. 편집자에게 걸려다 끊긴 0초의 기록이 남았다.</p>'+
     '<p>서지안은 서재 옆 작은 세면대에서 손을 씻고, 부지깽이를 닦아 책장 뒤로 밀어 넣었다. 자기 탄산수 잔은 책상에 둔 채 나왔다. 문을 닫았다. 서재 문은 닫히면 잠기는 문이었다. 잠근 사람은 아무도 없었다. 22시 48분, 계단참의 카메라가 젖은 소매를 찍었다. 22시 50분, 물을 가지러 내려오던 윤세라와 마주쳤다.</p>'+
     '<p>한 시간 뒤, 문이 부서지고 사람들이 몰려들었다. 모두가 23시 10분을 사망 시각으로 믿었다. 시계가 그렇게 말하고 있었으니까.</p>'+
   '</div></details>';
 
   h+='<details class="rep"><summary>두 가지 트릭과 동기</summary><div class="repbody">'+
-    '<p><b>① 30분 빠른 시계.</b> 서재의 탁상시계는 피해자가 일찍 일을 접으려고 30분 앞서 맞춰 둔 시계였다. 쓰러지며 멈춘 23시 10분은 실제 22시 40분이다. 서랍의 수첩, 22시 41분의 발신 시도, 22시 40분의 쿵 소리가 모두 같은 시각을 가리킨다.</p>'+
+    '<p><b>① 30분 빠른 시계.</b> 서재의 탁상시계는 피해자가 일찍 일을 접으려고 30분 앞서 맞춰 둔 시계였다. 쓰러지며 멈춘 23시 10분은 실제 22시 40분이다. 서랍의 수첩, 22시 40분의 쿵 소리가 같은 시각을 가리킨다. 그리고 22시 41분의 0초 발신은 이 타격이 즉사가 아니었음을 보여 준다 — 피해자는 정신이 들어 전화를 걸었다가 쓰러졌다. 사망은 22시 41분과 서지안이 방을 나온 22시 47분 사이에 찾아왔다.</p>'+
     '<p><b>② 잠기지 않은 문.</b> 서재 문은 닫히면 자동으로 잠기는 스프링 락이었다. 열쇠는 안쪽 열쇠꽂이에 꽂혀 있었고, 범인은 문을 닫기만 하고 나왔다. 잠긴 서재는 밀실이 아니라, 아무도 잠그지 않은 방이었다.</p>'+
     '<p><b>③ 동기 — 계약서 6조.</b> 금고에는 현금 500만 원이 그대로였다. 없어진 것은 돈이 아니라 원고다. 3년 쓴 소설이 다음 주 다른 이름으로 나가게 된 그 한 줄이 사건의 시작이었다.</p>'+
     '<p>테라스의 발자국은 21시 5분 장작을 가져온 피해자의 것이고, CCTV 사각지대는 서재 문이 찍히지 않는 구조일 뿐이다. 둘 다 사건을 설명하는 결정적 열쇠는 아니었다.</p>'+
+    '<p><b>왜 서지안뿐인가.</b> 타격이 있은 22시 40분, 문경수는 22시 30분에 서재를 나온 뒤 거실 소파에 있었고(보리차 잔이 그 자리에 식어 있었다), 윤세라는 22시 38분부터 22시 50분까지 2층 자기 방에 있었다. 2층으로 오르내리는 길은 계단참 하나뿐인데, 카메라는 22:38:10부터 22:47:50까지 그 계단을 지난 사람을 한 명도 찍지 못했다. 사망 시각은 22:41~22:47 사이, 피해자가 혼자였던 그 방에서 마지막까지 있던 사람은 서지안 하나였다.</p>'+
   '</div></details>';
 
   h+='<details class="rep"><summary>네 사람의 거짓말</summary><div class="repbody"><div class="lies">'+
-    '<div class="lie"><b>윤세라 — “한 번도 내려가지 않았다”</b><span>22시 36분과 22시 52분, 두 번 부엌에 내려갔다. 유일한 상속인이라는 이유로 의심받는 것이 두려웠다. 그녀가 들은 쿵 소리와 계단참의 목격이 사건의 시간을 붙잡아 주었다.</span></div>'+
+    '<div class="lie"><b>윤세라 — “한 번도 내려가지 않았다”</b><span>22시 36분에 꿀차를 타러 내려갔다가 22시 38분에 올라갔고, 22시 50분에 물을 가지러 다시 내려갔다. 유일한 상속인이라는 이유로 의심받는 것이 두려웠다. 그녀가 들은 쿵 소리와 계단참의 목격이 사건의 시간을 붙잡아 주었다.</span></div>'+
     '<div class="lie"><b>강태오 — “열쇠함은 건드리지 않았다”</b><span>21시 20분 비상열쇠로 서재 창문 걸쇠를 손봤다. 허락 없이 손댄 것이 드러날까 숨겼다. 대신 그는 이 집의 문이 어떻게 잠기는지 알고 있었다.</span></div>'+
     '<div class="lie"><b>문경수 — “서재 근처에 가지 않았다”</b><span>22시 16분 3천만 원을 빌리러 갔다. 거절당한 사실이 창피했고, 돈 문제로 의심받는 것이 무서웠다. 나오는 길에 서지안의 원고 봉투를 보았다.</span></div>'+
     '<div class="lie"><b>서지안 — “22시 5분에 올라갔다”</b><span>22시 27분 내려가 22시 45분까지 서재에 있었다. 계약서 6조와 다른 이름으로 나갈 원고, 그리고 30분 빠른 시계. 그녀가 문을 닫고 나온 순간, 서재는 스스로 잠겼다.</span></div>'+
@@ -2997,20 +3174,115 @@ function renderResult(root){
   h+='<a class="storecard" href="'+STORE+'" target="_blank" rel="noopener"><span><b>이 사건이 재미있었다면 — 세픽기획 스토어</b>'+
     '<span>2027 만다라트 · 디지털 템플릿 · 무료 도구 모음</span></span><span class="arw" aria-hidden="true">→</span></a>';
 
-  h+='<div class="result-actions"><button class="btn" type="button" id="shareBtn">결과 공유하기</button>'+
+  h+='<div class="sharecard"><canvas id="shareCanvas" width="1080" height="1350" aria-label="추리 결과 카드"></canvas>'+
+    '<p>정답은 카드에 담지 않았습니다. 내가 채택하고 제외한 자료만 격자로 보입니다.</p></div>';
+
+  h+='<div class="result-actions"><button class="btn" type="button" id="shareBtn">카드 이미지 저장</button>'+
+    '<button class="btn" type="button" id="shareBtn2">공유하기</button>'+
+    '<button class="btn ghost" type="button" id="copyBtn">문구 복사</button>'+
     '<button class="btn ghost" type="button" id="noteBtn">수첩 다시 보기</button></div>';
 
   root.innerHTML=h;
+  drawShareCard();
   $("#noteBtn").addEventListener("click",openNotebook);
   $("#shareBtn").addEventListener("click",function(){
-    var p2=curP();
-    var txt="「눈 내린 청운산장 — 23시 10분의 잠긴 서재」 추리 등급 "+g+" · "+(p2?p2.name:"수사")+
-      " · 자료 "+clueCount()+"/"+CLUES.length+" · 모순 "+brokenCount()+"/4 · 증거 선별 "+ev.acc+"%\n"+SITE;
-    if(navigator.share){ navigator.share({title:"눈 내린 청운산장 — 추리 결과",text:txt}).catch(function(){}); return; }
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(txt).then(function(){ toast("결과를 복사했습니다"); },function(){ toast("복사할 수 없습니다"); });
-    } else toast("주소를 길게 눌러 복사해 주세요");
+    var cv=$("#shareCanvas");
+    if(!cv){ toast("카드를 만들 수 없습니다"); return; }
+    try{
+      var a=document.createElement("a");
+      a.download="sepik-cheongun-ep1-"+g+".png";
+      a.href=cv.toDataURL("image/png"); a.rel="noopener";
+      document.body.appendChild(a); a.click(); a.remove();
+      toast("결과 카드를 저장했습니다");
+    }catch(err){ toast("이 브라우저에서는 저장할 수 없습니다"); }
   });
+  $("#shareBtn2").addEventListener("click",function(){
+    var txt=shareText();
+    var cv=$("#shareCanvas");
+    function fallback(){
+      if(navigator.share){ navigator.share({title:"눈 내린 청운산장 — 추리 결과",text:txt}).catch(function(){}); return; }
+      copyShare(txt);
+    }
+    if(!cv || !navigator.canShare){ fallback(); return; }
+    try{
+      cv.toBlob(function(blob){
+        if(!blob){ fallback(); return; }
+        var f=new File([blob],"cheongun-ep1.png",{type:"image/png"});
+        if(navigator.canShare({files:[f]})){
+          navigator.share({title:"눈 내린 청운산장 — 추리 결과",text:txt,files:[f]}).catch(function(){ fallback(); });
+        } else fallback();
+      },"image/png");
+    }catch(e){ fallback(); }
+  });
+  $("#copyBtn").addEventListener("click",function(){ copyShare(shareText()); });
+}
+function shareText(){
+  var p=curP(), g=state.grade||"C", ev=evidenceReport();
+  var grid=CLUES.map(function(c){ return state.clues[c.id]?(isAdopted(c.id)?"🟩":isExcluded(c.id)?"⬛":"🟨"):"⬜"; }).join("");
+  return "「눈 내린 청운산장 — 23시 10분의 잠긴 서재」 추리 등급 "+g+" · "+(p?p.name:"수사")+
+    "\n자료 "+clueCount()+"/"+CLUES.length+" · 모순 "+brokenCount()+"/4 · 증거 선별 "+ev.acc+"%"+
+    "\n"+grid+"  (🟩채택 ⬛제외 🟨보류 ⬜미발견)"+
+    "\n너는 며칠 만에 풀까? 2화 「사라진 7번째 손님」도 준비 중 — "+SITE;
+}
+function copyShare(txt){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ toast("결과 문구를 복사했습니다"); },function(){ toast("복사할 수 없습니다"); });
+  } else toast("주소를 길게 눌러 복사해 주세요");
+}
+function drawShareCard(){
+  var cv=$("#shareCanvas"); if(!cv) return;
+  var W=1080,H=1350, c=cv.getContext("2d");
+  var p=curP(), g=state.grade||"C", ev=evidenceReport();
+  var grad=c.createLinearGradient(0,0,W*0.4,H);
+  grad.addColorStop(0,"#12203a"); grad.addColorStop(.55,"#0a121f"); grad.addColorStop(1,"#070b12");
+  c.fillStyle=grad; c.fillRect(0,0,W,H);
+  /* 눈 */
+  c.fillStyle="rgba(231,239,251,.13)";
+  for(var i=0;i<160;i++){ var sx=(i*167.3)%W, sy=(i*293.7)%H, s=(i%3)+1; c.fillRect(sx,sy,s,s); }
+  /* 테두리 */
+  c.strokeStyle="rgba(201,164,92,.5)"; c.lineWidth=3; c.strokeRect(34,34,W-68,H-68);
+  c.strokeStyle="rgba(201,164,92,.18)"; c.lineWidth=1; c.strokeRect(52,52,W-104,H-104);
+  c.textAlign="center";
+  c.fillStyle="#c9a45c"; c.font="600 26px system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif";
+  c.fillText("세픽기획 · 미니어처 미스터리 · EP.01", W/2, 130);
+  c.fillStyle="#f3e9d6"; c.font="700 58px 'Apple SD Gothic Neo',system-ui,sans-serif";
+  c.fillText("눈 내린 청운산장", W/2, 226);
+  c.fillStyle="#e7dac2"; c.font="400 34px 'Apple SD Gothic Neo',system-ui,sans-serif";
+  c.fillText("23시 10분의 잠긴 서재", W/2, 282);
+  /* 등급 */
+  c.fillStyle="rgba(201,164,92,.1)"; c.beginPath(); c.arc(W/2,530,190,0,7); c.fill();
+  c.fillStyle="#c9a45c"; c.font="700 240px Georgia,'Nanum Myeongjo',serif";
+  c.fillText(g, W/2, 618);
+  c.fillStyle="#8f98a8"; c.font="400 28px system-ui,sans-serif";
+  c.fillText("CASE CLOSED · 추리 등급", W/2, 700);
+  /* 지표 */
+  var stats=[[clueCount()+"/"+CLUES.length,"수집 자료"],[brokenCount()+"/4","깨뜨린 모순"],[ev.acc+"%","증거 선별"]];
+  stats.forEach(function(s,i){
+    var cx=W/2+(i-1)*280;
+    c.fillStyle="#f3e9d6"; c.font="700 54px system-ui,sans-serif"; c.fillText(s[0],cx,825);
+    c.fillStyle="#8f98a8"; c.font="400 24px system-ui,sans-serif"; c.fillText(s[1],cx,864);
+  });
+  /* 격자 */
+  var cell=64, gap=14, cols=5, gw=cols*cell+(cols-1)*gap, gx0=W/2-gw/2, gy=930;
+  CLUES.forEach(function(cl,i){
+    var r=Math.floor(i/cols), col=i%cols;
+    var x=gx0+col*(cell+gap), y=gy+r*(cell+gap);
+    var got=!!state.clues[cl.id], ad=isAdopted(cl.id), ex=isExcluded(cl.id);
+    c.fillStyle=ad?"#7fae94":ex?"#3a2f2a":got?"#c9a45c":"#1b2432";
+    c.globalAlpha=ad||got?1:.75; c.fillRect(x,y,cell,cell); c.globalAlpha=1;
+    c.strokeStyle="rgba(201,164,92,.35)"; c.lineWidth=1.5; c.strokeRect(x,y,cell,cell);
+    c.fillStyle=got||ad?"#0b1119":"#5c6675"; c.font="700 24px system-ui,sans-serif";
+    c.fillText(cl.no,x+cell/2,y+cell/2+9);
+  });
+  c.fillStyle="#8f98a8"; c.font="400 24px system-ui,sans-serif";
+  c.fillText("격자 = 채택(청) / 보류(금) / 제외(짙음) / 미발견 — 정답은 숨김", W/2, gy+2*(cell+gap)+40);
+  /* 역할 */
+  c.fillStyle="#e7dac2"; c.font="600 32px system-ui,sans-serif";
+  c.fillText((p?p.name:"수사")+" 역할로 해결", W/2, 1195);
+  c.fillStyle="#c9a45c"; c.font="600 30px system-ui,sans-serif";
+  c.fillText("너는 며칠 만에 풀까? → savejeongpick-boop.github.io/content-studio/mystery-ep1/", W/2, 1252);
+  c.fillStyle="#6f7787"; c.font="400 22px system-ui,sans-serif";
+  c.fillText("2화 · 사라진 7번째 손님 — 준비 중 · 100% 창작 사건 · 무료", W/2, 1296);
 }
 
 /* ── 초기화 ─────────────────────────────── */
@@ -3054,6 +3326,20 @@ function init(){
   $("#notebookBtn").addEventListener("click",openNotebook);
   $("#voiceBtn").addEventListener("click",toggleVoice);
   $("#startBtn").addEventListener("click",function(){ setTab("world"); });
+  $$("#dock .dk").forEach(function(b){
+    b.addEventListener("click",function(){
+      var k=b.getAttribute("data-dock");
+      if(k==="world"){ setTab("world"); return; }
+      if(k==="talk"){
+        setTab("world");
+        var t=$("#suspectStrip"); if(t && t.scrollIntoView) setTimeout(function(){ t.scrollIntoView({behavior:"smooth",block:"center"}); },120);
+        toast("용의자 카드를 눌러 1:1 심문을 시작하세요");
+        return;
+      }
+      if(k==="note"){ openNotebook(); return; }
+      if(k==="voice"){ toggleVoice(); syncDock(); }
+    });
+  });
   $("#gateStart").addEventListener("click",function(){ if(pendingPersona) applyPersona(pendingPersona); });
   $("#hintBtn").addEventListener("click",function(){
     world.hint=!world.hint; this.setAttribute("aria-pressed",world.hint?"true":"false");
