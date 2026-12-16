@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>세계여행 라이브 — 실제 날씨·시차로 떠나는 웹게임 | 세픽기획</title>
+<meta name="description" content="실제 세계 지도 위에서 현재 날씨와 시차를 그대로 반영해 떠나는 세계여행 웹게임. 16개 도시의 실시간 기온·습도·강수·풍속과 비행·기차 소요 시간, 시차 적응까지 무료로 체험하세요." />
+<link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/world-trip/" />
+<meta name="theme-color" content="#06101a" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="세픽기획 | Sepik Planning" />
+<meta property="og:title" content="세계여행 라이브 — 실제 날씨·시차로 떠나는 웹게임" />
+<meta property="og:description" content="지금 파리는 몇 도일까? 실제 현재 날씨와 시차를 그대로 반영한 16개 도시 세계여행 웹게임." />
+<meta property="og:url" content="https://savejeongpick-boop.github.io/content-studio/world-trip/" />
+<meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-tools.png" />
+<meta property="og:locale" content="ko_KR" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="../assets/icon-192.png" />
+<style>
+:root{
+  --bg:#06101a; --bg2:#0a1a28; --panel:#0d1e2e; --panel2:#12293c;
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.16);
+  --ink:#eaf3fb; --muted:#8fa8bd; --dim:#6c8296;
+  --gold:#ffcf6b; --gold2:#ffb03f; --teal:#43e2bd; --rose:#ff8080; --sky:#7fd0ff;
+  --shadow:0 18px 44px rgba(0,0,0,.45);
+  --r:20px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(1100px 560px at 18% -12%, #15345080 0%, transparent 62%),
+    radial-gradient(900px 520px at 104% -4%, #1d2b4d70 0%, transparent 58%),
+    radial-gradient(700px 400px at 50% 110%, #0e2b3a60 0%, transparent 60%),
+    var(--bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  line-height:1.45;
+}
+button{font-family:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* ---------- header ---------- */
+.top{
+  position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px max(14px,env(safe-area-inset-left)) 10px max(14px,env(safe-area-inset-right));
+  background:rgba(6,16,26,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:800;letter-spacing:-.02em;font-size:15px;min-width:0}
+.brand .mark{
+  width:28px;height:28px;flex:0 0 28px;border-radius:9px;display:grid;place-items:center;
+  background:linear-gradient(140deg,#ffe2a0,var(--gold) 45%,#ff9b3a);color:#2a1d02;font-weight:900;font-size:14px;
+  box-shadow:0 6px 16px rgba(255,178,63,.28);
+}
+.brand .sub{color:var(--muted);font-weight:600;font-size:12px;white-space:nowrap}
+.hud{display:flex;align-items:center;gap:7px}
+.pill{
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;
+  padding:6px 11px;font-size:12px;font-weight:700;color:var(--ink);
+}
+.pill b{color:var(--gold);font-variant-numeric:tabular-nums}
+.pill.mute{color:var(--muted);font-weight:600}
+.iconbtn{
+  background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;
+  padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;
+}
+.iconbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.1)}
+.iconbtn.on{border-color:var(--gold);color:var(--gold);background:rgba(255,207,107,.1)}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1240px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-left)) 40px max(14px,env(safe-area-inset-right))}
+.grid{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(350px,.88fr);gap:16px;align-items:start}
+@media(max-width:940px){.grid{grid-template-columns:1fr}}
+
+/* ---------- map ---------- */
+.mapcard{
+  position:relative;border-radius:var(--r);overflow:hidden;
+  border:1px solid var(--line);box-shadow:var(--shadow);
+  background:linear-gradient(180deg,#0a2136,#061726);
+}
+.mapbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(9,26,41,.6)}
+.mapbar .t{font-size:13px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:7px}
+.mapbar .t .dot-live{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 0 rgba(67,226,189,.6);animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(67,226,189,.55)}70%{box-shadow:0 0 0 9px rgba(67,226,189,0)}100%{box-shadow:0 0 0 0 rgba(67,226,189,0)}}
+.mapbar .hint{font-size:11px;color:var(--muted);font-weight:600}
+@media(max-width:520px){.mapbar .hint{display:none}}
+.stage{position:relative;width:100%;aspect-ratio:1000/622;touch-action:manipulation;--u:0.6px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ocean{fill:url(#oceanGrad)}
+.land{fill:url(#landGrad);stroke:rgba(126,190,225,.34);stroke-width:.6;stroke-linejoin:round}
+.grat{stroke:rgba(127,208,255,.07);stroke-width:.7;fill:none}
+.route{fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.route.air{stroke:rgba(127,208,255,.16);stroke-width:1;stroke-dasharray:3 5}
+.route.air.sel{stroke:rgba(255,207,107,.85);stroke-width:1.8;stroke-dasharray:none;filter:url(#glowGold)}
+.route.rail{stroke:rgba(67,226,189,.32);stroke-width:1.4;stroke-dasharray:6 4}
+.route.rail.sel{stroke:rgba(67,226,189,.95);stroke-width:2;filter:url(#glowTeal)}
+.route.done{stroke:rgba(255,207,107,.34);stroke-width:1.1;stroke-dasharray:none}
+.nightmask{pointer-events:none;mix-blend-mode:multiply;opacity:.92}
+
+.pins{position:absolute;inset:0;z-index:2}
+.pin{
+  position:absolute;transform:translate(-50%,-50%);
+  background:none;border:0;padding:0;cursor:pointer;
+  width:26px;height:26px;display:grid;place-items:center;
+}
+.pin .dot{
+  width:8px;height:8px;border-radius:50%;background:#9fd6f5;
+  box-shadow:0 0 0 3px rgba(120,200,240,.12),0 0 10px rgba(120,200,240,.5);
+  transition:.18s;
+}
+.pin .lab{
+  position:absolute;white-space:nowrap;font-size:11px;font-weight:700;color:#dcecf8;
+  text-shadow:0 1px 3px #04121d,0 0 6px #04121d;pointer-events:none;
+  transform:translateY(-50%);
+  letter-spacing:-.01em;
+}
+.pin[data-anchor="start"] .lab{transform:translateY(-50%)}
+.pin[data-anchor="end"] .lab{transform:translate(-100%,-50%)}
+.pin[data-anchor="middle"] .lab{transform:translate(-50%,-50%)}
+.pin .lab em{font-style:normal;color:#a8c9df;font-weight:600;margin-left:3px;font-size:10px}
+.pin:hover .dot{background:#fff;transform:scale(1.25)}
+.pin.is-home .dot{background:var(--teal);box-shadow:0 0 0 4px rgba(67,226,189,.16),0 0 14px rgba(67,226,189,.75)}
+.pin.is-active .dot{background:var(--gold);box-shadow:0 0 0 5px rgba(255,207,107,.18),0 0 16px rgba(255,207,107,.85);transform:scale(1.3)}
+.pin.is-active .lab{color:#fff}
+.pin.is-visited .dot{background:#ffe6ad}
+.pin .ring{position:absolute;inset:2px;border-radius:50%;border:1.5px solid rgba(255,207,107,.6);opacity:0;transition:.2s}
+.pin.is-visited .ring{opacity:1}
+.pin.is-active::after{
+  content:"";position:absolute;width:26px;height:26px;border-radius:50%;
+  border:1px solid rgba(255,207,107,.5);animation:ping 2.2s infinite;
+}
+@keyframes ping{0%{transform:scale(.5);opacity:.8}100%{transform:scale(1.6);opacity:0}}
+@media(max-width:620px){
+  .pin .lab{display:none}
+  .pin.is-active .lab,.pin.is-home .lab{display:block}
+  .pin{width:30px;height:30px}
+}
+
+.traveler{position:absolute;transform:translate(-50%,-50%);font-size:17px;line-height:1;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));display:none;z-index:3}
+.traveler.on{display:block}
+.mapfoot{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:8px 14px 10px;font-size:10.5px;color:var(--dim);border-top:1px solid var(--line);
+  background:rgba(9,26,41,.5);
+}
+.mapfoot .lg{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mapfoot .lg i{display:inline-flex;align-items:center;gap:5px;font-style:normal}
+.mapfoot .lg b{display:inline-block;width:16px;height:0;border-top:2px dashed rgba(127,208,255,.5)}
+.mapfoot .lg b.rail{border-top:2px dashed rgba(67,226,189,.6)}
+.mapfoot .lg b.done{border-top:2px solid rgba(255,207,107,.6)}
+
+/* world weather chips */
+.chips{display:flex;gap:7px;overflow-x:auto;padding:10px 12px;border-top:1px solid var(--line);background:rgba(7,22,36,.72);scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{height:0}
+.chip{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;scroll-snap-align:start;
+  background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:12px;
+  padding:6px 9px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s;
+}
+.chip:hover{background:rgba(255,255,255,.09)}
+.chip .fl{font-size:12px}
+.chip .tp{color:var(--sky);font-variant-numeric:tabular-nums}
+.chip .nm{font-weight:700}
+.chip.on{border-color:var(--gold);background:rgba(255,207,107,.12);color:#fff}
+.chip .we{font-size:12px}
+.chip.spin .tp{color:var(--dim)}
+
+/* ---------- panel ---------- */
+.panel{
+  border-radius:var(--r);overflow:hidden;border:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(18,41,60,.94),rgba(10,24,37,.96));
+  box-shadow:var(--shadow);
+}
+.scene-wrap{position:relative;height:136px;overflow:hidden;background:#0a1a2b}
+.scene-wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scene-wrap .grade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(10,24,37,.92) 100%)}
+.scene-cap{position:absolute;left:14px;right:14px;bottom:9px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.scene-cap .city{font-size:21px;font-weight:900;letter-spacing:-.02em;line-height:1.1}
+.scene-cap .city small{display:block;font-size:11px;font-weight:600;color:#c3d9e8;letter-spacing:0;opacity:.85}
+.scene-cap .temp{font-size:30px;font-weight:900;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.scene-cap .temp small{font-size:12px;font-weight:700;color:#cfe3f0;margin-left:2px}
+.badge{position:absolute;top:10px;left:12px;display:inline-flex;align-items:center;gap:5px;background:rgba(5,16,26,.55);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:800;backdrop-filter:blur(6px)}
+.badge.right{left:auto;right:12px}
+.badge .live{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:pulse 2.4s infinite}
+
+.pbody{padding:14px}
+.sect{margin-bottom:14px}
+.sect:last-child{margin-bottom:0}
+.sect-t{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px}
+.sect-t span{text-transform:none;letter-spacing:0;color:var(--dim);font-weight:600}
+
+.wxgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.wxcell{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:12px;padding:7px 9px;min-width:0}
+.wxcell .k{font-size:10px;color:var(--muted);font-weight:700;white-space:nowrap}
+.wxcell .v{font-size:14px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxcell .v small{font-size:10px;font-weight:700;color:var(--muted);margin-left:1px}
+
+.routebox{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
+.routebox .r1{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:800}
+.routebox .r1 .arrow{color:var(--dim);font-weight:700;font-size:12px}
+.routebox .r2{margin-top:6px;display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);font-weight:600}
+.routebox .r2 b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
+.modes{display:flex;gap:7px;margin-top:9px}
+.mode{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:11px;
+  padding:8px 6px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;
+}
+.mode small{display:block;font-size:10px;color:var(--muted);font-weight:600}
+.mode.on{border-color:var(--gold);background:rgba(255,207,107,.12);color:#fff}
+.mode.on small{color:#ffe6ad}
+
+.packitems{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.packitem{
+  border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:13px;
+  padding:9px 3px 8px;text-align:center;cursor:pointer;transition:.15s;font-size:11px;font-weight:700;line-height:1.2;
+}
+.packitem .ic{display:block;font-size:19px;margin-bottom:3px;line-height:1}
+.packitem:hover{background:rgba(255,255,255,.08)}
+.packitem.on{border-color:var(--gold);background:rgba(255,207,107,.14);box-shadow:0 0 0 1px rgba(255,207,107,.3) inset}
+.packnote{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.5;font-weight:600}
+
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  border-radius:14px;padding:13px 16px;font-size:15px;font-weight:900;letter-spacing:-.01em;
+  cursor:pointer;border:1px solid transparent;transition:.15s;
+}
+.btn.primary{background:linear-gradient(140deg,#ffe3a1,var(--gold) 42%,#ffab35);color:#2b1c00;box-shadow:0 10px 24px rgba(255,176,63,.26)}
+.btn.primary:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.btn.primary:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;transform:none}
+.btn.ghost{background:rgba(255,255,255,.05);border-color:var(--line2);color:var(--ink)}
+.btn.ghost:hover{background:rgba(255,255,255,.1)}
+.btn.small{padding:9px 12px;font-size:13px;border-radius:12px;width:auto}
+.btnrow{display:flex;gap:8px;margin-top:9px}
+.btnrow .btn{flex:1}
+
+.bar{position:relative;height:9px;border-radius:99px;background:rgba(255,255,255,.09);margin:14px 0 6px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,var(--teal),var(--gold));transition:width .3s linear}
+.bar .plane{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:17px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.55));transition:left .3s linear}
+.ticks{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+
+.kv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.08);font-size:12.5px}
+.kv:last-child{border-bottom:0}
+.kv .k{color:var(--muted);font-weight:700}
+.kv .v{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+
+.gauge{position:relative;height:12px;border-radius:99px;background:linear-gradient(90deg,rgba(67,226,189,.85),rgba(255,207,107,.9) 55%,rgba(255,128,128,.95));opacity:.9}
+.gauge .pinm{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #0a1a2b;transform:translate(-50%,-50%);transition:left .4s ease;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.gaugelabels{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-weight:700;margin-top:5px}
+
+.feedback{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.fb{display:flex;align-items:flex-start;gap:7px;font-size:12px;font-weight:600;line-height:1.45;background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:11px;padding:8px 10px}
+.fb .e{flex:0 0 auto;font-size:13px;line-height:1.3}
+.fb.good{border-color:rgba(67,226,189,.32);background:rgba(67,226,189,.07)}
+.fb.bad{border-color:rgba(255,128,128,.28);background:rgba(255,128,128,.06)}
+.fb small{display:block;color:var(--muted);font-weight:600;font-size:11px;margin-top:2px}
+
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.act{
+  display:flex;align-items:center;gap:8px;text-align:left;
+  border:1px solid var(--line);background:rgba(255,255,255,.045);border-radius:12px;
+  padding:9px 10px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;line-height:1.25;
+}
+.act .ic{font-size:17px;flex:0 0 auto}
+.act small{display:block;font-size:10px;font-weight:600;color:var(--muted)}
+.act:hover:not(:disabled){background:rgba(255,255,255,.1);border-color:var(--line2)}
+.act:disabled{opacity:.38;cursor:not-allowed}
+.act.done{border-color:rgba(67,226,189,.4);background:rgba(67,226,189,.1);opacity:1}
+
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);
+  background:rgba(10,24,37,.96);border:1px solid var(--line2);border-radius:12px;
+  padding:10px 14px;font-size:12.5px;font-weight:700;box-shadow:var(--shadow);
+  opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:min(92vw,420px);text-align:center;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.stampbig{
+  display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 2px;text-align:center;
+}
+.seal{
+  width:104px;height:104px;border-radius:50%;display:grid;place-items:center;text-align:center;line-height:1.15;
+  border:3px double var(--gold);color:#ffe6ad;background:radial-gradient(circle at 40% 30%,rgba(255,207,107,.28),rgba(255,207,107,.05) 70%);
+  font-weight:900;font-size:12px;letter-spacing:.02em;box-shadow:0 0 24px rgba(255,207,107,.24),inset 0 0 18px rgba(255,207,107,.14);
+  animation:stampin .5s cubic-bezier(.2,1.4,.4,1);
+}
+.seal b{display:block;font-size:13px;margin-bottom:2px}
+.seal small{display:block;font-size:9.5px;font-weight:700;opacity:.85}
+@keyframes stampin{0%{transform:scale(1.9) rotate(-12deg);opacity:0}60%{transform:scale(.94) rotate(3deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+
+/* ---------- passport / journal ---------- */
+.below{margin-top:16px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;align-items:start}
+@media(max-width:940px){.below{grid-template-columns:1fr}}
+.card{
+  border-radius:var(--r);border:1px solid var(--line);background:linear-gradient(180deg,rgba(16,37,55,.9),rgba(9,22,34,.94));
+  box-shadow:var(--shadow);overflow:hidden;
+}
+.card h2{margin:0;padding:13px 16px;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line)}
+.card h2 .meta{font-size:11px;color:var(--muted);font-weight:700}
+.card .inner{padding:14px 16px 16px}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:9px}
+.stamp{
+  aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;line-height:1.15;
+  border:1.5px dashed rgba(255,255,255,.16);color:var(--dim);font-size:10.5px;font-weight:800;
+  background:rgba(255,255,255,.02);padding:6px;transition:.2s;position:relative;
+}
+.stamp .f{font-size:15px;display:block;margin-bottom:1px;filter:grayscale(1);opacity:.45}
+.stamp .d{display:block;font-size:8.5px;font-weight:700;opacity:.7;margin-top:1px}
+.stamp.on{
+  border:2px solid var(--gold);border-style:solid;color:#ffe6ad;
+  background:radial-gradient(circle at 50% 35%,rgba(255,207,107,.24),rgba(255,207,107,.03) 72%);
+  box-shadow:0 0 16px rgba(255,207,107,.14);
+}
+.stamp.on .f{filter:none;opacity:1}
+.stamp .tw{position:absolute;top:-4px;right:-2px;font-size:10px}
+
+.log{list-style:none;margin:0;padding:0;max-height:280px;overflow-y:auto}
+.log li{display:flex;gap:9px;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.07);font-size:12px;line-height:1.5}
+.log li:last-child{border-bottom:0}
+.log .t{flex:0 0 62px;color:var(--dim);font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;padding-top:1px}
+.log .x{flex:1;min-width:0}
+.log .x b{font-weight:800}
+.log .x small{display:block;color:var(--muted);font-weight:600;font-size:11px}
+.log .e{flex:0 0 auto;font-size:14px;line-height:1.2}
+.empty{color:var(--dim);font-size:12px;font-weight:600;padding:6px 0}
+
+.gradebox{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:linear-gradient(100deg,rgba(255,207,107,.13),rgba(67,226,189,.07));border:1px solid rgba(255,207,107,.22);margin-bottom:12px}
+.gradebox .em{font-size:24px}
+.gradebox .g1{font-size:13px;font-weight:900}
+.gradebox .g2{font-size:11px;color:var(--muted);font-weight:700}
+
+.foot{max-width:1240px;margin:26px auto 0;padding:0 max(14px,env(safe-area-inset-left)) 30px;color:var(--dim);font-size:11px;line-height:1.7}
+.foot b{color:var(--muted)}
+.foot a{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.loading{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-weight:700}
+.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,.2);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+  *{animation-duration:.001s !important;transition-duration:.001s !important}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../">
+    <span class="mark">세</span>
+    <span>세계여행 라이브</span>
+    <span class="sub" id="brandSub">세픽기획</span>
+  </a>
+  <div class="hud">
+    <span class="pill" title="여행 점수"><span aria-hidden="true">⭐</span><b id="hudScore">0</b><span id="hudScoreUnit">점</span></span>
+    <span class="pill mute" title="도장"><span aria-hidden="true">🛂</span><b id="hudStamps">0</b>/16</span>
+    <button class="iconbtn" id="langBtn" type="button" aria-label="언어 전환">EN</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <section class="mapcard" aria-label="세계 지도">
+      <div class="mapbar">
+        <div class="t"><span class="dot-live" aria-hidden="true"></span><span id="mapTitle">실시간 세계 지도</span></div>
+        <div class="hint" id="mapHint">도시를 눌러 목적지를 고르세요</div>
+      </div>
+      <div class="stage" id="stage">
+        <svg id="mapSvg" viewBox="0 0 1000 622" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <defs>
+            <linearGradient id="oceanGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#0b2740"/>
+              <stop offset="1" stop-color="#05141f"/>
+            </linearGradient>
+            <linearGradient id="landGrad" x1="0" y1="0" x2="0.3" y2="1">
+              <stop offset="0" stop-color="#1d4763"/>
+              <stop offset="1" stop-color="#143350"/>
+            </linearGradient>
+            <filter id="glowGold" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="2.2" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="glowTeal" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="1.8" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect class="ocean" x="0" y="0" width="1000" height="622"/>
+          <g id="grat"></g>
+          <path class="land" id="landPath" d=""/>
+          <g id="routes"></g>
+          <g id="nightLayer"></g>
+        </svg>
+        <div class="pins" id="pins"></div>
+        <div class="traveler" id="traveler" aria-hidden="true">✈️</div>
+      </div>
+      <div class="chips" id="chips" aria-label="도시 날씨 목록"></div>
+      <div class="mapfoot">
+        <div class="lg">
+          <i><b></b><span id="lgAir">비행 항로</span></i>
+          <i><b class="rail"></b><span id="lgRail">기차 노선</span></i>
+          <i><b class="done"></b><span id="lgDone">지나온 길</span></i>
+        </div>
+        <div id="lgNote">밤 지역은 어둡게 표시</div>
+      </div>
+    </section>
+
+    <aside class="panel" id="panel" aria-live="polite">
+      <div id="panelInner"></div>
+    </aside>
+  </div>
+
+  <div class="below">
+    <section class="card" aria-label="여권">
+      <h2><span id="passTitle">🛂 내 여권</span><span class="meta" id="passMeta">0 / 16</span></h2>
+      <div class="inner">
+        <div class="gradebox" id="gradeBox"></div>
+        <div class="stamps" id="stamps"></div>
+      </div>
+    </section>
+    <section class="card" aria-label="여행 일지">
+      <h2><span id="logTitle">📔 여행 일지</span><span class="meta"><button class="iconbtn" id="resetBtn" type="button">초기화</button></span></h2>
+      <div class="inner">
+        <ul class="log" id="log"></ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<footer class="foot">
+  <p><b>데이터 출처</b> · 날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 실시간 현재 날씨(기온·습도·강수·강설·풍속·현지 시각). 화면의 날씨는 도시를 고를 때마다 실제로 다시 받아옵니다.</p>
+  <p><b>이동 시간</b> · 기차는 실제 운행 소요 시간(도쿄↔오사카 신칸센, 런던↔파리 유로스타, 파리↔취리히 TGV, 취리히↔로마), 비행은 주요 노선의 실제 운항 시간과 그 외 직선거리 기반 예상치입니다. 실제 항공편 스케줄·지연과는 다를 수 있습니다.</p>
+  <p><b>세이브</b> · 여권 도장과 여행 일지는 이 브라우저(localStorage)에만 저장되며 서버로 보내지 않습니다. 진행 중인 여행은 앱을 닫아도 이어집니다.</p>
+  <p>© 세픽기획 · <a href="../">홈으로</a> · <a href="../tools/">무료 도구</a></p>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ======================================================================
+   세계여행 라이브 · 세픽기획
+   - 실제 지도(내장 SVG) · Open-Meteo 실시간 날씨 · 실제 이동시간/시차
+   ====================================================================== */
+
+var W = 1000, H = 622, R = W / (2 * Math.PI), LAT_TOP = 82;
+var LAND = "M311.8 601.6L315.4 604.5L319.3 605.7L318.1 608.1L315.4 608.3L314.0 606.6L310.7 610.1L307.7 609.5L299.3 604.7L292.6 596.9L302.5 602.7L304.8 597.3L307.4 595.4L309.3 596.0L311.8 601.6ZM337.4 589.1L339.6 591.1L338.8 592.6L335.0 594.0L333.8 592.4L331.4 594.4L330.0 592.4L333.3 589.7L335.7 590.8L337.4 589.1ZM695.2 583.0L691.0 583.3L691.5 578.4L695.9 580.3L695.2 583.0ZM903.9 547.7L906.6 549.0L911.9 548.0L912.1 552.4L910.9 556.8L909.9 555.7L908.0 558.4L905.7 558.0L902.0 549.1L902.1 547.4L903.9 547.7ZM980.6 548.2L981.2 549.7L983.2 548.2L984.0 551.3L979.8 557.4L980.8 559.2L976.3 560.7L973.9 567.3L970.4 570.2L963.0 568.5L962.5 567.1L964.0 564.1L967.5 560.3L973.7 556.1L978.0 548.3L980.0 546.6L980.6 548.2ZM985.0 531.3L987.0 534.9L987.1 532.5L988.4 533.5L988.8 536.1L991.0 537.3L995.9 536.6L994.4 541.8L992.2 541.7L988.9 549.5L986.8 551.0L985.1 549.5L986.7 546.5L985.8 544.5L982.8 543.0L982.9 541.7L984.9 540.5L985.3 535.5L979.5 525.7L980.6 525.4L984.2 528.2L985.0 531.3ZM964.2 486.6L963.2 487.3L959.7 485.1L955.6 480.4L958.4 481.5L964.2 486.6ZM995.5 472.3L996.4 473.2L996.0 474.7L992.7 474.7L993.5 472.4L995.5 472.3ZM998.2 470.8L996.5 471.4L996.1 470.3L1000.0 468.6L1000.0 470.0L998.2 470.8ZM964.2 465.4L964.6 467.7L962.9 466.7L962.9 464.5L964.2 465.4ZM639.0 461.4L639.9 467.6L639.4 468.4L638.5 466.7L638.0 467.6L638.3 471.0L630.8 495.0L626.1 497.0L622.3 495.1L620.4 488.4L620.6 484.1L621.9 483.6L623.5 478.5L622.1 472.5L623.5 469.1L628.6 467.8L632.5 464.4L633.0 461.7L634.1 462.1L636.7 457.1L639.0 461.4ZM898.8 462.0L899.8 464.3L901.6 463.2L903.8 465.5L906.6 477.1L913.5 481.3L915.8 487.1L916.9 486.4L918.0 487.7L918.7 487.3L919.2 490.5L924.6 496.0L925.4 498.5L925.3 502.2L926.6 504.8L925.2 513.8L923.5 519.1L921.4 520.7L917.6 529.6L916.7 535.7L915.1 536.9L912.0 537.0L906.4 541.3L902.4 539.1L902.9 537.3L898.9 540.5L890.7 537.7L888.9 535.6L887.7 531.2L886.3 529.8L883.7 529.4L884.6 527.7L883.9 525.2L882.6 527.6L880.1 528.2L883.0 522.7L882.8 520.3L878.8 524.3L877.7 526.9L875.6 525.5L875.7 523.8L872.5 520.1L873.0 519.3L864.8 515.7L850.4 518.0L845.1 520.5L843.5 523.6L833.0 523.9L827.8 527.5L824.0 527.4L819.5 524.6L819.6 522.7L821.4 521.5L821.4 516.0L819.6 509.1L814.8 498.6L816.1 499.9L815.1 497.1L817.3 499.2L815.0 493.3L817.1 485.3L817.3 487.6L818.5 485.6L824.2 482.2L835.7 479.2L839.6 474.8L839.8 472.1L841.7 469.6L842.9 472.1L844.1 471.5L843.1 470.2L843.9 468.8L845.2 469.4L845.5 467.2L849.1 463.3L853.0 462.2L856.6 465.2L860.1 465.5L859.5 463.9L862.8 458.5L868.3 457.3L868.2 455.9L866.2 454.9L867.7 454.5L875.8 457.7L879.1 456.6L880.4 458.0L877.7 460.8L876.4 465.5L889.5 473.4L891.3 472.4L893.6 465.7L893.1 461.8L894.8 454.3L895.9 453.2L896.7 454.6L898.8 462.0ZM835.3 452.0L830.5 450.1L833.1 449.5L835.3 452.0ZM946.8 451.0L944.0 450.7L943.6 449.2L946.8 451.0ZM949.1 450.2L946.1 446.6L947.0 446.6L949.1 450.2ZM845.7 451.7L842.9 452.0L844.4 449.3L847.5 447.5L853.7 446.8L847.5 449.6L845.7 451.7ZM827.5 446.0L830.2 446.5L830.9 447.7L824.3 448.6L827.5 446.0ZM841.4 446.0L841.0 447.5L833.1 448.0L833.1 446.9L835.3 446.4L837.1 447.2L841.4 446.0ZM801.7 442.3L807.1 442.6L807.7 441.4L812.8 442.7L813.8 444.6L821.4 446.7L818.2 447.8L800.8 445.0L792.7 442.5L794.6 439.8L798.0 440.0L801.7 442.3ZM874.2 440.7L872.8 442.6L873.6 438.5L874.2 440.7ZM933.0 442.4L931.0 441.6L929.2 437.7L933.4 441.6L933.0 442.4ZM922.2 438.6L917.3 441.0L912.0 439.4L912.2 438.5L916.2 438.7L917.1 437.3L917.3 438.8L918.9 438.6L921.2 436.6L920.9 435.0L923.2 435.4L922.2 438.6ZM853.5 433.0L852.4 433.9L850.0 432.2L852.8 432.1L853.5 433.0ZM862.4 432.0L863.4 434.1L861.1 433.0L855.3 432.8L855.9 431.3L862.4 432.0ZM925.4 435.9L924.5 436.7L923.4 433.9L918.5 431.0L919.3 430.3L922.9 432.4L925.4 435.9ZM872.6 426.6L873.4 431.1L876.3 432.8L878.6 429.8L881.8 428.1L884.2 428.1L901.6 434.1L905.1 437.0L905.5 438.6L910.1 440.3L910.8 441.8L908.3 442.1L908.9 444.0L913.2 448.8L914.7 448.7L914.6 450.0L918.9 452.1L918.6 453.0L910.9 451.7L905.7 445.9L902.1 444.7L898.0 446.4L898.4 448.5L896.2 449.4L891.8 448.8L889.3 446.5L886.5 446.0L882.3 446.9L883.4 444.6L885.2 443.8L883.1 438.4L871.3 433.2L869.4 434.8L868.8 432.6L866.6 431.2L871.6 430.3L871.4 429.6L867.3 429.5L862.6 426.0L867.7 424.4L872.2 425.6L872.6 426.6ZM847.9 419.5L845.7 422.2L843.6 422.7L833.8 422.7L833.4 424.8L835.9 427.3L837.4 426.1L842.6 425.1L842.4 426.4L841.2 426.0L837.5 428.7L840.2 432.3L839.6 433.2L842.1 436.4L842.1 438.3L840.6 439.1L839.5 438.1L840.9 435.8L838.2 436.9L837.5 436.1L837.8 435.0L835.8 433.4L836.0 430.7L834.2 431.5L834.5 438.8L831.6 438.4L831.9 433.1L830.8 433.1L829.9 431.2L833.4 421.8L835.8 419.8L841.5 421.0L844.7 420.9L847.4 418.8L847.9 419.5ZM857.5 420.3L857.3 422.7L855.9 422.4L855.5 424.1L856.6 425.6L855.8 425.9L853.9 420.6L854.4 418.4L855.4 417.4L855.6 418.9L857.2 419.1L857.5 420.3ZM793.9 439.7L790.9 439.7L785.0 435.1L775.7 422.9L773.9 418.3L764.9 409.6L764.7 408.2L770.8 408.8L779.6 417.6L782.4 417.6L788.4 423.1L787.3 425.4L789.9 426.4L791.4 429.9L793.4 430.1L794.7 431.9L793.9 439.7ZM827.4 418.3L830.5 420.9L827.3 421.2L826.4 425.6L823.8 427.5L822.6 434.6L822.2 433.6L819.1 434.8L818.0 433.1L814.6 432.1L811.3 433.1L810.3 431.7L806.2 431.6L805.8 427.8L803.0 424.7L803.0 419.7L804.6 417.8L806.7 418.8L808.8 418.3L809.4 415.9L813.9 414.8L824.2 404.1L825.4 404.1L826.9 406.7L831.1 408.4L830.9 409.4L829.0 409.6L829.5 410.9L827.5 411.9L825.9 414.4L827.9 417.0L827.4 418.3ZM851.0 399.9L851.5 403.4L850.5 405.9L849.5 403.1L848.2 404.5L849.1 406.6L848.3 407.9L845.1 406.3L844.3 404.2L845.1 402.9L843.4 401.6L839.1 404.2L838.7 403.4L839.8 401.0L843.0 399.2L844.0 400.4L846.1 399.7L846.6 398.4L848.5 398.3L848.4 396.2L850.6 397.5L851.0 399.9ZM725.6 406.2L723.2 406.8L721.9 404.6L721.4 400.5L722.6 396.0L727.2 402.4L726.8 405.4L725.6 406.2ZM330.7 395.2L327.9 395.2L328.7 393.3L330.3 393.0L330.7 395.2ZM844.4 394.7L841.7 398.2L839.9 396.3L841.5 393.0L843.1 392.8L842.6 394.7L844.7 392.0L844.4 394.7ZM829.2 397.4L825.5 400.1L832.0 391.6L832.5 393.9L829.2 397.4ZM838.6 390.1L842.0 391.0L841.9 392.2L838.9 394.2L838.6 390.1ZM848.6 389.4L849.4 392.5L847.3 391.8L848.0 394.5L846.7 395.1L845.3 391.3L846.9 391.5L846.9 390.4L845.2 388.2L847.9 388.3L848.6 389.4ZM837.6 386.8L836.8 389.2L834.2 385.6L837.6 386.8ZM837.0 371.1L838.7 371.9L839.6 371.2L840.3 375.2L839.6 377.6L838.0 378.6L838.1 383.2L844.3 384.7L844.7 388.3L841.5 385.4L840.8 386.4L839.0 384.7L835.1 384.5L836.1 382.6L835.3 381.9L834.9 383.0L833.5 381.3L833.0 377.3L834.1 378.3L835.3 371.1L837.0 371.1ZM317.8 371.9L313.4 372.7L313.2 371.5L317.8 371.9ZM286.4 372.9L282.4 371.9L286.4 371.4L288.3 372.9L286.4 372.9ZM298.4 367.1L305.7 367.7L310.2 370.8L309.2 372.0L303.7 371.3L301.7 373.7L299.0 371.9L294.7 372.5L293.2 371.6L293.4 370.6L299.1 370.6L297.8 368.2L296.1 367.7L298.4 367.1ZM806.5 370.6L804.1 372.0L801.8 371.1L801.7 368.5L803.1 367.2L807.7 366.5L808.4 367.6L806.5 370.6ZM67.9 369.4L66.8 369.5L67.1 365.9L70.0 368.1L67.9 369.4ZM278.7 358.4L279.8 359.5L282.4 359.2L287.4 363.1L290.0 363.7L289.8 364.5L293.9 365.8L293.6 366.5L284.0 367.1L285.9 365.5L283.0 364.5L281.3 361.9L272.7 360.2L271.8 359.6L272.8 358.8L270.1 358.7L266.5 361.0L264.0 361.0L267.3 358.4L271.5 357.2L278.7 358.4ZM284.6 355.4L282.2 352.9L282.8 351.0L283.6 351.1L284.6 355.4ZM836.6 358.4L835.4 360.8L833.6 356.0L837.5 350.7L838.8 351.6L836.6 358.4ZM283.8 346.8L280.8 347.3L280.6 346.1L283.8 346.0L283.8 346.8ZM874.0 322.4L874.4 323.5L872.8 325.5L871.6 324.5L869.5 327.2L867.7 326.2L869.2 322.7L870.8 323.1L872.0 321.6L874.0 322.4ZM596.0 317.2L594.2 318.7L594.5 319.6L591.6 320.9L589.6 319.1L596.0 317.2ZM565.8 317.1L567.4 318.2L573.0 318.5L572.7 319.5L568.7 319.8L565.3 318.5L565.8 317.1ZM543.1 308.3L541.9 313.9L534.5 310.5L534.9 308.7L543.1 308.3ZM525.6 297.6L527.2 300.2L526.9 304.9L524.5 305.9L523.4 305.0L522.7 298.5L525.6 297.6ZM891.6 312.1L891.0 316.6L889.6 319.0L886.0 320.6L881.2 320.8L877.2 324.7L875.3 323.4L875.2 320.9L863.9 323.3L866.7 325.7L864.8 331.3L863.0 332.7L861.7 331.4L862.4 328.4L859.5 325.2L862.1 324.2L868.4 318.0L873.9 317.0L876.9 317.7L879.8 311.6L881.6 313.2L887.3 308.4L889.0 304.0L888.6 299.9L889.7 297.6L892.7 296.9L894.2 302.0L894.1 304.9L891.6 308.5L891.6 312.1ZM526.6 294.0L525.6 296.9L524.4 296.2L523.7 293.7L526.1 290.8L526.6 294.0ZM899.8 286.3L901.7 287.2L903.7 285.5L904.3 289.9L900.2 290.9L897.7 294.6L893.4 292.1L891.9 296.2L888.8 296.2L888.4 292.5L889.8 289.6L892.7 289.4L894.4 280.9L899.8 286.3ZM323.2 277.0L327.7 277.4L325.3 279.3L321.8 277.6L321.1 276.2L322.2 275.0L323.2 277.0ZM328.3 266.4L323.4 265.1L320.8 263.1L325.4 263.8L328.3 266.4ZM156.9 268.9L155.5 269.5L151.0 267.6L147.1 263.3L144.3 262.6L143.4 259.2L150.7 261.3L156.9 268.9ZM344.1 259.6L342.2 263.4L344.0 261.9L345.9 262.8L344.9 264.3L351.5 265.8L350.6 268.9L352.5 268.1L353.8 272.9L352.6 276.5L349.5 275.9L350.1 272.6L349.3 272.0L346.1 275.6L344.5 275.5L346.4 273.5L343.7 272.5L335.4 272.7L334.9 271.4L336.7 270.0L335.5 268.8L337.8 266.3L340.7 259.4L344.8 255.4L346.1 255.6L344.1 259.6ZM131.4 244.3L134.0 243.9L133.2 249.2L135.6 252.9L134.5 252.9L130.4 247.2L130.1 243.7L131.4 244.3ZM899.0 259.3L901.8 266.9L897.7 265.5L896.0 271.6L898.7 275.8L898.6 278.6L896.5 276.2L894.7 279.3L894.9 258.4L893.3 254.0L893.6 247.8L896.1 245.6L895.0 243.4L896.3 242.7L899.0 259.3ZM481.1 252.5L476.2 255.2L472.3 254.5L474.5 249.8L473.1 245.0L479.0 239.1L481.3 238.9L484.3 241.8L482.8 245.1L483.2 248.4L481.1 252.5ZM535.3 236.7L533.6 240.7L530.7 237.9L530.3 235.9L534.4 234.2L535.3 236.7ZM75.0 229.2L72.2 231.1L70.4 227.4L74.4 224.8L76.2 225.1L77.4 226.7L75.0 229.2ZM491.7 221.2L488.7 226.9L494.6 226.2L493.8 230.4L491.3 234.9L494.2 235.2L496.9 241.5L498.8 242.3L501.3 249.5L504.7 250.4L504.3 253.3L502.9 254.6L504.0 256.9L501.5 259.2L493.1 260.4L491.8 259.5L490.0 261.6L487.4 261.1L485.4 262.7L484.0 261.9L488.0 257.2L490.5 256.3L486.2 255.5L485.4 253.8L488.3 252.4L486.7 249.9L487.3 246.9L491.4 247.3L491.8 244.6L489.9 241.6L486.5 240.7L485.9 239.4L486.9 237.2L486.0 235.9L484.5 238.2L484.3 233.4L482.9 230.9L483.9 225.5L486.1 221.3L491.7 221.2ZM40.1 214.3L38.4 215.2L34.8 212.6L37.6 211.7L39.8 212.2L40.1 214.3ZM279.8 201.4L278.7 204.5L277.5 204.0L276.8 202.2L278.0 200.0L279.8 201.4ZM272.5 198.1L269.3 201.4L267.3 201.3L266.7 199.6L268.7 196.8L272.6 196.9L272.5 198.1ZM23.0 191.5L24.7 192.7L26.4 192.0L31.2 195.2L29.1 196.5L25.9 194.0L23.5 194.4L23.0 191.5ZM263.4 179.3L264.0 182.2L265.4 181.2L273.2 187.2L273.5 190.2L275.5 189.7L277.5 191.8L275.0 193.8L270.7 192.3L269.1 189.4L262.4 196.0L261.5 192.4L257.7 193.0L260.1 189.9L261.4 178.7L263.4 179.3ZM459.7 173.8L459.1 178.2L462.2 182.8L458.6 187.8L448.2 193.3L436.8 190.3L439.5 187.5L433.5 184.4L438.4 183.1L438.3 181.1L432.4 179.6L434.3 175.1L438.5 174.1L442.8 178.8L447.1 175.0L450.6 177.0L455.1 173.3L459.7 173.8ZM289.3 168.9L286.1 169.3L285.5 165.7L286.6 161.6L289.2 160.6L291.3 162.6L291.4 165.8L289.3 168.9ZM13.8 172.9L15.7 174.6L15.1 169.5L22.6 170.6L28.1 177.1L25.3 180.0L20.7 180.7L20.7 187.2L19.6 188.5L17.0 188.3L11.2 184.1L10.5 181.3L7.7 180.2L4.6 181.1L3.0 178.7L3.6 176.2L0.3 177.8L1.6 181.0L0.0 183.8L0.0 155.4L14.1 168.5L13.8 172.9ZM234.3 154.3L232.6 157.0L228.8 154.7L226.6 155.5L222.8 152.0L227.2 146.0L231.8 149.8L234.3 154.3ZM1000.0 140.3L997.0 140.7L996.5 138.0L1000.0 134.4L1000.0 140.3ZM3.6 139.8L0.0 140.3L0.4 134.1L2.7 134.1L6.7 136.6L3.6 139.8ZM248.5 151.2L248.5 159.2L252.2 153.1L255.5 158.1L254.7 163.7L257.4 168.6L262.3 156.8L262.4 148.2L270.5 150.0L274.2 153.9L274.4 157.7L272.3 161.7L274.3 165.7L273.9 169.2L268.5 174.1L264.6 175.2L261.8 173.1L257.4 185.1L254.2 189.5L250.2 189.9L248.0 192.5L247.9 196.6L244.6 197.3L241.2 202.2L238.2 208.7L237.0 219.5L241.1 220.4L243.6 229.3L247.5 228.3L252.7 230.5L257.4 234.8L263.9 238.2L271.5 239.0L271.9 247.9L273.9 253.0L278.0 257.3L280.2 255.8L281.7 251.2L280.2 243.8L278.3 241.3L282.7 239.0L287.4 232.1L285.3 224.3L281.9 220.3L285.2 214.6L283.0 200.4L285.0 199.0L292.6 201.3L294.9 199.7L300.9 205.1L301.7 207.4L306.7 207.8L307.5 219.5L310.1 220.3L312.1 223.5L316.1 220.5L320.6 211.9L329.5 229.9L328.3 233.1L334.5 238.7L340.7 241.5L341.8 245.5L344.0 246.1L345.1 247.9L345.3 253.1L341.3 256.3L336.7 257.9L333.2 261.5L315.6 261.6L313.2 264.6L309.7 266.5L302.5 275.9L304.8 275.2L309.3 269.8L315.1 266.3L319.3 265.8L321.7 267.9L319.1 270.7L320.9 278.2L324.5 280.2L329.1 279.6L331.9 275.1L332.1 278.0L333.9 279.5L321.5 286.0L318.4 288.8L316.3 288.5L316.2 285.2L321.0 282.0L313.5 282.6L314.0 283.9L305.2 288.2L303.6 290.7L303.3 293.4L304.2 295.3L305.3 295.4L305.0 294.1L305.9 294.9L305.7 296.0L295.2 298.6L300.2 298.6L294.6 299.2L293.9 303.0L291.9 305.8L290.2 303.8L291.5 307.7L289.1 311.9L289.7 309.4L288.2 308.0L287.9 305.0L288.0 308.8L286.2 308.3L288.1 309.4L289.6 317.6L287.9 320.1L280.4 324.6L274.1 331.3L274.1 335.9L277.6 345.8L276.7 351.0L274.5 351.0L273.0 349.0L269.8 342.7L269.6 338.8L266.4 335.7L263.6 337.1L260.0 334.7L252.3 335.0L251.1 335.4L252.2 338.2L249.6 338.8L247.6 338.7L245.5 337.0L239.3 336.9L231.7 341.4L229.5 344.3L230.2 349.0L228.1 359.4L230.0 364.8L233.6 370.1L237.7 372.1L247.9 368.8L249.2 363.7L258.2 362.1L258.8 364.2L256.6 367.7L256.0 371.8L254.7 371.1L254.6 376.8L253.0 378.7L263.9 378.4L268.3 380.5L268.9 383.2L267.2 392.4L271.6 398.3L275.1 398.7L279.0 396.6L286.6 399.3L289.8 397.0L290.3 393.7L291.9 392.4L296.1 392.0L300.7 388.6L302.4 389.5L301.8 391.1L300.1 391.5L301.0 394.2L299.8 395.9L300.8 398.1L302.0 397.9L302.7 395.9L301.7 392.7L305.1 391.6L304.7 390.3L305.7 389.4L306.7 391.4L308.7 391.4L310.6 393.9L316.0 393.6L319.7 395.3L321.3 393.7L328.1 393.5L325.7 394.3L326.7 395.6L331.0 397.2L331.5 399.5L335.8 401.1L337.6 404.4L341.3 406.8L350.1 407.4L357.5 411.7L359.7 418.1L361.2 418.6L361.3 420.5L359.2 422.8L360.0 423.6L364.9 424.1L365.0 426.8L367.2 425.0L375.3 427.7L376.6 429.3L376.2 430.9L379.4 430.0L388.9 431.4L396.6 436.8L401.1 437.7L403.5 443.9L402.4 448.5L392.6 460.0L390.9 473.9L386.3 485.9L384.0 487.2L383.4 489.0L376.0 490.1L367.6 494.8L365.3 497.9L364.2 506.6L359.2 514.0L354.8 518.1L350.5 525.3L347.4 527.1L343.8 526.8L339.4 525.5L337.7 523.6L337.5 525.4L341.0 528.3L340.7 530.6L342.4 532.1L339.6 538.3L335.5 540.2L326.8 540.6L327.4 547.3L322.9 549.1L320.2 547.7L319.1 548.7L319.5 552.4L321.4 553.5L322.9 552.3L323.7 554.3L318.9 557.8L317.9 563.8L315.3 563.8L313.1 565.9L312.3 568.8L315.0 571.8L317.7 572.6L316.7 576.3L313.4 578.7L311.6 583.7L307.9 587.4L308.8 592.1L310.7 594.7L307.1 594.4L303.2 597.2L302.8 601.5L298.5 600.1L291.8 594.3L290.0 578.6L291.2 574.6L294.1 571.4L289.9 570.2L292.5 566.7L293.5 560.2L296.6 561.5L298.0 553.6L296.1 552.6L295.3 557.3L293.5 556.8L295.3 544.6L296.6 542.1L295.6 534.7L296.8 534.6L301.6 518.7L301.4 507.2L303.0 503.3L305.1 479.4L304.5 475.3L301.7 473.6L301.5 472.4L288.9 464.5L288.2 461.4L278.4 443.4L274.3 440.5L275.2 439.2L273.9 436.6L278.4 430.8L277.8 429.6L276.8 430.9L275.1 429.6L275.2 426.3L276.2 425.9L277.5 421.3L281.0 419.6L282.1 416.1L283.5 415.9L285.8 412.7L284.7 412.0L284.8 404.8L282.7 402.5L282.8 400.2L279.0 398.5L276.4 400.9L277.8 402.4L275.3 403.3L274.8 401.6L268.0 399.9L267.7 398.2L264.0 395.2L263.6 396.7L262.1 395.7L261.9 392.4L256.5 387.2L257.5 387.0L257.0 386.1L254.2 386.5L246.6 384.3L237.0 377.8L231.8 379.4L212.5 371.7L207.0 366.8L206.3 365.4L207.2 365.1L207.6 362.5L205.5 358.4L198.9 351.1L196.5 349.9L196.4 347.2L188.3 339.3L185.7 332.2L183.7 330.9L181.2 330.1L181.5 335.5L190.0 346.5L192.6 353.8L194.0 353.9L196.1 356.6L194.4 358.3L193.6 356.4L188.4 352.4L188.1 348.5L180.4 343.2L181.7 343.1L182.9 340.5L179.1 337.4L174.2 326.0L170.8 322.8L164.9 320.8L154.4 300.8L155.0 294.6L154.1 291.7L155.8 281.1L153.6 270.2L154.0 269.4L158.0 270.8L159.5 274.7L160.2 273.7L158.8 266.8L151.0 260.7L146.0 258.9L144.5 255.0L144.9 252.2L141.3 250.3L140.8 246.5L137.5 243.1L137.4 240.7L133.4 237.3L132.6 232.9L129.1 228.8L127.6 223.9L120.5 223.5L117.2 222.0L111.5 216.3L104.0 213.3L100.1 213.8L91.3 208.8L88.3 210.0L88.8 213.9L78.6 218.4L78.2 215.2L79.4 209.7L82.4 208.0L81.6 206.5L72.2 217.4L74.2 220.0L71.6 223.8L65.8 227.6L65.1 229.9L60.8 232.5L59.9 234.8L42.3 242.6L41.8 241.8L50.5 235.3L54.0 234.8L59.2 229.7L61.9 226.8L63.8 219.7L60.6 221.3L59.7 220.4L58.2 222.4L56.4 219.6L55.6 221.6L54.6 218.9L51.8 221.0L50.1 221.0L50.3 215.8L48.6 213.9L44.9 214.9L40.7 211.0L40.7 207.7L38.6 205.3L39.6 201.9L42.9 195.4L45.1 195.0L47.0 196.0L49.3 193.0L51.3 193.5L53.4 191.6L52.9 188.7L51.3 187.5L53.4 185.0L48.7 186.5L47.9 187.9L45.7 186.5L41.8 187.2L37.7 185.7L33.0 179.2L43.1 173.0L45.4 173.0L45.0 176.4L50.9 176.1L48.6 171.8L45.2 169.1L40.6 162.4L36.8 160.0L38.3 156.0L43.2 155.8L46.8 152.2L47.4 148.3L50.3 144.5L58.2 139.8L60.8 140.4L65.1 135.8L69.3 137.6L71.3 141.4L72.5 139.8L77.2 140.3L77.0 142.3L81.3 143.7L84.1 142.8L97.4 147.3L101.1 146.0L113.6 151.4L117.9 155.2L120.8 155.9L126.6 150.2L130.8 151.2L134.9 147.7L139.5 145.6L141.4 149.0L143.4 147.1L144.1 143.2L146.0 144.1L150.7 151.4L154.4 145.9L154.8 152.0L158.2 150.7L159.2 148.4L162.6 148.8L166.8 152.2L173.3 155.0L177.1 156.4L179.9 155.9L183.6 159.7L179.7 163.4L184.7 165.0L192.2 164.1L194.6 162.9L197.6 167.2L200.6 163.5L197.7 160.4L199.5 157.8L205.1 156.7L210.2 162.6L213.3 162.0L218.2 165.3L226.5 164.3L226.2 159.7L228.7 158.4L233.0 160.9L233.0 167.9L234.8 162.0L237.0 162.2L238.2 154.6L232.0 146.5L232.2 137.2L235.5 130.8L239.2 132.3L242.0 136.1L245.8 145.6L243.3 149.6L248.5 151.2ZM182.9 119.7L181.5 124.1L187.7 121.3L191.5 126.0L194.7 121.3L197.2 124.3L199.5 133.2L200.9 129.5L198.9 120.0L201.3 118.6L204.1 120.2L207.2 124.0L209.8 138.9L219.5 147.0L219.2 150.5L214.6 151.2L216.4 154.2L215.5 157.0L205.7 153.7L197.2 156.8L185.2 158.7L183.7 155.1L179.9 153.0L177.5 153.8L174.1 147.5L180.2 145.3L184.1 145.6L187.7 144.2L182.4 142.3L172.5 142.8L171.0 139.7L177.5 136.2L173.2 136.3L168.3 134.0L172.6 123.7L180.0 117.9L182.9 119.7ZM209.7 116.8L207.3 123.1L202.9 116.5L203.9 115.1L207.6 114.7L209.7 116.8ZM287.9 119.9L288.2 122.5L282.2 122.0L279.2 123.3L275.3 117.7L275.5 114.2L276.8 113.5L283.2 114.6L287.9 119.9ZM259.5 119.4L261.7 125.2L264.3 117.6L271.3 113.6L276.1 123.6L275.7 129.6L281.2 126.9L283.8 123.2L293.8 132.2L294.2 136.0L299.3 134.1L302.2 139.6L308.9 142.9L311.3 146.2L314.0 153.7L308.9 157.3L315.4 162.2L319.8 163.8L323.8 170.5L328.2 171.0L327.3 175.8L322.4 183.6L319.0 180.8L314.7 174.3L311.1 175.1L310.7 179.0L318.6 187.7L320.4 193.9L319.4 198.3L308.9 191.7L315.8 200.7L316.2 202.7L308.7 200.4L302.7 196.9L299.3 193.9L300.3 192.1L292.1 185.7L292.2 187.6L284.1 188.6L281.8 186.4L283.6 181.6L294.6 180.6L293.6 178.2L298.2 167.9L297.4 164.7L296.4 162.2L292.1 158.6L286.5 155.9L288.3 154.0L285.3 149.1L282.9 148.6L280.7 145.8L279.2 148.2L274.2 149.3L264.0 147.5L253.7 143.8L251.4 140.9L254.3 137.0L250.3 137.0L249.4 128.0L251.6 119.6L254.4 115.7L261.6 113.1L259.5 119.4ZM221.2 112.7L224.5 114.8L229.5 113.5L230.2 116.4L227.6 121.0L231.8 125.0L231.3 133.2L226.8 136.5L224.1 135.8L222.2 132.5L215.3 125.5L215.3 122.5L221.0 123.7L217.9 117.4L221.2 112.7ZM898.9 118.9L888.5 117.3L891.1 113.4L894.6 112.5L898.6 116.3L898.9 118.9ZM241.1 123.0L238.1 129.9L235.0 129.6L233.3 116.7L234.7 112.5L237.5 109.7L243.3 110.1L248.6 112.5L244.4 121.2L241.1 123.0ZM165.4 135.4L158.1 139.7L156.6 136.0L150.2 131.3L155.7 114.3L153.0 108.1L162.4 106.5L166.4 108.6L173.5 109.2L179.1 116.3L168.8 125.4L165.4 131.7L165.4 135.4ZM918.7 99.8L915.5 104.0L911.0 103.1L905.9 98.8L906.6 95.3L918.7 99.8ZM240.0 100.9L238.5 105.0L234.4 104.2L231.1 101.5L232.5 96.6L236.5 93.6L240.0 100.9ZM903.0 94.5L900.8 102.6L890.6 102.3L886.0 104.8L880.5 97.9L882.0 90.2L885.6 88.0L893.0 88.5L903.0 94.5ZM226.4 81.1L228.5 86.6L227.3 100.7L222.8 101.8L219.8 100.1L219.8 93.7L215.3 94.5L215.1 85.7L218.1 86.1L222.3 82.0L226.2 82.7L226.4 81.1ZM199.4 87.3L200.5 91.4L203.0 89.5L205.9 90.0L206.4 95.5L204.7 100.6L195.3 102.3L188.3 106.8L184.0 107.1L183.7 103.7L189.5 98.9L176.9 100.2L173.0 98.3L176.8 87.3L179.4 84.0L187.2 88.0L192.2 94.7L197.0 95.5L193.1 84.6L195.6 80.2L198.5 81.6L199.4 87.3ZM659.8 141.2L658.2 142.0L649.1 140.9L648.4 137.1L643.3 134.8L642.9 130.0L645.8 128.0L645.7 123.0L651.2 114.8L648.6 113.6L655.3 104.7L654.5 99.8L669.9 86.7L679.2 84.5L683.9 80.0L689.3 78.4L691.3 83.2L689.4 86.9L671.1 97.9L662.4 108.0L653.9 126.8L654.5 134.2L659.8 141.2ZM237.0 76.5L240.1 80.4L245.5 80.4L247.9 84.4L247.3 88.7L252.3 94.0L260.1 95.4L264.5 93.0L270.1 92.1L274.6 92.9L277.6 97.0L278.2 101.5L276.5 104.3L272.4 106.6L268.8 105.3L255.1 107.1L243.3 102.4L242.0 90.9L239.2 85.9L233.4 84.5L230.2 80.7L231.3 75.7L237.0 76.5ZM177.2 69.5L176.8 79.2L174.7 83.4L172.1 84.0L166.9 89.0L162.5 90.7L158.7 88.3L169.2 71.2L173.4 71.4L177.2 69.5ZM797.1 78.0L797.9 84.0L800.4 81.1L808.5 81.2L814.8 87.0L817.0 91.3L816.3 97.1L806.0 106.2L803.9 109.3L811.4 113.2L813.9 111.3L815.4 117.7L816.6 115.1L821.0 113.6L829.9 115.2L830.6 119.7L842.2 121.2L842.4 113.7L848.3 115.5L852.7 115.4L857.2 120.5L858.5 126.5L856.8 130.3L860.3 137.2L864.7 140.7L867.4 131.6L871.8 135.5L876.6 133.2L881.9 135.9L884.0 133.4L888.5 134.7L886.5 126.3L890.2 122.3L915.3 128.3L917.6 133.6L924.9 140.2L936.1 138.6L941.7 140.0L944.0 143.5L943.6 149.4L947.1 151.7L950.8 150.1L955.7 149.9L960.9 151.4L966.2 150.6L971.0 157.5L974.5 155.0L972.2 150.0L973.5 146.4L982.3 148.7L988.1 148.2L996.1 152.0L1000.0 155.4L1000.0 183.8L996.4 186.7L992.8 186.2L998.3 196.4L997.9 200.5L992.7 199.2L982.4 204.4L974.2 211.9L973.1 214.5L969.2 210.6L961.9 215.0L960.7 212.9L958.0 215.3L954.3 214.5L953.4 218.1L950.0 223.3L950.1 225.4L953.3 226.6L952.9 234.0L950.4 234.2L949.2 238.3L950.3 240.4L945.5 242.8L944.5 248.2L940.4 249.3L939.5 254.0L935.5 258.1L931.8 237.8L933.1 230.9L935.4 227.9L935.6 225.5L939.9 224.3L949.6 211.9L954.6 207.3L956.9 199.0L953.5 199.6L951.8 204.4L944.8 210.8L942.5 203.7L935.3 205.7L928.4 215.1L930.7 218.5L920.2 220.5L920.4 216.5L916.1 215.7L912.6 218.4L904.1 217.5L895.0 219.1L875.4 241.0L879.7 241.6L881.1 244.6L883.8 245.6L885.6 243.3L888.6 243.6L892.6 248.7L892.7 252.6L890.5 257.1L889.1 269.2L883.9 277.9L874.6 289.3L870.9 291.6L869.2 291.6L867.4 289.8L861.0 294.8L860.3 298.8L854.3 302.9L853.8 304.8L856.5 307.0L859.6 313.4L859.6 317.3L858.6 319.2L851.3 321.6L851.6 317.2L850.3 313.6L852.4 313.0L850.5 310.0L849.1 309.3L848.0 310.3L846.4 308.7L847.8 306.8L848.1 303.6L845.2 302.2L836.3 305.9L837.7 304.3L837.2 302.9L839.4 300.4L837.9 298.5L830.6 304.7L827.9 304.8L826.5 306.5L827.9 308.9L830.2 309.5L830.3 311.1L832.5 312.1L835.6 309.6L839.9 311.0L840.3 312.9L836.4 313.8L831.0 319.8L834.0 321.7L838.6 330.5L838.6 332.9L836.8 333.8L839.1 336.5L838.0 341.6L836.5 341.9L829.6 353.0L821.9 358.4L818.8 358.7L817.1 360.1L816.1 359.1L814.6 360.6L807.7 362.5L806.8 365.7L805.2 365.8L805.2 362.5L801.5 361.6L796.4 364.6L794.1 367.4L793.5 369.5L802.4 380.5L803.7 385.8L803.3 390.8L792.1 399.4L791.1 397.6L791.9 395.7L787.5 393.7L785.0 389.3L780.1 388.0L780.5 385.8L778.0 385.8L775.6 397.6L777.4 397.7L779.1 402.7L786.0 408.0L787.2 409.9L787.5 415.6L789.5 419.8L787.6 420.0L781.6 415.7L778.3 408.6L778.0 405.4L773.6 400.0L773.2 401.7L772.6 400.1L774.3 391.4L769.9 375.7L764.9 379.2L761.6 378.3L762.6 374.7L762.0 371.9L759.8 368.6L760.2 367.5L756.6 364.7L753.9 358.4L751.4 358.3L750.8 361.2L747.3 360.6L746.9 361.7L741.6 362.2L741.8 364.5L740.3 366.2L736.3 368.2L728.3 375.4L728.3 376.8L723.1 378.7L721.8 394.5L720.4 394.6L719.1 396.8L720.0 397.7L717.4 398.5L715.4 401.2L712.8 398.6L708.0 387.7L706.8 382.3L704.3 378.4L701.8 362.7L697.7 364.4L695.8 364.1L692.1 360.5L693.5 359.4L692.6 358.2L687.3 354.9L684.4 350.3L670.8 351.4L659.4 349.4L658.3 345.6L656.9 345.0L652.0 347.1L648.6 346.0L643.1 342.8L639.2 335.5L637.7 336.0L635.9 335.0L634.9 336.2L633.3 336.1L633.6 338.2L635.6 343.3L639.3 346.4L639.2 348.7L641.1 352.4L641.0 350.2L642.5 348.2L643.3 349.2L642.7 352.8L643.9 354.6L650.0 354.3L656.6 347.3L656.7 351.9L657.9 354.0L663.1 356.0L666.1 359.8L662.5 365.4L660.6 366.0L660.3 369.8L657.2 370.9L656.3 372.9L653.5 373.6L653.5 374.8L645.5 377.3L644.9 379.5L637.7 382.1L635.2 384.1L626.7 386.1L625.0 387.8L620.8 388.0L618.3 380.6L618.5 376.1L613.7 368.2L608.7 362.8L608.5 359.0L606.9 355.6L604.1 353.8L597.6 342.1L596.2 342.1L597.0 337.6L594.2 343.4L590.1 336.5L594.7 348.1L599.1 354.9L598.7 357.4L602.4 360.7L604.1 370.8L606.7 372.6L609.1 378.6L620.3 388.7L620.2 389.9L618.7 390.6L622.5 394.2L623.9 394.2L642.0 389.8L641.8 393.7L637.4 404.5L632.6 411.7L611.8 430.6L608.9 436.4L607.8 441.4L609.6 442.4L608.9 447.1L612.4 453.5L613.3 464.7L609.6 470.5L603.9 473.0L596.6 479.5L596.4 481.6L598.8 486.3L598.9 491.2L597.3 493.6L590.5 497.4L591.4 498.9L589.5 506.8L583.5 514.5L576.3 521.4L571.6 523.7L562.7 523.5L554.5 526.7L551.0 524.4L549.8 519.3L550.7 518.7L550.6 516.2L542.3 501.6L539.6 486.4L532.8 474.4L532.7 467.8L534.7 461.4L537.9 457.1L538.0 453.4L535.8 449.0L536.8 447.3L533.1 437.4L524.4 426.5L527.2 414.9L526.1 413.0L523.6 410.1L516.4 411.5L512.0 405.9L505.2 406.3L494.5 410.3L487.1 409.0L479.1 411.3L475.0 410.0L465.5 403.2L458.8 393.0L453.9 389.3L453.6 385.3L451.0 382.0L454.3 378.0L455.1 372.2L454.8 366.4L452.6 363.7L452.9 361.1L454.8 358.7L455.6 355.5L458.1 353.1L459.9 347.8L464.9 342.2L467.5 341.9L473.4 336.2L472.7 332.2L474.2 327.6L480.8 322.5L483.5 316.9L485.6 316.9L487.2 318.4L494.0 318.9L504.1 314.0L514.8 313.6L517.4 312.2L523.4 312.8L526.4 311.4L528.4 311.8L528.3 313.6L530.8 313.0L529.4 314.7L530.4 317.1L530.0 320.1L528.2 321.8L528.7 323.6L530.2 323.6L531.9 325.7L542.3 328.6L543.6 331.5L553.0 335.1L555.7 332.8L555.1 330.3L555.9 328.7L559.8 326.7L563.6 327.4L564.5 328.9L569.2 329.8L569.9 330.9L573.6 330.8L580.3 333.2L586.0 330.9L588.0 331.4L588.8 333.0L589.4 331.9L593.8 332.9L596.0 331.0L600.0 320.7L600.4 316.7L599.4 315.1L600.4 313.8L596.4 313.3L594.5 315.3L590.3 315.7L588.1 313.9L585.1 313.7L584.4 315.2L582.5 315.6L579.8 313.8L576.8 313.8L573.1 308.4L574.5 305.6L572.7 303.9L575.8 300.5L580.1 300.3L581.2 297.5L586.5 298.0L593.1 294.5L597.7 294.5L606.5 298.5L612.1 298.3L615.4 296.3L615.8 294.8L615.1 292.2L601.9 282.2L603.9 281.5L606.2 278.2L604.6 276.6L608.7 274.9L608.7 274.1L597.1 278.1L597.3 280.6L598.6 281.5L601.5 281.3L600.9 282.7L594.1 285.6L592.6 284.8L593.2 283.0L590.2 281.8L593.3 279.8L592.5 278.8L588.2 277.8L588.0 276.3L585.4 276.8L582.3 283.0L580.1 283.5L579.3 288.1L576.9 292.4L578.1 296.0L580.5 297.2L580.0 298.1L576.7 298.3L573.2 301.4L572.4 299.0L569.2 298.5L565.9 299.5L567.8 301.5L566.4 302.1L564.8 302.1L563.4 300.2L562.9 301.0L564.9 304.9L563.8 305.7L566.7 308.4L566.8 310.3L564.2 309.4L565.0 311.2L563.3 311.6L564.3 314.6L562.5 314.7L560.2 313.2L558.7 308.0L553.9 301.1L554.3 295.7L544.5 288.9L542.2 286.1L541.4 282.8L539.6 282.2L538.8 283.9L537.9 282.6L538.7 280.8L536.5 280.2L534.2 281.6L535.0 286.7L542.1 294.8L544.2 294.8L544.9 295.6L544.1 296.3L551.3 301.4L550.8 302.7L546.9 300.4L545.7 302.7L547.7 304.1L547.4 305.9L546.2 306.1L544.7 309.2L543.6 309.5L544.7 305.7L542.8 301.8L537.9 297.6L533.6 295.7L529.2 291.1L528.3 287.3L524.7 285.6L518.1 290.4L512.7 289.3L508.6 290.6L508.4 295.0L505.8 297.5L502.3 298.3L499.2 304.5L500.3 306.5L498.1 310.4L496.0 311.1L494.0 313.8L487.9 313.7L485.1 316.3L483.7 316.0L481.9 312.8L475.3 313.1L475.4 308.2L473.5 306.5L475.6 299.2L475.0 292.4L473.9 290.7L477.8 288.0L494.7 289.2L496.2 286.9L496.7 279.1L491.8 272.8L487.5 271.2L487.2 268.2L490.8 267.2L495.5 268.3L494.6 263.5L497.3 265.3L503.7 262.0L504.6 258.4L510.6 255.4L513.1 248.7L516.9 246.8L519.2 246.9L519.7 245.9L522.0 245.7L522.6 246.7L524.4 244.4L522.6 237.2L522.5 232.1L523.7 229.2L526.2 228.9L529.4 226.0L528.5 230.3L530.3 232.5L526.8 237.4L527.6 241.6L530.4 242.8L530.4 244.4L534.8 242.2L539.2 245.6L549.0 240.4L551.7 241.2L551.9 242.4L554.6 242.5L555.2 240.3L559.1 238.8L558.6 230.9L559.9 227.6L562.6 225.9L564.8 229.7L567.0 229.6L567.9 222.6L566.8 223.2L565.1 221.4L564.8 218.3L571.8 215.9L577.7 216.7L580.9 213.6L578.0 211.0L572.9 211.4L563.5 214.7L561.9 211.6L559.2 209.8L559.8 204.1L558.5 198.7L559.8 195.2L570.6 182.9L570.3 180.1L566.4 176.9L561.6 178.8L558.9 183.5L559.4 187.5L549.6 197.8L547.6 206.2L552.2 213.3L549.6 219.5L546.7 220.8L544.1 234.3L540.7 233.8L539.2 237.7L536.0 237.9L528.8 216.7L523.3 222.9L519.6 224.2L515.7 221.5L513.9 202.5L516.4 198.7L523.8 193.5L529.2 187.0L541.0 164.1L553.3 148.7L559.4 145.1L564.0 145.6L568.2 138.6L573.3 139.0L578.2 137.3L586.9 143.5L583.3 145.7L586.4 150.8L589.3 148.0L593.8 152.8L601.4 154.6L611.9 163.2L614.1 166.7L614.2 171.4L611.2 175.1L606.6 176.9L594.2 171.7L592.2 172.6L596.7 177.6L597.1 187.4L602.8 191.0L603.2 188.0L601.4 185.1L603.3 182.7L610.0 186.8L612.3 185.2L610.5 180.3L616.9 173.7L619.5 174.1L622.1 176.5L623.7 171.7L621.4 167.5L622.7 163.1L620.7 158.4L628.5 160.9L630.1 165.0L626.5 165.9L626.6 169.9L628.7 172.3L633.0 170.8L633.7 166.2L649.2 156.2L651.3 156.6L648.6 161.2L652.0 162.0L654.0 159.4L659.2 159.2L663.3 156.1L666.5 160.6L669.7 155.6L666.8 151.1L668.2 148.4L676.4 150.8L690.3 162.0L692.2 158.1L689.3 152.3L685.9 151.6L686.8 147.8L685.3 138.6L690.4 130.7L692.2 122.4L694.3 120.5L701.6 123.0L702.2 128.1L699.6 135.4L701.3 138.1L702.2 144.0L701.6 155.0L704.6 159.7L703.4 164.6L698.0 174.7L701.2 175.8L702.3 173.3L705.3 171.5L706.1 167.9L708.5 164.5L706.9 160.3L708.2 155.2L705.1 154.6L704.4 150.2L706.7 142.0L703.1 135.0L708.0 129.0L707.4 122.5L708.8 122.3L710.2 127.4L709.1 136.0L712.1 137.6L710.8 131.2L715.5 127.7L721.3 127.2L726.4 132.4L723.9 124.8L723.6 114.6L728.5 112.6L735.2 113.0L741.2 111.7L738.9 106.4L742.1 99.4L745.3 99.1L750.7 93.7L758.1 92.2L759.0 89.1L766.3 88.0L768.6 90.6L774.8 84.4L779.9 84.6L780.7 79.4L783.3 74.1L789.9 68.8L794.6 73.0L790.8 76.1L797.1 78.0ZM636.4 297.3L640.0 301.0L637.7 301.3L635.7 306.2L636.7 310.6L641.2 313.1L649.5 312.8L649.7 305.8L647.5 304.5L648.2 302.1L646.4 301.9L647.0 298.8L652.0 298.5L649.2 294.2L647.0 295.1L646.7 297.8L645.8 291.6L642.6 290.3L639.7 284.7L642.4 285.0L642.5 282.2L647.3 282.1L647.3 275.7L642.2 274.9L636.4 277.6L629.7 284.7L636.4 297.3ZM239.3 71.1L232.9 70.7L232.1 67.1L237.7 67.2L239.7 69.7L239.3 71.1ZM193.9 68.9L188.7 72.6L184.6 68.4L186.9 64.2L190.9 62.8L194.8 64.9L193.9 68.9ZM568.7 66.8L562.5 72.1L557.6 69.1L559.5 65.7L557.8 61.4L563.6 58.7L564.7 63.8L568.7 66.8ZM195.4 56.6L192.0 59.3L187.4 59.3L187.4 57.3L190.3 53.1L195.4 56.6ZM233.8 64.1L229.7 66.8L227.4 63.7L226.0 52.8L231.2 54.3L234.6 59.2L233.8 64.1ZM222.1 60.5L223.1 66.1L218.6 64.6L214.0 60.2L207.8 59.7L210.5 55.5L207.2 52.1L207.0 46.5L212.4 48.5L219.9 53.8L222.1 60.5ZM791.9 60.7L776.2 65.9L781.3 47.5L783.6 45.8L785.7 46.8L792.7 55.0L791.9 60.7ZM550.7 40.4L559.8 51.6L552.9 57.2L551.3 67.2L548.9 69.6L547.6 80.0L544.2 80.5L538.2 72.9L540.7 68.4L536.6 64.5L531.2 52.8L529.0 41.1L536.6 35.5L538.1 41.0L542.1 40.8L543.1 35.4L547.2 34.8L550.7 40.4ZM570.7 29.0L576.1 34.8L572.0 43.2L564.0 45.0L555.8 42.4L555.3 38.2L551.3 37.9L548.2 30.5L556.8 25.8L560.9 29.8L563.7 24.8L570.7 29.0ZM642.0 26.7L635.8 30.1L635.4 32.8L632.2 35.5L629.2 31.7L630.8 26.5L624.6 25.9L630.0 22.8L634.2 22.6L634.8 27.2L636.4 23.1L639.0 20.2L643.1 24.1L642.0 26.7ZM777.6 52.6L771.5 54.4L763.8 50.3L759.2 44.6L757.1 33.3L753.3 30.1L760.5 18.4L766.5 14.3L771.9 23.2L778.3 39.1L777.6 52.6ZM258.3 41.0L261.6 45.9L257.8 50.3L252.7 61.0L247.8 62.0L242.0 60.2L239.0 54.5L239.1 49.3L241.3 45.3L236.2 45.4L233.1 40.3L231.4 33.1L235.2 20.5L238.1 19.2L236.8 15.1L243.3 14.2L246.9 23.7L256.1 30.5L258.3 41.0ZM309.7 -23.8L317.1 -22.0L323.1 -19.0L328.2 -13.1L328.1 -7.4L321.3 1.4L314.6 5.4L312.1 9.7L318.1 9.6L311.6 20.6L307.0 25.5L302.3 38.8L296.5 41.4L294.8 44.5L286.4 46.1L290.2 48.0L288.3 50.6L290.6 57.7L287.9 62.4L283.6 66.2L282.3 71.3L278.4 75.1L278.8 77.9L283.6 77.4L283.6 80.4L276.2 87.5L269.0 84.3L260.8 86.1L251.4 84.1L251.1 78.3L256.2 75.5L254.8 66.2L256.5 65.3L264.0 70.9L260.2 62.4L255.7 59.8L257.9 54.4L262.8 51.0L263.6 45.8L259.7 39.8L258.5 31.6L266.1 32.3L268.3 34.1L272.6 28.1L266.4 26.1L256.7 27.2L251.8 21.4L249.4 14.1L246.2 8.7L245.6 2.1L249.7 -1.7L253.0 -2.4L258.4 -5.7L262.5 -13.6L265.9 -12.4L268.9 -6.5L271.1 -18.2L274.7 -21.8L279.7 -24.3L288.2 -25.3L289.7 -22.8L297.7 -26.7L309.7 -23.8ZM424.7 -33.6L442.1 -15.2L437.0 -7.0L411.4 -4.0L412.8 -0.4L422.6 -2.7L431.0 4.2L436.4 -1.9L438.7 5.2L435.6 16.1L442.7 9.2L456.2 1.7L464.5 5.5L466.1 13.6L454.8 26.1L453.2 30.0L444.3 32.8L450.7 33.6L445.3 54.5L445.4 69.6L448.7 77.9L444.3 78.4L439.8 82.2L444.9 88.5L445.6 98.0L442.6 99.0L446.2 108.1L440.0 108.8L443.2 112.9L442.3 116.4L438.4 117.9L434.5 117.9L438.0 124.4L438.1 128.5L432.6 124.7L431.1 127.1L434.9 129.4L438.5 134.8L439.6 141.7L434.6 143.3L429.0 135.2L430.0 141.0L426.8 145.4L437.9 146.1L422.9 159.2L411.7 161.8L408.9 164.7L405.0 172.2L399.0 177.1L389.4 180.6L387.0 184.7L387.0 189.2L385.6 193.3L381.1 198.3L382.2 202.9L379.5 213.3L375.6 213.6L371.5 209.0L365.9 209.0L363.2 205.8L361.4 200.1L356.6 192.4L354.8 182.5L350.9 176.3L351.9 171.1L350.1 168.6L352.8 160.0L357.0 157.2L358.7 147.8L351.5 152.9L348.1 150.3L349.0 140.4L351.6 140.3L357.2 142.5L350.0 134.1L347.2 135.4L344.9 133.2L348.0 124.8L340.8 103.8L337.2 99.6L337.3 95.1L329.8 88.4L323.9 87.6L309.7 88.9L301.7 77.6L309.0 73.7L314.5 73.0L302.7 69.6L296.4 64.3L296.8 59.0L317.5 45.1L318.5 39.5L311.0 33.8L313.5 27.2L323.1 15.0L327.1 13.0L326.0 4.5L332.5 -0.7L341.1 -3.9L349.6 -4.0L352.7 2.2L360.0 -9.0L366.7 -1.3L370.6 0.3L376.3 6.6L369.7 -4.0L370.1 -13.0L379.4 -26.5L389.2 -25.5L392.7 -34.3L402.5 -36.7L424.7 -33.6Z";
+
+function merc(lat){
+  lat = Math.max(-85, Math.min(85, lat));
+  return R * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+}
+var Y0 = merc(LAT_TOP);
+function proj(lon, lat){ return { x: (lon + 180) / 360 * W, y: Y0 - merc(lat) }; }
+function invLat(y){
+  var m = Y0 - y;
+  return (2 * Math.atan(Math.exp(m / R)) - Math.PI / 2) * 180 / Math.PI;
+}
+function pctX(x){ return (x / W * 100).toFixed(3) + '%'; }
+function pctY(y){ return (y / H * 100).toFixed(3) + '%'; }
+
+/* ---------------- 도시 ---------------- */
+var CITIES = [
+  { id:'seoul',    ko:'서울',      en:'Seoul',        cko:'대한민국', cen:'South Korea', lat:37.5665, lon:126.9780, tz:9,  air:'ICN', flag:'🇰🇷', dx:0,   dy:-14, anchor:'middle' },
+  { id:'tokyo',    ko:'도쿄',      en:'Tokyo',        cko:'일본',     cen:'Japan',       lat:35.6762, lon:139.6503, tz:9,  air:'HND', flag:'🇯🇵', dx:10,  dy:2,   anchor:'start' },
+  { id:'osaka',    ko:'오사카',    en:'Osaka',        cko:'일본',     cen:'Japan',       lat:34.6937, lon:135.5023, tz:9,  air:'KIX', flag:'🇯🇵', dx:-10, dy:6,   anchor:'end' },
+  { id:'taipei',   ko:'타이베이',  en:'Taipei',       cko:'대만',     cen:'Taiwan',      lat:25.0330, lon:121.5654, tz:8,  air:'TPE', flag:'🇹🇼', dx:-10, dy:-4,  anchor:'end' },
+  { id:'bangkok',  ko:'방콕',      en:'Bangkok',      cko:'태국',     cen:'Thailand',    lat:13.7563, lon:100.5018, tz:7,  air:'BKK', flag:'🇹🇭', dx:-10, dy:-3,  anchor:'end' },
+  { id:'singapore',ko:'싱가포르',  en:'Singapore',    cko:'싱가포르', cen:'Singapore',   lat:1.3521,  lon:103.8198, tz:8,  air:'SIN', flag:'🇸🇬', dx:10,  dy:6,   anchor:'start' },
+  { id:'sydney',   ko:'시드니',    en:'Sydney',       cko:'호주',     cen:'Australia',   lat:-33.8688,lon:151.2093, tz:11, air:'SYD', flag:'🇦🇺', dx:-10, dy:8,   anchor:'end' },
+  { id:'paris',    ko:'파리',      en:'Paris',        cko:'프랑스',   cen:'France',      lat:48.8566, lon:2.3522,   tz:1,  air:'CDG', flag:'🇫🇷', dx:-10, dy:11,  anchor:'end' },
+  { id:'london',   ko:'런던',      en:'London',       cko:'영국',     cen:'United Kingdom', lat:51.5074, lon:-0.1278, tz:0, air:'LHR', flag:'🇬🇧', dx:-10, dy:-7, anchor:'end' },
+  { id:'rome',     ko:'로마',      en:'Rome',         cko:'이탈리아', cen:'Italy',       lat:41.9028, lon:12.4964,  tz:1,  air:'FCO', flag:'🇮🇹', dx:10,  dy:10,  anchor:'start' },
+  { id:'zurich',   ko:'취리히',    en:'Zurich',       cko:'스위스',   cen:'Switzerland', lat:47.3769, lon:8.5417,   tz:1,  air:'ZRH', flag:'🇨🇭', dx:10,  dy:5,   anchor:'start' },
+  { id:'cairo',    ko:'카이로',    en:'Cairo',        cko:'이집트',   cen:'Egypt',       lat:30.0444, lon:31.2357,  tz:2,  air:'CAI', flag:'🇪🇬', dx:10,  dy:4,   anchor:'start' },
+  { id:'newyork',  ko:'뉴욕',      en:'New York',     cko:'미국',     cen:'United States', lat:40.7128, lon:-74.0060, tz:-5, air:'JFK', flag:'🇺🇸', dx:10, dy:3,   anchor:'start' },
+  { id:'la',       ko:'로스앤젤레스', en:'Los Angeles', cko:'미국',   cen:'United States', lat:34.0522, lon:-118.2437, tz:-8, air:'LAX', flag:'🇺🇸', dx:-10, dy:8, anchor:'end' },
+  { id:'reykjavik',ko:'레이캬비크', en:'Reykjavik',   cko:'아이슬란드', cen:'Iceland',   lat:64.1466, lon:-21.9426, tz:0,  air:'KEF', flag:'🇮🇸', dx:-10, dy:-5, anchor:'end' },
+  { id:'rio',      ko:'리우데자네이루', en:'Rio de Janeiro', cko:'브라질', cen:'Brazil', lat:-22.9068, lon:-43.1729, tz:-3, air:'GIG', flag:'🇧🇷', dx:10, dy:2, anchor:'start' }
+];
+var BY = {};
+CITIES.forEach(function(c){ c.p = proj(c.lon, c.lat); BY[c.id] = c; });
+
+/* 실제 기차 노선 (분) */
+var TRAINS = [
+  { a:'tokyo', b:'osaka', min:150,  ko:'도쿄 → 오사카 · 노조미 신칸센', en:'Tokyo → Osaka · Tokaido Shinkansen Nozomi' },
+  { a:'london', b:'paris', min:140, ko:'런던 → 파리 · 유로스타',        en:'London → Paris · Eurostar' },
+  { a:'paris', b:'zurich', min:245, ko:'파리 → 취리히 · TGV 리리아',     en:'Paris → Zurich · TGV Lyria' },
+  { a:'zurich', b:'rome',  min:460, ko:'취리히 → 로마 · 유로시티',       en:'Zurich → Rome · EuroCity' }
+];
+/* 주요 노선 실제 운항 시간 (분) */
+var FLIGHT_REAL = {
+  'osaka|seoul':105, 'seoul|tokyo':150, 'seoul|paris':810, 'la|seoul':660,
+  'newyork|seoul':830, 'paris|tokyo':870, 'london|newyork':445, 'london|paris':75,
+  'cairo|rome':215, 'newyork|la':375, 'paris|rome':125, 'reykjavik|london':195,
+  'london|tokyo':855, 'bangkok|singapore':150, 'singapore|sydney':480, 'singapore|tokyo':435,
+  'cairo|london':315, 'newyork|rio':590, 'paris|newyork':485, 'la|tokyo':700
+};
+
+/* ---------------- 문구 ---------------- */
+var STR = {
+  ko:{
+    brandSub:'세픽기획', mapTitle:'실시간 세계 지도', mapHint:'도시를 눌러 목적지를 고르세요',
+    lgAir:'비행 항로', lgRail:'기차 노선', lgDone:'지나온 길', lgNote:'밤인 지역은 어둡게 표시됩니다',
+    passTitle:'🛂 내 여권', logTitle:'📔 여행 일지', reset:'초기화', scoreUnit:'점',
+    here:'지금 있는 도시', live:'실시간', localTime:'현지 시각', humidity:'습도', precip:'강수',
+    snowfall:'강설', wind:'바람', tzDiff:'시차', distance:'거리', dur:'소요 시간',
+    flight:'비행기', train:'기차', est:'예상', sched:'실제 운항', arrivesAt:'도착 예상',
+    packTitle:'짐 싸기', packHint:'도착지의 지금 날씨를 보고 2개를 고르세요.', packCount:'{n}/2 선택',
+    umbrella:'우산', puffer:'패딩', sunglasses:'선글라스', medicine:'상비약',
+    depart:'출발하기', departNow:'지금 여기서 출발', pickOther:'지도에서 다른 도시를 고르세요',
+    inTransit:'이동 중', remaining:'남은 시간', speed:'속도', skip:'지금 도착',
+    fastMode:'압축 모드 · 1시간 = 5초', realMode:'실시간 1:1', keepGoing:'앱을 닫아도 계속 진행됩니다',
+    arrived:'도착!', jetlag:'시차 적응', jetlagLow:'가벼움', jetlagMid:'보통', jetlagHigh:'심함',
+    adaptHint:'현지 리듬에 맞출수록 점수가 올라요.', adaptDone:'완료',
+    actWater:'물 마시고 스트레칭', actWaterS:'-10', actSun:'햇빛 15분', actSunS:'-18 · 낮에만',
+    actSleep:'현지 시간에 맞춰 자기', actSleepS:'-24 · 밤에만', actWalk:'가벼운 산책', actWalkS:'-8',
+    actMed:'상비약 복용', actMedS:'-12 · 상비약 있을 때',
+    stampBtn:'도장 찍기', nextCity:'다른 도시로', rest:'회복 중', ready:'적응 완료',
+    packReview:'짐 평가', good:'딱 맞았어요', bad:'필요 없었어요', neutral:'나쁘지 않았어요',
+    scoreGain:'+{n}점', visited:'이미 도장을 찍은 도시예요', reVisit:'다시 와도 새 도장은 없어요',
+    random:'🎲 랜덤 목적지', near:'지금 위치에서 가까운 곳', noWx:'날씨를 불러오지 못했어요',
+    retry:'다시 시도', loading:'날씨 받는 중…', delayTitle:'지연 발생', delay:'{n}분 지연',
+    windEvt:'태풍급 강풍으로 출발이 늦어졌어요', rainEvt:'폭우로 이륙이 지연됐어요', snowEvt:'폭설로 제설 대기 중이에요',
+    fineEvt:'정시 출발', nowHere:'여기가 지금 있는 도시예요', startTrip:'다음 목적지를 골라 떠나 보세요',
+    grade0:'🧳 첫 여행자', grade1:'🎒 배낭여행자', grade2:'🌏 세계 여행자', grade3:'🏆 지구 마스터',
+    gradeHint:'도장 16개를 모두 모아 보세요', logEmpty:'아직 기록이 없어요. 첫 도시를 골라 출발해 보세요!',
+    resetAsk:'여권과 여행 기록을 모두 지울까요? 되돌릴 수 없어요.',
+    tripDone:'도착 완료', weatherNow:'지금 날씨', updated:'방금 갱신', cached:'최근 값',
+    transitTitle:'{a} → {b}', packWait:'준비물 2개를 고르면 출발할 수 있어요',
+    stampGot:'도장 획득!', travelScore:'여행 점수', backToMap:'지도 보기',
+    modeFast:'압축', modeReal:'실시간', simClock:'경과', planeNo:'편명', noData:'—'
+  },
+  en:{
+    brandSub:'Sepik Planning', mapTitle:'Live world map', mapHint:'Tap a city to choose your destination',
+    lgAir:'Flight route', lgRail:'Rail route', lgDone:'Travelled', lgNote:'Dark areas are in night now',
+    passTitle:'🛂 My passport', logTitle:'📔 Travel journal', reset:'Reset', scoreUnit:'pts',
+    here:'You are here', live:'live', localTime:'Local time', humidity:'Humidity', precip:'Precip.',
+    snowfall:'Snow', wind:'Wind', tzDiff:'Time diff', distance:'Distance', dur:'Duration',
+    flight:'Flight', train:'Train', est:'est.', sched:'scheduled', arrivesAt:'Arrives',
+    packTitle:'Pack your bag', packHint:'Check the real weather there and pick 2 items.', packCount:'{n}/2 picked',
+    umbrella:'Umbrella', puffer:'Puffer', sunglasses:'Sunglasses', medicine:'Medicine',
+    depart:'Depart', departNow:'Depart from here', pickOther:'Pick another city on the map',
+    inTransit:'In transit', remaining:'Remaining', speed:'Speed', skip:'Arrive now',
+    fastMode:'Fast mode · 1h = 5s', realMode:'Real time 1:1', keepGoing:'Keeps going even if you close the app',
+    arrived:'Arrived!', jetlag:'Jet lag', jetlagLow:'Mild', jetlagMid:'Moderate', jetlagHigh:'Severe',
+    adaptHint:'Adapt to local rhythm to earn more points.', adaptDone:'Done',
+    actWater:'Water & stretch', actWaterS:'-10', actSun:'15 min of sunlight', actSunS:'-18 · daytime',
+    actSleep:'Sleep on local time', actSleepS:'-24 · night only', actWalk:'Short walk', actWalkS:'-8',
+    actMed:'Take medicine', actMedS:'-12 · if packed',
+    stampBtn:'Get stamp', nextCity:'Next city', rest:'Recovering', ready:'Adapted',
+    packReview:'Packing review', good:'Perfect', bad:'Unnecessary', neutral:'Not bad',
+    scoreGain:'+{n} pts', visited:'You already have this stamp', reVisit:'No new stamp on revisit',
+    random:'🎲 Random destination', near:'Closest to you', noWx:'Could not load weather',
+    retry:'Try again', loading:'Loading weather…', delayTitle:'Delay', delay:'{n} min delay',
+    windEvt:'Typhoon-force wind delayed departure', rainEvt:'Heavy rain delayed takeoff', snowEvt:'Heavy snow — de-icing queue',
+    fineEvt:'On time', nowHere:'You are here right now', startTrip:'Pick your next destination',
+    grade0:'🧳 First traveller', grade1:'🎒 Backpacker', grade2:'🌏 World traveller', grade3:'🏆 Globe master',
+    gradeHint:'Collect all 16 stamps', logEmpty:'No entries yet. Pick a city and depart!',
+    resetAsk:'Delete your passport and travel journal? This cannot be undone.',
+    tripDone:'Arrived', weatherNow:'Now', updated:'just updated', cached:'cached',
+    transitTitle:'{a} → {b}', packWait:'Pick 2 items to depart',
+    stampGot:'Stamp collected!', travelScore:'Travel score', backToMap:'Back to map',
+    modeFast:'Fast', modeReal:'Real', simClock:'Elapsed', planeNo:'Flight', noData:'—'
+  }
+};
+function t(k, p){
+  var s = (STR[S.lang] && STR[S.lang][k]) || STR.ko[k] || k;
+  if(p) for(var kk in p) s = s.split('{' + kk + '}').join(p[kk]);
+  return s;
+}
+
+/* ---------------- 날씨 코드 ---------------- */
+var WX = {
+  0:{ko:'맑음',en:'Clear',ic:'☀️',g:'clear'}, 1:{ko:'대체로 맑음',en:'Mainly clear',ic:'🌤️',g:'clear'},
+  2:{ko:'구름 조금',en:'Partly cloudy',ic:'⛅',g:'cloud'}, 3:{ko:'흐림',en:'Overcast',ic:'☁️',g:'cloud'},
+  45:{ko:'안개',en:'Fog',ic:'🌫️',g:'fog'}, 48:{ko:'서리 안개',en:'Rime fog',ic:'🌫️',g:'fog'},
+  51:{ko:'약한 이슬비',en:'Light drizzle',ic:'🌦️',g:'rain'}, 53:{ko:'이슬비',en:'Drizzle',ic:'🌦️',g:'rain'},
+  55:{ko:'강한 이슬비',en:'Dense drizzle',ic:'🌧️',g:'rain'}, 56:{ko:'어는 이슬비',en:'Freezing drizzle',ic:'🌧️',g:'rain'},
+  57:{ko:'어는 이슬비',en:'Freezing drizzle',ic:'🌧️',g:'rain'},
+  61:{ko:'약한 비',en:'Light rain',ic:'🌦️',g:'rain'}, 63:{ko:'비',en:'Rain',ic:'🌧️',g:'rain'},
+  65:{ko:'강한 비',en:'Heavy rain',ic:'🌧️',g:'rain'}, 66:{ko:'어는 비',en:'Freezing rain',ic:'🌧️',g:'rain'},
+  67:{ko:'어는 비',en:'Freezing rain',ic:'🌧️',g:'rain'},
+  71:{ko:'약한 눈',en:'Light snow',ic:'🌨️',g:'snow'}, 73:{ko:'눈',en:'Snow',ic:'🌨️',g:'snow'},
+  75:{ko:'강한 눈',en:'Heavy snow',ic:'❄️',g:'snow'}, 77:{ko:'눈 알갱이',en:'Snow grains',ic:'🌨️',g:'snow'},
+  80:{ko:'소나기',en:'Showers',ic:'🌦️',g:'rain'}, 81:{ko:'강한 소나기',en:'Heavy showers',ic:'🌧️',g:'rain'},
+  82:{ko:'폭우',en:'Violent showers',ic:'⛈️',g:'rain'},
+  85:{ko:'눈 소나기',en:'Snow showers',ic:'🌨️',g:'snow'}, 86:{ko:'강한 눈 소나기',en:'Heavy snow showers',ic:'❄️',g:'snow'},
+  95:{ko:'뇌우',en:'Thunderstorm',ic:'⛈️',g:'storm'}, 96:{ko:'우박 동반 뇌우',en:'Storm with hail',ic:'⛈️',g:'storm'},
+  99:{ko:'강한 우박 뇌우',en:'Severe storm with hail',ic:'⛈️',g:'storm'}
+};
+function wxMeta(code){ return WX[code] || { ko:'구름', en:'Cloudy', ic:'☁️', g:'cloud' }; }
+
+/* ---------------- 저장 ---------------- */
+var KEY = 'sepik_worldtrip_v1';
+var S = {
+  v:1, lang:'ko', boost:1, loc:'seoul',
+  stamps:{}, log:[], score:0, transit:null, arrival:null, wx:{}
+};
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(raw){
+      var o = JSON.parse(raw);
+      if(o && o.v === 1){
+        S.lang = o.lang === 'en' ? 'en' : 'ko';
+        S.boost = o.boost || 1;
+        S.loc = BY[o.loc] ? o.loc : 'seoul';
+        S.stamps = o.stamps || {};
+        S.log = o.log || [];
+        S.score = o.score || 0;
+        S.transit = o.transit || null;
+        S.arrival = o.arrival || null;
+        S.wx = o.wx || {};
+      }
+    }
+  }catch(e){}
+}
+function save(){
+  try{
+    localStorage.setItem(KEY, JSON.stringify({
+      v:1, lang:S.lang, boost:S.boost, loc:S.loc, stamps:S.stamps,
+      log:S.log.slice(-40), score:S.score, transit:S.transit, arrival:S.arrival, wx:S.wx
+    }));
+  }catch(e){}
+}
+
+/* ---------------- 유틸 ---------------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function cname(c){ return S.lang === 'ko' ? c.ko : c.en; }
+function country(c){ return S.lang === 'ko' ? c.cko : c.cen; }
+function dur(min){
+  min = Math.round(min);
+  var h = Math.floor(min / 60), m = min % 60;
+  if(S.lang === 'ko'){
+    if(h <= 0) return m + '분';
+    return h + '시간' + (m ? ' ' + m + '분' : '');
+  }
+  if(h <= 0) return m + 'm';
+  return h + 'h' + (m ? ' ' + m + 'm' : '');
+}
+function km(n){ return Math.round(n).toLocaleString('en-US') + ' km'; }
+function haversine(a, b){
+  var r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function offSec(id){
+  var w = S.wx[id];
+  if(w && typeof w.offset === 'number') return w.offset;
+  return BY[id].tz * 3600;
+}
+function localParts(offsetSec){
+  var d = new Date(Date.now() + offsetSec * 1000);
+  var loc = S.lang === 'ko' ? 'ko-KR' : 'en-US';
+  var time, date;
+  try{
+    time = new Intl.DateTimeFormat(loc, { timeZone:'UTC', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).format(d);
+    date = new Intl.DateTimeFormat(loc, { timeZone:'UTC', month:'short', day:'numeric', weekday:'short' }).format(d);
+  }catch(e){
+    time = ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
+    date = (d.getUTCMonth() + 1) + '/' + d.getUTCDate();
+  }
+  return { time:time, date:date, hour:d.getUTCHours() + d.getUTCMinutes() / 60 };
+}
+function fmtClock(ms, offsetSec){
+  var d = new Date(ms + offsetSec * 1000);
+  return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
+}
+function fmtDay(ms, offsetSec){
+  var d = new Date(ms + offsetSec * 1000);
+  var loc = S.lang === 'ko' ? 'ko-KR' : 'en-US';
+  try{ return new Intl.DateTimeFormat(loc, { timeZone:'UTC', month:'short', day:'numeric' }).format(d); }
+  catch(e){ return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
+}
+function dayWord(h){ return h >= 6 && h < 18.5; }
+function tempStr(v){ return (v == null || isNaN(v)) ? '—' : (Math.round(v * 10) / 10) + '°'; }
+function num(v, d){ return (v == null || isNaN(v)) ? '—' : (Math.round(v * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toFixed(d || 0); }
+
+var toastTimer = 0;
+function toast(msg){
+  var el = $('toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 2600);
+}
+
+/* ---------------- 날씨 API ---------------- */
+var API = 'https://api.open-meteo.com/v1/forecast';
+var CUR = 'current=temperature_2m,relative_humidity_2m,precipitation,rain,snowfall,weather_code,wind_speed_10m&timezone=auto';
+var inflight = {};
+
+function normWx(d){
+  var c = d.current || {};
+  return {
+    temp: c.temperature_2m, hum: c.relative_humidity_2m, precip: c.precipitation,
+    rain: c.rain, snow: c.snowfall, wind: c.wind_speed_10m, code: c.weather_code,
+    offset: d.utc_offset_seconds, tz: d.timezone, at: Date.now()
+  };
+}
+function fetchCity(id, force){
+  var c = BY[id];
+  if(!force && inflight[id]) return inflight[id];
+  var url = API + '?latitude=' + c.lat + '&longitude=' + c.lon + '&' + CUR;
+  var p = fetch(url, { cache:'no-store' })
+    .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(function(d){
+      var w = normWx(d);
+      S.wx[id] = w; save();
+      return w;
+    })
+    .catch(function(e){
+      var old = S.wx[id];
+      if(old) return old;
+      throw e;
+    })
+    .then(function(w){ delete inflight[id]; return w; }, function(e){ delete inflight[id]; throw e; });
+  inflight[id] = p;
+  return p;
+}
+function fetchAll(){
+  var lat = CITIES.map(function(c){ return c.lat; }).join(',');
+  var lon = CITIES.map(function(c){ return c.lon; }).join(',');
+  return fetch(API + '?latitude=' + lat + '&longitude=' + lon + '&' + CUR, { cache:'no-store' })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var arr = Array.isArray(d) ? d : [d];
+      arr.forEach(function(item, i){
+        var c = CITIES[item.location_id != null ? item.location_id : i];
+        if(c) S.wx[c.id] = normWx(item);
+      });
+      save();
+      return true;
+    })
+    .catch(function(){ return false; });
+}
+
+/* ---------------- 경로 ---------------- */
+function trainOf(a, b){
+  for(var i = 0; i < TRAINS.length; i++){
+    var tr = TRAINS[i];
+    if((tr.a === a && tr.b === b) || (tr.a === b && tr.b === a)) return tr;
+  }
+  return null;
+}
+function routeInfo(aId, bId, mode){
+  var a = BY[aId], b = BY[bId], d = haversine(a, b);
+  var key = [aId, bId].sort().join('|');
+  if(mode === 'train'){
+    var tr = trainOf(aId, bId);
+    if(tr) return { mode:'train', min:tr.min, km:d, real:true, label: S.lang === 'ko' ? tr.ko : tr.en };
+  }
+  var min = FLIGHT_REAL[key] || Math.round((d / 800 * 60 + 45) / 5) * 5;
+  return { mode:'flight', min:min, km:d, real:!!FLIGHT_REAL[key], label: (S.lang === 'ko' ? '직항 기준' : 'direct') };
+}
+
+/* ---------------- 지도 ---------------- */
+function buildMap(){
+  var grat = $('grat'), d = '';
+  for(var lon = -180; lon <= 180; lon += 30){
+    var x = (lon + 180) / 360 * W;
+    d += 'M' + x.toFixed(1) + ' 0L' + x.toFixed(1) + ' ' + H;
+  }
+  for(var lat = -60; lat <= 80; lat += 20){
+    var y = (Y0 - merc(lat)).toFixed(1);
+    d += 'M0 ' + y + 'L' + W + ' ' + y;
+  }
+  grat.setAttribute('d', d);
+  grat.setAttribute('class', 'grat');
+  $('landPath').setAttribute('d', LAND);
+
+  // 도시 핀
+  var pins = '';
+  CITIES.forEach(function(c){
+    pins += '<button class="pin" type="button" data-id="' + c.id + '" data-anchor="' + c.anchor + '" ' +
+      'style="left:' + pctX(c.p.x) + ';top:' + pctY(c.p.y) + '" aria-label="' + esc(cname(c)) + '">' +
+      '<span class="ring"></span><span class="dot"></span>' +
+      '<span class="lab" style="left:calc(var(--u) * ' + c.dx + ');top:calc(var(--u) * ' + c.dy + ')">' +
+      esc(cname(c)) + (S.lang === 'ko' ? '<em>' + c.air + '</em>' : '<em>' + c.air + '</em>') +
+      '</span></button>';
+  });
+  $('pins').innerHTML = pins;
+  syncPins();
+}
+function syncPins(){
+  var pins = $('pins').querySelectorAll('.pin');
+  for(var i = 0; i < pins.length; i++){
+    var id = pins[i].getAttribute('data-id');
+    pins[i].classList.toggle('is-visited', !!S.stamps[id]);
+    pins[i].classList.toggle('is-home', id === S.loc);
+    pins[i].classList.toggle('is-active', UI.sel === id);
+    var c = BY[id];
+    var lab = pins[i].querySelector('.lab');
+    if(lab) lab.childNodes[0].nodeValue = cname(c);
+  }
+}
+
+/* 대권 곡선 */
+function gcPoints(a, b, n){
+  n = n || 64;
+  var r = Math.PI / 180;
+  var f1 = a.lat * r, l1 = a.lon * r, f2 = b.lat * r, l2 = b.lon * r;
+  var dd = 2 * Math.asin(Math.min(1, Math.sqrt(Math.pow(Math.sin((f2 - f1) / 2), 2) + Math.cos(f1) * Math.cos(f2) * Math.pow(Math.sin((l2 - l1) / 2), 2))));
+  var pts = [], prev = null;
+  for(var i = 0; i <= n; i++){
+    var f = i / n, A, B;
+    if(dd === 0){ A = 1 - f; B = f; }
+    else { A = Math.sin((1 - f) * dd) / Math.sin(dd); B = Math.sin(f * dd) / Math.sin(dd); }
+    var x = Math.cos(f1) * Math.cos(l1) * A + Math.cos(f2) * Math.cos(l2) * B;
+    var y = Math.cos(f1) * Math.sin(l1) * A + Math.cos(f2) * Math.sin(l2) * B;
+    var z = Math.sin(f1) * A + Math.sin(f2) * B;
+    var lat = Math.atan2(z, Math.sqrt(x * x + y * y)) / r;
+    var lon = Math.atan2(y, x) / r;
+    if(prev != null){ while(lon - prev > 180) lon -= 360; while(lon - prev < -180) lon += 360; }
+    prev = lon;
+    pts.push({ x: (lon + 180) / 360 * W, y: Y0 - merc(lat), lat: lat, lon: lon });
+  }
+  return pts;
+}
+function pathOf(pts, curve){
+  var d = '';
+  for(var i = 0; i < pts.length; i++){
+    d += (i ? 'L' : 'M') + pts[i].x.toFixed(1) + ' ' + pts[i].y.toFixed(1);
+  }
+  return d;
+}
+function linePts(a, b){
+  var A = BY[a].p, B = BY[b].p;
+  var mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+  var dx = B.x - A.x, dy = B.y - A.y;
+  var len = Math.sqrt(dx * dx + dy * dy) || 1;
+  var bow = Math.min(26, len * 0.1);
+  var cx = mx - dy / len * bow, cy = my + dx / len * bow;
+  var out = [];
+  for(var i = 0; i <= 24; i++){
+    var f = i / 24, u = 1 - f;
+    out.push({ x: u * u * A.x + 2 * u * f * cx + f * f * B.x, y: u * u * A.y + 2 * u * f * cy + f * f * B.y });
+  }
+  return out;
+}
+function routePts(aId, bId, mode){
+  return mode === 'train' ? linePts(aId, bId) : gcPoints(BY[aId], BY[bId], 72);
+}
+function drawRoutes(){
+  var g = $('routes');
+  var from = S.transit ? S.transit.from : UI.sel;
+  var out = '';
+
+  // 지나온 길
+  var done = {};
+  S.log.forEach(function(e){
+    if(e.t === 'arrive' && e.from && e.to){
+      var k = e.from + '|' + e.to;
+      if(done[k]) return;
+      done[k] = 1;
+      var pts = routePts(e.from, e.to, e.mode || 'flight');
+      out += '<path class="route done" d="' + pathOf(pts) + '"' + wrapTransforms(pts) + '/>';
+    }
+  });
+
+  if(!from || !BY[from]){ g.innerHTML = out; return; }
+
+  // 현재 위치에서 모든 도시로
+  CITIES.forEach(function(c){
+    if(c.id === from) return;
+    var train = trainOf(from, c.id);
+    var airPts = routePts(from, c.id, 'flight');
+    out += '<path class="route air" d="' + pathOf(airPts) + '"' + wrapTransforms(airPts) + ' data-id="' + c.id + '" data-mode="flight"/>';
+    if(train){
+      var railPts = routePts(from, c.id, 'train');
+      out += '<path class="route rail" d="' + pathOf(railPts) + '" data-id="' + c.id + '" data-mode="train"/>';
+    }
+  });
+
+  // 선택 강조
+  var target = S.transit ? S.transit.to : UI.sel;
+  if(target && target !== from){
+    var mode = S.transit ? S.transit.mode : UI.mode;
+    if(mode === 'train' && !trainOf(from, target)) mode = 'flight';
+    var hp = routePts(from, target, mode);
+    out += '<path class="route ' + (mode === 'train' ? 'rail' : 'air') + ' sel" d="' + pathOf(hp) + '"' + wrapTransforms(hp) + '/>';
+  }
+  g.innerHTML = out;
+}
+function wrapTransforms(pts){
+  var min = 1e9, max = -1e9;
+  pts.forEach(function(p){ if(p.x < min) min = p.x; if(p.x > max) max = p.x; });
+  if(max > W) return ' transform="translate(-1000,0)"';
+  if(min < 0) return ' transform="translate(1000,0)"';
+  return '';
+}
+
+/* ---------------- 밤 지도 ---------------- */
+var nightCv = null, nightTimer = 0;
+function solarElev(lat, lon, date){
+  var doy = Math.floor((date - new Date(Date.UTC(date.getUTCFullYear(), 0, 0))) / 86400000);
+  var dec = -23.44 * Math.cos(2 * Math.PI * (doy + 10) / 365) * Math.PI / 180;
+  var utcH = date.getUTCHours() + date.getUTCMinutes() / 60;
+  var Hr = ((utcH + lon / 15) - 12) * 15 * Math.PI / 180;
+  var phi = lat * Math.PI / 180;
+  return Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(Hr);
+}
+function drawNight(){
+  var stage = $('stage');
+  if(!stage.clientWidth) return;
+  if(!nightCv){
+    nightCv = document.createElement('canvas');
+    nightCv.className = 'nightmask';
+    nightCv.style.position = 'absolute';
+    nightCv.style.inset = '0';
+    nightCv.style.width = '100%';
+    nightCv.style.height = '100%';
+    nightCv.style.pointerEvents = 'none';
+    nightCv.style.mixBlendMode = 'multiply';
+    nightCv.style.zIndex = '1';
+    stage.insertBefore(nightCv, $('traveler'));
+  }
+  var res = 5;
+  var w = stage.clientWidth, h = stage.clientHeight;
+  var cw = Math.ceil(w / res), ch = Math.ceil(h / res);
+  var ctx = nightCv.getContext('2d');
+  if(nightCv.width !== cw){ nightCv.width = cw; nightCv.height = ch; }
+  ctx.clearRect(0, 0, cw, ch);
+  var now = new Date();
+  for(var yy = 0; yy < ch; yy++){
+    var lat = invLat(yy * res / h * H);
+    for(var xx = 0; xx < cw; xx++){
+      var lon = xx * res / w * 360 - 180;
+      var e = solarElev(lat, lon, now);
+      if(e < 0.02){
+        var a = Math.min(0.62, (-e) * 1.45);
+        if(a > 0.03){
+          ctx.fillStyle = 'rgba(2,7,18,' + a.toFixed(2) + ')';
+          ctx.fillRect(xx, yy, 1, 1);
+        }
+      }
+    }
+  }
+}
+function scheduleNight(){
+  clearTimeout(nightTimer);
+  nightTimer = setTimeout(function(){ drawNight(); scheduleNight(); }, 4 * 60 * 1000);
+}
+
+/* ---------------- 여행자 이동 ---------------- */
+var travelPts = null, travelRAF = 0;
+function travelerAt(f){
+  if(!travelPts || !travelPts.length) return null;
+  var n = travelPts.length - 1;
+  var idx = Math.min(n - 1, Math.max(0, Math.floor(f * n)));
+  var seg = f * n - idx;
+  var a = travelPts[idx], b = travelPts[idx + 1];
+  var x = a.x + (b.x - a.x) * seg, y = a.y + (b.y - a.y) * seg;
+  var ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+  return { x:((x % W) + W) % W, y:y, ang:ang };
+}
+function setTraveler(pos, mode){
+  var el = $('traveler');
+  if(!pos){ el.classList.remove('on'); return; }
+  el.classList.add('on');
+  el.style.left = pctX(pos.x);
+  el.style.top = pctY(pos.y);
+  el.textContent = mode === 'train' ? '🚄' : '✈️';
+  el.style.transform = 'translate(-50%,-50%) rotate(' + (mode === 'train' ? 0 : pos.ang + 45) + 'deg)';
+}
+
+/* ---------------- 장면(하늘/날씨) ---------------- */
+var sceneRAF = 0;
+function mixHex(a, b, k){
+  function pc(h){ return [parseInt(h.substr(1,2),16), parseInt(h.substr(3,2),16), parseInt(h.substr(5,2),16)]; }
+  var A = pc(a), B = pc(b);
+  return 'rgb(' + A.map(function(v, i){ return Math.round(v + (B[i] - v) * k); }).join(',') + ')';
+}
+function skyCols(hour, group){
+  var s;
+  if(hour < 5 || hour >= 21) s = ['#070d24', '#16254a'];
+  else if(hour < 7) s = ['#241f47', '#8d5b52'];
+  else if(hour < 9) s = ['#2a5f8f', '#d9a97e'];
+  else if(hour < 17) s = ['#1a6aae', '#a6d9f0'];
+  else if(hour < 19) s = ['#3a2b5e', '#e08a4e'];
+  else s = ['#141636', '#2e2c55'];
+  var grey = { rain:'#5b6f7d', snow:'#728496', storm:'#3f4a58', fog:'#78889a', cloud:'#66788a' }[group];
+  if(grey) s = [mixHex(s[0], grey, 0.58), mixHex(s[1], grey, 0.6)];
+  return s;
+}
+function mountScene(wx, cityId){
+  var cv = $('sceneCv');
+  if(!cv) return;
+  if(sceneRAF) cancelAnimationFrame(sceneRAF);
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var w = cv.clientWidth || 320, h = cv.clientHeight || 136;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  var meta = wx ? wxMeta(wx.code) : { g:'cloud' };
+  var group = meta.g;
+  var off = offSec(cityId);
+  var hour = localParts(off).hour;
+  var temp = wx ? wx.temp : 15;
+  var wind = wx ? (wx.wind || 0) : 0;
+  var precip = wx ? (wx.precip || 0) : 0;
+  var snowAmt = wx ? (wx.snow || 0) : 0;
+  var cols = skyCols(hour, group);
+  var isDay = dayWord(hour);
+
+  var drops = [], flakes = [];
+  var rainN = (group === 'rain' || group === 'storm') ? Math.min(150, 40 + precip * 22) : 0;
+  var snowN = (group === 'snow' || (snowAmt > 0 && temp < 2)) ? 70 + Math.min(50, snowAmt * 25) : 0;
+  for(var i = 0; i < rainN; i++) drops.push({ x:Math.random() * w, y:Math.random() * h, v:220 + Math.random() * 260, l:8 + Math.random() * 12, o:0.18 + Math.random() * 0.4 });
+  for(i = 0; i < snowN; i++) flakes.push({ x:Math.random() * w, y:Math.random() * h, r:0.9 + Math.random() * 1.9, v:22 + Math.random() * 34, ph:Math.random() * 6.28, o:0.35 + Math.random() * 0.5 });
+
+  var stars = [];
+  if(!isDay){
+    for(i = 0; i < 46; i++) stars.push({ x:Math.random() * w, y:Math.random() * h * 0.72, r:0.4 + Math.random() * 1.1, ph:Math.random() * 6.28 });
+  }
+  var t0 = performance.now();
+
+  function frame(now){
+    var el = (now - t0) / 1000;
+    var g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, cols[0]);
+    g.addColorStop(1, cols[1]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // 별
+    if(stars.length){
+      for(var s = 0; s < stars.length; s++){
+        var st = stars[s];
+        var tw = 0.35 + 0.65 * Math.abs(Math.sin(el * 0.8 + st.ph));
+        ctx.fillStyle = 'rgba(255,255,255,' + (tw * 0.75).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, 6.283); ctx.fill();
+      }
+    }
+
+    // 해 / 달
+    var sunX, sunY, sunA;
+    if(isDay){
+      var p = (hour - 6) / 12;
+      sunX = w * (0.08 + p * 0.84);
+      sunY = h + 10 - Math.sin(Math.max(0, Math.min(1, p)) * Math.PI) * (h * 0.92);
+      sunA = 1;
+    } else {
+      var hh = hour >= 18 ? hour - 18 : hour + 6;
+      var p2 = hh / 12;
+      sunX = w * (0.1 + p2 * 0.8);
+      sunY = h + 6 - Math.sin(Math.max(0, Math.min(1, p2)) * Math.PI) * (h * 0.8);
+      sunA = 1;
+    }
+    var rg = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, isDay ? 46 : 30);
+    rg.addColorStop(0, isDay ? 'rgba(255,240,190,.95)' : 'rgba(226,236,255,.85)');
+    rg.addColorStop(0.35, isDay ? 'rgba(255,206,120,.4)' : 'rgba(190,210,255,.18)');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(sunX, sunY, isDay ? 46 : 30, 0, 6.283); ctx.fill();
+    ctx.fillStyle = isDay ? 'rgba(255,246,205,.95)' : 'rgba(235,242,255,.95)';
+    ctx.beginPath(); ctx.arc(sunX, sunY, isDay ? 8 : 6.5, 0, 6.283); ctx.fill();
+    if(!isDay){
+      ctx.fillStyle = cols[0];
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.arc(sunX + 4, sunY - 2.5, 6, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    void sunA;
+
+    // 구름
+    if(group !== 'clear'){
+      var cloudA = group === 'cloud' ? 0.42 : (group === 'fog' ? 0.28 : 0.55);
+      var n = group === 'storm' ? 3 : 4;
+      for(var ci = 0; ci < n; ci++){
+        var cx = ((el * (6 + ci * 2) + ci * w * 0.42) % (w + 200)) - 100;
+        var cy = h * (0.16 + ci * 0.11);
+        var cw = 60 + ci * 16;
+        ctx.fillStyle = 'rgba(226,236,246,' + (cloudA * (0.55 + ci * 0.08)).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, cw, cw * 0.28, 0, 0, 6.283);
+        ctx.ellipse(cx + cw * 0.4, cy - 6, cw * 0.55, cw * 0.24, 0, 0, 6.283);
+        ctx.ellipse(cx - cw * 0.45, cy + 4, cw * 0.45, cw * 0.2, 0, 0, 6.283);
+        ctx.fill();
+      }
+    }
+    if(group === 'fog'){
+      ctx.fillStyle = 'rgba(214,226,235,.18)';
+      for(var fi = 0; fi < 3; fi++) ctx.fillRect(0, h * (0.42 + fi * 0.16), w, 10 + fi * 3);
+    }
+
+    // 비
+    for(var di = 0; di < drops.length; di++){
+      var dp = drops[di];
+      dp.y += dp.v * 0.016;
+      dp.x -= dp.v * 0.12 * 0.016;
+      if(dp.y > h + 12){ dp.y = -12; dp.x = Math.random() * (w + 40); }
+      if(dp.x < -12) dp.x = w + 10;
+      ctx.strokeStyle = 'rgba(190,225,250,' + dp.o + ')';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(dp.x, dp.y);
+      ctx.lineTo(dp.x - 2.2, dp.y + dp.l);
+      ctx.stroke();
+    }
+    // 눈
+    for(var si = 0; si < flakes.length; si++){
+      var fl = flakes[si];
+      fl.y += fl.v * 0.016;
+      fl.x += Math.sin(el * 0.9 + fl.ph) * 0.5;
+      if(fl.y > h + 6){ fl.y = -6; fl.x = Math.random() * w; }
+      ctx.fillStyle = 'rgba(255,255,255,' + fl.o + ')';
+      ctx.beginPath(); ctx.arc(fl.x, fl.y, fl.r, 0, 6.283); ctx.fill();
+    }
+    // 강풍 줄무늬
+    if(wind >= 32){
+      var wn = Math.min(10, Math.floor(wind / 8));
+      for(var wi = 0; wi < wn; wi++){
+        var wy = (wi * 37 + 20) % h;
+        var wx = ((el * (120 + wi * 22)) % (w + 160)) - 80;
+        ctx.strokeStyle = 'rgba(220,240,255,.16)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + 34 + wi * 4, wy - 2);
+        ctx.stroke();
+      }
+    }
+    // 뇌우 번쩍
+    if(group === 'storm' && (el % 7) > 6.86){
+      ctx.fillStyle = 'rgba(255,255,255,.14)';
+      ctx.fillRect(0, 0, w, h);
+    }
+    sceneRAF = requestAnimationFrame(frame);
+  }
+  sceneRAF = requestAnimationFrame(frame);
+}
+
+/* ---------------- UI 상태 ---------------- */
+var UI = { view:'select', sel:'seoul', mode:'flight', pack:[], busy:false };
+var PACKS = [
+  { id:'umbrella', ic:'☂️', k:'umbrella' },
+  { id:'puffer', ic:'🧥', k:'puffer' },
+  { id:'sunglasses', ic:'🕶️', k:'sunglasses' },
+  { id:'medicine', ic:'💊', k:'medicine' }
+];
+
+function wxSummary(id){
+  var w = S.wx[id];
+  if(!w) return null;
+  var m = wxMeta(w.code);
+  return { w:w, m:m, label: S.lang === 'ko' ? m.ko : m.en, ic:m.ic, g:m.g };
+}
+function needsFor(id, atMs){
+  var w = S.wx[id];
+  if(!w) return {};
+  var m = wxMeta(w.code), g = m.g;
+  var off = offSec(id);
+  var hour = localParts(off).hour;
+  if(atMs) hour = new Date(atMs + off * 1000).getUTCHours() + new Date(atMs + off * 1000).getUTCMinutes() / 60;
+  return {
+    umbrella: (g === 'rain' || g === 'storm' || (w.precip || 0) > 0.2 || (w.rain || 0) > 0.2),
+    puffer: (w.temp <= 8 || g === 'snow' || (w.snow || 0) > 0),
+    sunglasses: (g === 'clear' && dayWord(hour)),
+    medicine: false
+  };
+}
+function tzDiffHours(fromId, toId){
+  return Math.round((offSec(toId) - offSec(fromId)) / 3600);
+}
+
+/* ---------------- 패널 렌더 ---------------- */
+function updateUnit(){
+  var st = $('stage');
+  if(st && st.clientWidth) st.style.setProperty('--u', (st.clientWidth / 1000) + 'px');
+}
+function render(){
+  var p = $('panelInner');
+  if(sceneRAF){ cancelAnimationFrame(sceneRAF); sceneRAF = 0; }
+  if(UI.view === 'transit' && S.transit) p.innerHTML = viewTransit();
+  else if(UI.view === 'arrival' && S.arrival) p.innerHTML = viewArrival();
+  else if(UI.view === 'stamped' && S.arrival) p.innerHTML = viewStamped();
+  else p.innerHTML = viewSelect();
+
+  syncHud();
+  syncPins();
+  syncChipsSel();
+  drawRoutes();
+  if(UI.view === 'select') mountScene(S.wx[UI.sel], UI.sel);
+  else if(UI.view === 'arrival' && S.arrival) mountScene(S.wx[S.arrival.city], S.arrival.city);
+  else if(UI.view === 'stamped' && S.arrival) mountScene(S.wx[S.arrival.city], S.arrival.city);
+  else if(S.transit) mountScene(S.wx[S.transit.to], S.transit.to);
+  if(UI.view === 'transit') tickTransit(true);
+}
+
+function sceneHead(cityId, badgeText, badgeRight){
+  var c = BY[cityId];
+  var s = wxSummary(cityId);
+  var lp = localParts(offSec(cityId));
+  var temp = s ? tempStr(s.w.temp) : '—';
+  return '' +
+  '<div class="scene-wrap">' +
+    '<canvas id="sceneCv"></canvas>' +
+    '<div class="grade"></div>' +
+    '<div class="badge"><span class="live"></span>' + esc(badgeText || t('live')) + '</div>' +
+    (badgeRight ? '<div class="badge right">' + badgeRight + '</div>' : '') +
+    '<div class="scene-cap">' +
+      '<div class="city">' + c.flag + ' ' + esc(cname(c)) + '<small>' + esc(country(c)) + ' · ' + esc(lp.time) + ' ' + esc(lp.date) + '</small></div>' +
+      '<div class="temp">' + temp + '<small>' + (s ? s.ic : '') + '</small></div>' +
+    '</div>' +
+  '</div>';
+}
+
+function wxGrid(id){
+  var s = wxSummary(id);
+  if(!s){
+    return '<div class="wxgrid"><div class="wxcell" style="grid-column:span 3"><div class="k">' + t('weatherNow') + '</div>' +
+      '<div class="v" style="font-size:12px;font-weight:600;color:var(--muted)">' + t('noWx') + '</div></div></div>';
+  }
+  var w = s.w;
+  var lp = localParts(offSec(id));
+  return '<div class="wxgrid">' +
+    '<div class="wxcell"><div class="k">' + t('humidity') + '</div><div class="v">' + num(w.hum) + '<small>%</small></div></div>' +
+    '<div class="wxcell"><div class="k">' + t('precip') + '</div><div class="v">' + num(w.precip, 1) + '<small>mm</small></div></div>' +
+    '<div class="wxcell"><div class="k">' + t('snowfall') + '</div><div class="v">' + num(w.snow, 1) + '<small>cm</small></div></div>' +
+    '<div class="wxcell"><div class="k">' + t('wind') + '</div><div class="v">' + num(w.wind) + '<small>km/h</small></div></div>' +
+    '<div class="wxcell"><div class="k">' + t('localTime') + '</div><div class="v">' + lp.time + '</div></div>' +
+    '<div class="wxcell"><div class="k">' + s.label + '</div><div class="v" style="font-size:12px">' + s.ic + ' ' + num(w.temp, 1) + '°</div></div>' +
+  '</div>';
+}
+
+function viewSelect(){
+  var id = UI.sel;
+  var c = BY[id];
+  var here = id === S.loc;
+  var s = wxSummary(id);
+  var lp = localParts(offSec(id));
+  var html = sceneHead(id, s ? s.label : t('loading'));
+
+  html += '<div class="pbody">';
+
+  if(here){
+    html += '<div class="sect"><div id="wxwrap">' + wxGrid(id) + '</div></div>';
+    html += '<div class="sect"><div class="routebox">' +
+      '<div class="r1"><span>' + c.flag + ' ' + esc(cname(c)) + '</span><span style="font-size:11px;color:var(--teal)">' + t('here') + '</span></div>' +
+      '<div class="r2"><span>' + t('startTrip') + '</span></div></div></div>';
+    html += '<div class="sect"><div class="sect-t">' + t('near') + '</div>' + nearList(id) + '</div>';
+    html += '<button class="btn ghost" data-act="random" type="button">' + t('random') + '</button>';
+    html += '</div>';
+    return html;
+  }
+
+  var mode = UI.mode;
+  if(!trainOf(S.loc, id)) mode = 'flight';
+  var info = routeInfo(S.loc, id, mode);
+  var diff = tzDiffHours(S.loc, id);
+  var arriveMs = Date.now() + info.min * 60000;
+
+  html += '<div class="sect"><div id="wxwrap">' + wxGrid(id) + '</div></div>';
+
+  html += '<div class="sect"><div class="routebox">' +
+    '<div class="r1"><span>' + BY[S.loc].flag + ' ' + esc(cname(BY[S.loc])) + ' <span class="arrow">→</span> ' +
+      esc(cname(c)) + '</span><span style="font-size:11px;color:var(--muted)">' + km(info.km) + '</span></div>' +
+    '<div class="r2">' +
+      '<span>' + t('dur') + ' <b>' + dur(info.min) + '</b> · ' + (info.real ? t('sched') : t('est')) + '</span>' +
+      '<span>' + t('tzDiff') + ' <b>' + (diff > 0 ? '+' : '') + diff + 'h</b></span>' +
+      '<span>' + t('arrivesAt') + ' <b>' + fmtClock(arriveMs, offSec(id)) + '</b> ' + fmtDay(arriveMs, offSec(id)) + '</span>' +
+    '</div>' +
+    (trainOf(S.loc, id) ? '<div class="modes">' +
+      '<button class="mode' + (mode === 'flight' ? ' on' : '') + '" data-act="mode" data-v="flight" type="button">✈️ ' + t('flight') + '<small>' + dur(routeInfo(S.loc, id, 'flight').min) + '</small></button>' +
+      '<button class="mode' + (mode === 'train' ? ' on' : '') + '" data-act="mode" data-v="train" type="button">🚄 ' + t('train') + '<small>' + dur(routeInfo(S.loc, id, 'train').min) + '</small></button>' +
+    '</div>' : '') +
+  '</div></div>';
+
+  html += '<div class="sect"><div class="sect-t">' + t('packTitle') + '<span>' + t('packCount', { n:UI.pack.length }) + '</span></div>' +
+    '<div class="packitems">' + PACKS.map(function(it){
+      return '<button class="packitem' + (UI.pack.indexOf(it.id) >= 0 ? ' on' : '') + '" data-act="pack" data-v="' + it.id + '" type="button">' +
+        '<span class="ic">' + it.ic + '</span>' + t(it.k) + '</button>';
+    }).join('') + '</div>' +
+    '<div class="packnote">' + t('packHint') + '</div></div>';
+
+  html += '<button class="btn primary" data-act="depart" type="button" ' + (UI.pack.length === 2 ? '' : 'disabled') + '>' +
+    '🚀 ' + t('depart') + '</button>';
+  if(UI.pack.length !== 2){
+    html += '<div class="packnote" style="text-align:center;margin-top:7px">' + t('packWait') + '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function nearList(fromId){
+  var list = CITIES.filter(function(c){ return c.id !== fromId && !S.stamps[c.id]; })
+    .map(function(c){ return { c:c, d:haversine(BY[fromId], c) }; })
+    .sort(function(a, b){ return a.d - b.d; }).slice(0, 3);
+  if(!list.length){
+    list = CITIES.filter(function(c){ return c.id !== fromId; }).map(function(c){ return { c:c, d:haversine(BY[fromId], c) }; })
+      .sort(function(a, b){ return a.d - b.d; }).slice(0, 3);
+  }
+  return list.map(function(x){
+    var info = routeInfo(fromId, x.c.id, trainOf(fromId, x.c.id) ? 'train' : 'flight');
+    return '<button class="act" data-act="goto" data-id="' + x.c.id + '" type="button" style="width:100%;margin-bottom:6px">' +
+      '<span class="ic">' + x.c.flag + '</span><span>' + esc(cname(x.c)) +
+      '<small>' + km(x.d) + ' · ' + (trainOf(fromId, x.c.id) ? '🚄 ' : '✈️ ') + dur(info.min) + '</small></span></button>';
+  }).join('');
+}
+
+/* ---------------- 이동 중 ---------------- */
+function viewTransit(){
+  var tr = S.transit;
+  var from = BY[tr.from], to = BY[tr.to];
+  var icon = tr.mode === 'train' ? '🚄' : '✈️';
+  var html = sceneHead(tr.to, tr.mode === 'train' ? t('train') : t('flight'), tr.speedMode === 'real' ? t('modeReal') : t('modeFast'));
+  html += '<div class="pbody">' +
+    '<div class="sect"><div class="routebox">' +
+      '<div class="r1"><span>' + trackLabel(tr.from, tr.to) + '</span><span style="font-size:11px;color:var(--muted)">' + km(tr.km) + '</span></div>' +
+      '<div class="r2"><span>' + (tr.mode === 'train' ? '🚄 ' + t('train') : '✈️ ' + t('flight')) + ' · ' + dur(tr.totalMin) + '</span>' +
+      (tr.delayMin ? '<span style="color:var(--gold)">⚠️ ' + t('delay', { n:tr.delayMin }) + '</span>' : '') + '</div>' +
+    '</div></div>' +
+    '<div class="sect">' +
+      '<div class="bar"><i id="tBar" style="width:0%"></i><span class="plane" id="tPlane" style="left:0%">' + icon + '</span></div>' +
+      '<div class="ticks"><span id="tFromClock">' + fmtClock(tr.startLocalFrom, offSec(tr.from)) + '</span>' +
+      '<span id="tRemain" style="color:var(--gold);font-weight:800">' + dur(tr.totalMin) + '</span>' +
+      '<span id="tToClock">' + fmtClock(tr.startLocalTo + tr.totalMin * 60000, offSec(tr.to)) + '</span></div>' +
+    '</div>' +
+    '<div class="sect"><div class="kv"><span class="k">' + t('remaining') + '</span><span class="v" id="tRemain2">' + dur(tr.totalMin) + '</span></div>' +
+      '<div class="kv"><span class="k">' + t('arrivesAt') + ' (' + cname(to) + ')</span><span class="v" id="tArrive">' +
+        fmtClock(tr.startLocalTo + tr.totalMin * 60000, offSec(tr.to)) + ' · ' + t('localTime') + '</span></div>' +
+      '<div class="kv"><span class="k">' + t('simClock') + '</span><span class="v" id="tElapsed">0' + (S.lang === 'ko' ? '분' : 'm') + '</span></div>' +
+    '</div>' +
+    (tr.speedMode === 'fast' ?
+      '<div class="sect"><div class="sect-t">' + t('speed') + '<span>' + t('fastMode') + '</span></div><div class="modes">' +
+        [1, 4, 20].map(function(b){
+          return '<button class="mode' + (S.boost === b ? ' on' : '') + '" data-act="boost" data-v="' + b + '" type="button">' + b + '×</button>';
+        }).join('') +
+      '</div></div>' :
+      '<div class="sect"><div class="packnote">' + t('realMode') + ' · ' + t('keepGoing') + '</div></div>'
+    ) +
+    '<button class="btn primary" data-act="skip" type="button">' + t('skip') + '</button>' +
+  '</div>';
+  return html;
+}
+function trackLabel(a, b){
+  var A = BY[a], B = BY[b];
+  return A.flag + ' ' + esc(cname(A)) + ' <span class="arrow">→</span> ' + esc(cname(B));
+}
+function tickTransit(initial){
+  if(transitTimer){ clearTimeout(transitTimer); transitTimer = 0; }
+  var tr = S.transit;
+  if(!tr || UI.view !== 'transit') return;
+  var rate = (tr.speedMode === 'real' ? 1 : 720) * (S.boost || 1);
+  var totalMs = tr.totalMin * 60000;
+  var sim = (Date.now() - tr.startReal) * rate;
+  var p = Math.max(0, Math.min(1, sim / totalMs));
+
+  // 지도 위 여행자
+  if(!travelPts) travelPts = routePts(tr.from, tr.to, tr.mode);
+  setTraveler(travelerAt(p), tr.mode);
+
+  var bar = $('tBar'), plane = $('tPlane');
+  if(bar) bar.style.width = (p * 100).toFixed(2) + '%';
+  if(plane) plane.style.left = (p * 100).toFixed(2) + '%';
+  var rem = Math.max(0, tr.totalMin - sim / 60000);
+  var r1 = $('tRemain'), r2 = $('tRemain2'), el = $('tElapsed');
+  if(r1) r1.textContent = dur(rem);
+  if(r2) r2.textContent = dur(rem);
+  if(el) el.textContent = dur(sim / 60000);
+
+  if(p >= 1) finishTransit();
+  else if(!initial) transitTimer = setTimeout(tickTransit, 220);
+}
+var transitTimer = 0;
+
+function depart(){
+  var id = UI.sel;
+  var mode = UI.mode;
+  if(!trainOf(S.loc, id)) mode = 'flight';
+  var info = routeInfo(S.loc, id, mode);
+  if(!info || info.min < 1) return;
+
+  var diff = Math.abs(tzDiffHours(S.loc, id));
+  var evt = dailyEvent(S.loc, id, mode);
+  var delay = evt ? evt.min : 0;
+  var total = info.min + delay;
+
+  S.transit = {
+    from:S.loc, to:id, mode:mode, km:info.km,
+    baseMin:info.min, delayMin:delay, totalMin:total,
+    startReal:Date.now(),
+    startLocalFrom:Date.now(),
+    startLocalTo:Date.now(),
+    speedMode:'fast', evtKey:evt ? evt.key : '',
+    pack:UI.pack.slice(),
+    destWx:S.wx[id] ? JSON.parse(JSON.stringify(S.wx[id])) : null,
+    tz:diff
+  };
+  S.boost = 1;
+  UI.view = 'transit';
+  UI.pack = [];
+  travelPts = null;
+
+  pushLog({ t:'depart', at:Date.now(), from:S.transit.from, to:id, mode:mode, min:total, delay:delay, evt:evt ? evt.key : '' });
+  if(delay) pushLog({ t:'delay', at:Date.now(), city:id, min:delay, evt:evt.key });
+  save();
+  render();
+  toast(evt ? (S.lang === 'ko' ? evtText(evt.key) : evtText(evt.key)) : t('fineEvt'));
+  setTimeout(function(){ if(UI.view === 'transit') tickTransit(); }, 200);
+}
+function evtText(k){
+  if(k === 'wind') return t('windEvt');
+  if(k === 'rain') return t('rainEvt');
+  if(k === 'snow') return t('snowEvt');
+  return t('fineEvt');
+}
+function dailyEvent(fromId, toId, mode){
+  var a = S.wx[fromId], b = S.wx[toId];
+  if(!a && !b) return null;
+  var wind = Math.max(a ? a.wind || 0 : 0, b ? b.wind || 0 : 0);
+  var rain = Math.max(a ? a.precip || 0 : 0, b ? b.precip || 0 : 0);
+  var snow = Math.max(a ? a.snow || 0 : 0, b ? b.snow || 0 : 0);
+  var cap = mode === 'train' ? 0.6 : 1;
+  if(wind >= 50) return { key:'wind', min:Math.round(45 * cap) };
+  if(snow >= 1) return { key:'snow', min:Math.round(40 * cap) };
+  if(rain >= 6) return { key:'rain', min:Math.round(30 * cap) };
+  if(wind >= 32) return { key:'wind', min:Math.round(20 * cap) };
+  return null;
+}
+
+function finishTransit(){
+  var tr = S.transit;
+  if(!tr) return;
+  if(transitTimer){ clearTimeout(transitTimer); transitTimer = 0; }
+
+  var need = needsFor(tr.to, Date.now());
+  need.medicine = Math.abs(tr.tz) >= 5;
+  var review = PACKS.map(function(it){
+    var picked = tr.pack.indexOf(it.id) >= 0;
+    var needed = !!need[it.id];
+    return { id:it.id, k:it.k, ic:it.ic, picked:picked, needed:needed };
+  });
+  var score = 0;
+  review.forEach(function(r){ if(r.picked && r.needed) score += 15; else if(r.picked && !r.needed) score -= 6; });
+  if(score < 0) score = 0;
+
+  var sev = Math.min(100, Math.round(Math.abs(tr.tz) / 12 * 100));
+  if(Math.abs(tr.tz) >= 3 && tr.totalMin >= 480) sev = Math.min(100, sev + 5);
+
+  S.arrival = {
+    city:tr.to, from:tr.from, mode:tr.mode, at:Date.now(),
+    jetlag:sev, jet0:sev, pack:tr.pack, review:review, packScore:score,
+    acts:{}, totalMin:tr.totalMin, delay:tr.delayMin, evt:tr.evtKey, tz:tr.tz
+  };
+  S.loc = tr.to;
+  pushLog({ t:'arrive', at:Date.now(), city:tr.to, from:tr.from, to:tr.to, mode:tr.mode, temp: (S.wx[tr.to] || {}).temp, code:(S.wx[tr.to] || {}).code, tz:tr.tz });
+  S.transit = null;
+  travelPts = null;
+  setTraveler(null);
+  UI.view = 'arrival';
+  save();
+  fetchCity(tr.to, true).then(function(){ if(UI.view === 'arrival') render(); }).catch(function(){});
+  render();
+}
+
+/* ---------------- 도착 / 적응 ---------------- */
+function actList(a){
+  var hour = localParts(offSec(a.city)).hour;
+  var day = dayWord(hour);
+  var list = [
+    { k:'water', ic:'💧', name:'actWater', sub:'actWaterS', cost:10, ok:true },
+    { k:'sun',   ic:'☀️', name:'actSun',   sub:'actSunS',   cost:18, ok:day },
+    { k:'sleep', ic:'🌙', name:'actSleep', sub:'actSleepS', cost:24, ok:(hour >= 21 || hour < 6) },
+    { k:'walk',  ic:'🚶', name:'actWalk',  sub:'actWalkS',  cost:8,  ok:true },
+    { k:'med',   ic:'💊', name:'actMed',   sub:'actMedS',   cost:12, ok:(a.pack.indexOf('medicine') >= 0) }
+  ];
+  return list;
+}
+function viewArrival(){
+  var a = S.arrival;
+  var c = BY[a.city];
+  var s = wxSummary(a.city);
+  var visited = !!S.stamps[a.city];
+  var html = sceneHead(a.city, t('arrived'), s ? s.ic + ' ' + tempStr(s.w.temp) : '');
+  html += '<div class="pbody">';
+
+  if(visited){
+    html += '<div class="sect"><div class="routebox"><div class="r1"><span>🛂 ' + t('visited') + '</span></div>' +
+      '<div class="r2"><span>' + t('reVisit') + '</span></div></div></div>';
+  }
+  html += '<div class="sect"><div id="wxwrap">' + wxGrid(a.city) + '</div></div>';
+
+  // 짐 평가
+  html += '<div class="sect"><div class="sect-t">' + t('packReview') + '<span>' + t('scoreGain', { n:a.packScore }) + '</span></div><div class="feedback">';
+  a.review.forEach(function(r){
+    var cls = (r.picked && r.needed) ? 'good' : (r.picked && !r.needed) ? 'bad' : '';
+    var e = (r.picked && r.needed) ? '✅' : (r.picked && !r.needed) ? '➖' : '⬜';
+    var txt = r.picked ? ((r.picked && r.needed) ? t('good') : t('bad')) : (r.needed ? (S.lang === 'ko' ? '필요했는데 안 챙겼어요' : 'Was needed — not packed') : (S.lang === 'ko' ? '안 챙겨도 됐어요' : 'Not needed'));
+    html += '<div class="fb ' + cls + '"><span class="e">' + e + '</span><span>' + r.ic + ' ' + t(r.k) + '<small>' + txt + '</small></span></div>';
+  });
+  html += '</div></div>';
+
+  // 시차
+  var lvl = a.jetlag >= 60 ? t('jetlagHigh') : a.jetlag >= 25 ? t('jetlagMid') : t('jetlagLow');
+  html += '<div class="sect"><div class="sect-t">' + t('jetlag') + '<span>' + lvl + ' · ' + Math.round(a.jetlag) + '%</span></div>' +
+    '<div class="gauge"><span class="pinm" style="left:' + Math.max(2, Math.min(98, a.jetlag)) + '%"></span></div>' +
+    '<div class="gaugelabels"><span>0%</span><span>100%</span></div>' +
+    '<div class="packnote">' + t('adaptHint') + '</div>' +
+    '<div class="acts" style="margin-top:9px">' + actList(a).map(function(x){
+      var used = a.acts[x.k] || 0;
+      var dis = (!x.ok || used >= 2 || a.jetlag <= 0) ? ' disabled' : '';
+      return '<button class="act' + (used >= 2 ? ' done' : '') + '" data-act="adapt" data-v="' + x.k + '" type="button"' + dis + '>' +
+        '<span class="ic">' + x.ic + '</span><span>' + t(x.name) + '<small>' + t(x.sub) + (used ? ' · ' + used + '/2' : '') + '</small></span></button>';
+    }).join('') + '</div></div>';
+
+  if(!visited){
+    html += '<button class="btn primary" data-act="stamp" type="button">🛂 ' + t('stampBtn') + '</button>';
+  } else {
+    html += '<button class="btn ghost" data-act="next" type="button">' + t('nextCity') + '</button>';
+  }
+  html += '</div>';
+  return html;
+}
+function viewStamped(){
+  var a = S.arrival;
+  var c = BY[a.city];
+  var st = S.stamps[a.city];
+  var gain = st ? st.gain : 0;
+  var html = sceneHead(a.city, t('stampGot'), '');
+  html += '<div class="pbody"><div class="stampbig">' +
+    '<div class="seal"><div><b>' + esc(cname(c)) + '</b><small>' + fmtDay(Date.now(), offSec(a.city)) + '</small></div></div>' +
+    '<div style="font-size:13px;font-weight:800;color:var(--gold)">' + t('scoreGain', { n:gain }) + '</div>' +
+    '<div style="font-size:11.5px;color:var(--muted);font-weight:600">' +
+      (S.lang === 'ko' ? '여행 점수 ' + S.score + '점 · 도장 ' + Object.keys(S.stamps).length + '/16' : 'Score ' + S.score + ' · ' + Object.keys(S.stamps).length + '/16 stamps') +
+    '</div>' +
+  '</div>' +
+  '<button class="btn primary" data-act="next" type="button" style="margin-top:14px">' + t('nextCity') + '</button>' +
+  '</div>';
+  return html;
+}
+
+function doStamp(){
+  var a = S.arrival;
+  if(!a || S.stamps[a.city]) { UI.view = 'stamped'; render(); return; }
+  var w = S.wx[a.city] || {};
+  var adaptBonus = Math.round((100 - a.jetlag) / 100 * 30);
+  var gain = 20 + a.packScore + adaptBonus;
+  S.stamps[a.city] = { at:Date.now(), temp:w.temp, code:w.code, gain:gain, jet:a.jetlag };
+  S.score += gain;
+  pushLog({ t:'stamp', at:Date.now(), city:a.city, gain:gain });
+  UI.view = 'stamped';
+  save();
+  renderStamps(); renderLog(); syncHud(); syncPins();
+  render();
+}
+function nextCity(){
+  S.arrival = null;
+  UI.view = 'select';
+  UI.sel = S.loc;
+  UI.pack = [];
+  save();
+  render();
+}
+
+/* ---------------- 기록/여권 ---------------- */
+function pushLog(e){
+  S.log.push(e);
+  if(S.log.length > 60) S.log = S.log.slice(-60);
+  save();
+  renderLog();
+}
+function logText(e){
+  var ko = S.lang === 'ko';
+  if(e.t === 'depart'){
+    var a = BY[e.from], b = BY[e.to];
+    return {
+      ic: e.mode === 'train' ? '🚄' : '✈️',
+      main: cname(a) + ' → ' + cname(b),
+      sub: (e.mode === 'train' ? (ko ? '기차' : 'train') : (ko ? '비행' : 'flight')) + ' · ' + dur(e.min)
+    };
+  }
+  if(e.t === 'delay'){
+    return { ic:'⚠️', main: (ko ? '지연 ' + e.min + '분' : e.min + ' min delay'),
+      sub: evtText(e.evt) };
+  }
+  if(e.t === 'arrive'){
+    var s = e.code != null ? wxMeta(e.code) : null;
+    return { ic:'📍', main: cname(BY[e.city]) + (ko ? ' 도착' : ' arrival'),
+      sub: (e.temp != null ? tempStr(e.temp) + ' ' + (s ? (ko ? s.ko : s.en) : '') + ' · ' : '') + (ko ? '시차 ' + Math.abs(e.tz) + '시간' : 'jet lag ' + Math.abs(e.tz) + 'h') };
+  }
+  if(e.t === 'stamp'){
+    return { ic:'🛂', main: cname(BY[e.city]) + (ko ? ' 도장' : ' stamp'), sub: '+' + e.gain + (ko ? '점' : ' pts') };
+  }
+  return { ic:'•', main:'', sub:'' };
+}
+function renderLog(){
+  var ul = $('log');
+  if(!ul) return;
+  if(!S.log.length){ ul.innerHTML = '<li><span class="x empty">' + t('logEmpty') + '</span></li>'; return; }
+  var out = '';
+  S.log.slice().reverse().slice(0, 24).forEach(function(e){
+    var d = new Date(e.at);
+    var hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    var md = (d.getMonth() + 1) + '/' + d.getDate();
+    var x = logText(e);
+    out += '<li><span class="t">' + md + ' ' + hh + '</span><span class="e">' + x.ic + '</span>' +
+      '<span class="x"><b>' + esc(x.main) + '</b><small>' + esc(x.sub) + '</small></span></li>';
+  });
+  ul.innerHTML = out;
+}
+function renderStamps(){
+  var box = $('stamps');
+  if(!box) return;
+  var out = '';
+  CITIES.forEach(function(c){
+    var st = S.stamps[c.id];
+    out += '<div class="stamp' + (st ? ' on' : '') + '">' +
+      '<div><span class="f">' + c.flag + '</span>' + esc(cname(c)) +
+      '<span class="d">' + (st ? fmtDay(st.at, offSec(c.id)) + ' · ' + tempStr(st.temp) : '') + '</span></div>' +
+    '</div>';
+  });
+  box.innerHTML = out;
+  var n = Object.keys(S.stamps).length;
+  $('passMeta').textContent = n + ' / 16';
+  renderGrade(n);
+}
+function gradeIdx(n){
+  if(n >= 12) return 3;
+  if(n >= 6) return 2;
+  if(n >= 2) return 1;
+  return 0;
+}
+function renderGrade(n){
+  var g = gradeIdx(n);
+  var box = $('gradeBox');
+  if(!box) return;
+  box.innerHTML = '<div class="em">' + ['🧳','🎒','🌏','🏆'][g] + '</div><div>' +
+    '<div class="g1">' + t('grade' + g) + '</div>' +
+    '<div class="g2">' + t('travelScore') + ' ' + S.score + t('scoreUnit') + ' · ' + t('gradeHint') + '</div></div>';
+}
+function syncHud(){
+  $('hudScore').textContent = S.score;
+  $('hudStamps').textContent = Object.keys(S.stamps).length;
+  $('hudScoreUnit').textContent = t('scoreUnit');
+  $('brandSub').textContent = t('brandSub');
+  $('passTitle').textContent = t('passTitle');
+  $('logTitle').textContent = t('logTitle');
+  $('mapTitle').textContent = t('mapTitle');
+  $('mapHint').textContent = t('mapHint');
+  $('lgAir').textContent = t('lgAir');
+  $('lgRail').textContent = t('lgRail');
+  $('lgDone').textContent = t('lgDone');
+  $('lgNote').textContent = t('lgNote');
+  $('resetBtn').textContent = t('reset');
+  $('langBtn').textContent = S.lang === 'ko' ? 'EN' : '한국어';
+  document.documentElement.lang = S.lang;
+  document.title = S.lang === 'ko'
+    ? '세계여행 라이브 — 실제 날씨·시차로 떠나는 웹게임 | 세픽기획'
+    : 'World Trip Live — travel with real weather & time zones | Sepik Planning';
+}
+
+/* ---------------- 도시 칩 ---------------- */
+function renderChips(){
+  var box = $('chips');
+  if(!box) return;
+  var out = '';
+  CITIES.forEach(function(c){
+    var s = wxSummary(c.id);
+    out += '<button class="chip' + (UI.sel === c.id ? ' on' : '') + '" data-id="' + c.id + '" type="button"' + (s ? '' : ' disabled') + '>' +
+      '<span class="fl">' + c.flag + '</span><span class="nm">' + esc(cname(c)) + '</span>' +
+      '<span class="we">' + (s ? s.ic : '') + '</span>' +
+      '<span class="tp">' + (s ? tempStr(s.w.temp) : '···') + '</span></button>';
+  });
+  box.innerHTML = out;
+}
+function syncChipsSel(){
+  var chips = $('chips').querySelectorAll('.chip');
+  for(var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', chips[i].getAttribute('data-id') === UI.sel);
+}
+
+/* ---------------- 이벤트 ---------------- */
+function selectCity(id){
+  if(!BY[id]) return;
+  if(S.transit){ toast(S.lang === 'ko' ? '이동 중에는 목적지를 바꿀 수 없어요' : 'You cannot change destination in transit'); return; }
+  UI.sel = id;
+  UI.pack = [];
+  UI.mode = trainOf(S.loc, id) ? 'train' : 'flight';
+  S.arrival = null;
+  UI.view = 'select';
+  save();
+  render();
+  syncChipsSel();
+  renderChips();
+  if(!S.wx[id] || Date.now() - (S.wx[id].at || 0) > 10 * 60 * 1000){
+    fetchCity(id).then(function(){
+      if(UI.view === 'select' && UI.sel === id){
+        render(); renderChips(); syncChipsSel();
+      }
+    }).catch(function(){
+      toast(t('noWx'));
+    });
+  }
+}
+
+document.addEventListener('click', function(e){
+  var target = e.target;
+  var pin = target.closest ? target.closest('.pin') : null;
+  if(pin){ selectCity(pin.getAttribute('data-id')); return; }
+  var chip = target.closest ? target.closest('.chip') : null;
+  if(chip && !chip.disabled){ selectCity(chip.getAttribute('data-id')); return; }
+
+  var b = target.closest ? target.closest('[data-act]') : null;
+  if(!b) return;
+  var act = b.getAttribute('data-act');
+
+  if(act === 'goto'){ selectCity(b.getAttribute('data-id')); return; }
+  if(act === 'pack'){
+    var v = b.getAttribute('data-v');
+    var i = UI.pack.indexOf(v);
+    if(i >= 0) UI.pack.splice(i, 1);
+    else if(UI.pack.length < 2) UI.pack.push(v);
+    else { UI.pack.shift(); UI.pack.push(v); }
+    render();
+    return;
+  }
+  if(act === 'mode'){ UI.mode = b.getAttribute('data-v'); render(); return; }
+  if(act === 'depart'){ if(UI.pack.length === 2) depart(); return; }
+  if(act === 'boost'){
+    S.boost = parseInt(b.getAttribute('data-v'), 10) || 1;
+    save(); render();
+    return;
+  }
+  if(act === 'skip'){
+    var tr = S.transit;
+    if(tr){ tr.startReal = Date.now() - (tr.totalMin * 60000) / ((tr.speedMode === 'real' ? 1 : 720) * (S.boost || 1)); save(); tickTransit(true); }
+    return;
+  }
+  if(act === 'adapt'){
+    var k = b.getAttribute('data-v');
+    var a = S.arrival;
+    if(!a) return;
+    var items = actList(a), it = null;
+    for(var j = 0; j < items.length; j++) if(items[j].k === k) it = items[j];
+    if(!it || !it.ok) return;
+    a.acts[k] = (a.acts[k] || 0) + 1;
+    if(a.acts[k] > 2) a.acts[k] = 2;
+    a.jetlag = Math.max(0, a.jetlag - it.cost);
+    save();
+    render();
+    return;
+  }
+  if(act === 'stamp'){ doStamp(); return; }
+  if(act === 'next'){ nextCity(); return; }
+  if(act === 'random'){
+    var pool = CITIES.filter(function(c){ return c.id !== S.loc && !S.stamps[c.id]; });
+    if(!pool.length) pool = CITIES.filter(function(c){ return c.id !== S.loc; });
+    selectCity(pool[Math.floor(Math.random() * pool.length)].id);
+    return;
+  }
+});
+
+$('langBtn').addEventListener('click', function(){
+  S.lang = S.lang === 'ko' ? 'en' : 'ko';
+  save();
+  buildMap();
+  render();
+  renderChips();
+  renderStamps();
+  renderLog();
+  syncHud();
+  syncChipsSel();
+});
+
+$('resetBtn').addEventListener('click', function(){
+  if(!confirm(t('resetAsk'))) return;
+  S = { v:1, lang:S.lang, boost:1, loc:'seoul', stamps:{}, log:[], score:0, transit:null, arrival:null, wx:S.wx };
+  try{ localStorage.removeItem(KEY); }catch(e){}
+  UI.view = 'select'; UI.sel = 'seoul'; UI.pack = [];
+  travelPts = null; setTraveler(null);
+  save();
+  render(); renderStamps(); renderLog(); renderChips(); syncChipsSel();
+  toast(S.lang === 'ko' ? '여권을 새로 만들었어요' : 'Passport reset');
+});
+
+/* 지도 위 경로 클릭 */
+$('routes').addEventListener('click', function(e){
+  var p = e.target.closest ? e.target.closest('.route.air,.route.rail') : null;
+  if(p && p.getAttribute('data-id')) selectCity(p.getAttribute('data-id'));
+});
+
+/* ---------------- 시작 ---------------- */
+function init(){
+  load();
+  buildMap();
+  UI.sel = S.loc;
+  UI.mode = 'flight';
+
+  // 진행 중이던 여행 복원
+  if(S.transit){
+    var rate = (S.transit.speedMode === 'real' ? 1 : 720) * (S.boost || 1);
+    if((Date.now() - S.transit.startReal) * rate >= S.transit.totalMin * 60000){
+      UI.view = 'transit';
+      render();
+      setTimeout(finishTransit, 60);
+    } else {
+      UI.view = 'transit';
+    }
+  } else if(S.arrival){
+    UI.view = 'arrival';
+  }
+
+  render();
+  renderChips();
+  renderStamps();
+  renderLog();
+  syncHud();
+  drawNight();
+  scheduleNight();
+
+  fetchAll().then(function(ok){
+    renderChips();
+    syncChipsSel();
+    if(ok){
+      if(UI.view === 'select') render();
+      renderStamps();
+    }
+  });
+
+  // 현재 도시 날씨는 항상 새로
+  fetchCity(S.loc, true).then(function(){
+    if(UI.view === 'select') render();
+    renderChips(); syncChipsSel();
+  }).catch(function(){
+    toast(t('noWx'));
+  });
+
+  updateUnit();
+  window.addEventListener('resize', function(){
+    clearTimeout(window.__rz);
+    window.__rz = setTimeout(function(){ updateUnit(); drawNight(); }, 300);
+  });
+
+  // 시간 표시 갱신(분 단위)
+  setInterval(function(){
+    if(UI.view === 'select' && !S.transit){
+      var lp = localParts(offSec(UI.sel));
+      var el = document.querySelector('.scene-cap .city small');
+      var c = BY[UI.sel];
+      if(el) el.textContent = country(c) + ' · ' + lp.time + ' ' + lp.date;
+    }
+  }, 20000);
+}
+init();
+
+})();
+
+</script>
+</body>
+</html>
