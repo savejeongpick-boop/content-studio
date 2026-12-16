@@ -366,7 +366,7 @@ a{color:inherit}
 <header class="top">
   <a class="brand" href="../">
     <span class="mark">세</span>
-    <span>세계여행 라이브</span>
+    <span id="brandTitle">세계여행 라이브</span>
     <span class="sub" id="brandSub">세픽기획</span>
   </a>
   <div class="hud">
@@ -378,7 +378,7 @@ a{color:inherit}
 
 <div class="wrap">
   <div class="grid">
-    <section class="mapcard" aria-label="세계 지도">
+    <section class="mapcard" aria-label="세계 지도" id="mapRegion">
       <div class="mapbar">
         <div class="t"><span class="dot-live" aria-hidden="true"></span><span id="mapTitle">실시간 세계 지도</span></div>
         <div class="zoombar">
@@ -434,14 +434,14 @@ a{color:inherit}
   </div>
 
   <div class="below">
-    <section class="card" aria-label="여권">
+    <section class="card" aria-label="여권" id="passRegion">
       <h2><span id="passTitle">🛂 내 여권</span><span class="meta" id="passMeta">0 / 16</span></h2>
       <div class="inner">
         <div class="gradebox" id="gradeBox"></div>
         <div class="stamps" id="stamps"></div>
       </div>
     </section>
-    <section class="card" aria-label="여행 일지">
+    <section class="card" aria-label="여행 일지" id="logRegion">
       <h2><span id="logTitle">📔 여행 일지</span><span class="meta"><button class="iconbtn" id="resetBtn" type="button">초기화</button></span></h2>
       <div class="inner">
         <ul class="log" id="log"></ul>
@@ -451,9 +451,16 @@ a{color:inherit}
 </div>
 
 <footer class="foot">
-  <p><b>데이터 출처</b> · 날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 실시간 현재 날씨(기온·습도·강수·강설·풍속·현지 시각). 화면의 날씨는 도시를 고를 때마다 실제로 다시 받아옵니다.</p>
-  <p><b>이동 시간</b> · 기차는 실제 운행 소요 시간(도쿄↔오사카 신칸센, 런던↔파리 유로스타, 파리↔취리히 TGV, 취리히↔로마), 비행은 주요 노선의 실제 운항 시간과 그 외 직선거리 기반 예상치입니다. 실제 항공편 스케줄·지연과는 다를 수 있습니다.</p>
-  <p><b>세이브</b> · 여권 도장과 여행 일지는 이 브라우저(localStorage)에만 저장되며 서버로 보내지 않습니다. 진행 중인 여행은 앱을 닫아도 이어집니다.</p>
+  <div id="footKo">
+    <p><b>데이터 출처</b> · 날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 실시간 현재 날씨(기온·습도·강수·강설·풍속·현지 시각). 도시를 고를 때마다 실제로 다시 받아옵니다.</p>
+    <p><b>이동 시간</b> · 기차는 실제 운행 소요 시간(도쿄↔오사카 신칸센, 런던↔파리 유로스타, 파리↔취리히 TGV, 취리히↔로마 유로시티), 비행은 주요 노선의 실제 운항 시간과 그 외 직선거리 기반 예상치입니다. 실제 항공편 스케줄·지연과는 다를 수 있습니다.</p>
+    <p><b>세이브</b> · 여권 도장과 여행 일지는 이 브라우저(localStorage)에만 저장되며 서버로 보내지 않습니다. 진행 중인 여행은 앱을 닫아도 이어집니다.</p>
+  </div>
+  <div id="footEn" hidden>
+    <p><b>Data</b> · Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> live current conditions (temperature, humidity, precipitation, snowfall, wind, local time), re-fetched every time you pick a city.</p>
+    <p><b>Travel time</b> · Trains use real timetable durations (Tokaido Shinkansen, Eurostar, TGV Lyria, EuroCity). Flights use real block times on major routes and distance-based estimates elsewhere, so actual schedules and delays may differ.</p>
+    <p><b>Save</b> · Stamps and the journal stay in this browser (localStorage) and are never sent to a server. A trip in progress continues after you close the app.</p>
+  </div>
   <p>© 세픽기획 · <a href="../">홈으로</a> · <a href="../tools/">무료 도구</a></p>
 </footer>
 
@@ -525,7 +532,7 @@ var FLIGHT_REAL = {
 /* ---------------- 문구 ---------------- */
 var STR = {
   ko:{
-    brandSub:'세픽기획', mapTitle:'실시간 세계 지도', mapHint:'도시를 눌러 목적지를 고르세요',
+    brandSub:'세픽기획', appName:'세계여행 라이브', mapTitle:'실시간 세계 지도', mapHint:'도시를 눌러 목적지를 고르세요',
     lgAir:'비행 항로', lgRail:'기차 노선', lgDone:'지나온 길', lgNote:'밤인 지역은 어둡게 표시됩니다',
     passTitle:'🛂 내 여권', logTitle:'📔 여행 일지', reset:'초기화', scoreUnit:'점',
     here:'지금 있는 도시', live:'실시간', localTime:'현지 시각', humidity:'습도', precip:'강수',
@@ -559,7 +566,7 @@ var STR = {
     zoomIn:'🔍 확대', zoomOut:'🌐 전체'
   },
   en:{
-    brandSub:'Sepik Planning', mapTitle:'Live world map', mapHint:'Tap a city to choose your destination',
+    brandSub:'Sepik Planning', appName:'World Trip Live', mapTitle:'Live world map', mapHint:'Tap a city to choose your destination',
     lgAir:'Flight route', lgRail:'Rail route', lgDone:'Travelled', lgNote:'Dark areas are in night now',
     passTitle:'🛂 My passport', logTitle:'📔 Travel journal', reset:'Reset', scoreUnit:'pts',
     here:'You are here', live:'live', localTime:'Local time', humidity:'Humidity', precip:'Precip.',
@@ -1699,6 +1706,13 @@ function syncHud(){
   $('hudStamps').textContent = Object.keys(S.stamps).length;
   $('hudScoreUnit').textContent = t('scoreUnit');
   $('brandSub').textContent = t('brandSub');
+  $('brandTitle').textContent = t('appName');
+  $('mapRegion').setAttribute('aria-label', S.lang === 'ko' ? '세계 지도' : 'World map');
+  $('chips').setAttribute('aria-label', S.lang === 'ko' ? '도시 날씨 목록' : 'City weather list');
+  $('passRegion').setAttribute('aria-label', S.lang === 'ko' ? '여권' : 'Passport');
+  $('logRegion').setAttribute('aria-label', S.lang === 'ko' ? '여행 일지' : 'Travel journal');
+  var fk = $('footKo'), fe = $('footEn');
+  if(fk && fe){ fk.hidden = S.lang !== 'ko'; fe.hidden = S.lang === 'ko'; }
   $('passTitle').textContent = t('passTitle');
   $('logTitle').textContent = t('logTitle');
   $('mapTitle').textContent = t('mapTitle');
