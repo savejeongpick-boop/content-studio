@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>오크 키우기 공성전 · 세픽기획</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14100e">
+<meta name="description" content="귀여운 도트 오크 족장을 키워 인간 성벽을 부수는 클리커 + 방치형 웹게임. 설치·가입 없이 바로 플레이.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314100e'/%3E%3Crect x='6' y='8' width='20' height='14' fill='%2377a94f'/%3E%3Crect x='9' y='12' width='4' height='4' fill='%23c9332b'/%3E%3Crect x='19' y='12' width='4' height='4' fill='%23c9332b'/%3E%3Crect x='10' y='18' width='2' height='4' fill='%23f4f1df'/%3E%3Crect x='20' y='18' width='2' height='4' fill='%23f4f1df'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="hud">
+    <div class="hud-left">
+      <div class="chip gold"><span class="ico">🪙</span><b id="hud-gold">0</b></div>
+      <div class="chip small"><span class="ico">🦴</span><b id="hud-bones">0</b></div>
+    </div>
+    <div class="hud-right">
+      <div class="chip stage">성 <b id="hud-stage">1</b><span id="hud-stage-max" class="dim"></span></div>
+      <button id="btn-sound" class="iconbtn" aria-label="소리">🔊</button>
+    </div>
+  </header>
+
+  <section id="battle">
+    <canvas id="cv" width="200" height="150"></canvas>
+
+    <div id="hpwrap">
+      <div class="hp-top">
+        <span id="hp-label">인간 성벽</span>
+        <span id="hp-num">10 / 10</span>
+      </div>
+      <div class="hpbar"><i id="hp-fill"></i><span id="hp-crack"></span></div>
+    </div>
+
+    <div id="bosswrap" class="hidden">
+      <div class="boss-top"><span id="boss-label">보스 성 · 제한시간</span><b id="boss-time">30.0</b></div>
+      <div class="bossbar"><i id="boss-fill"></i></div>
+    </div>
+
+    <div id="tapHint">성문을 탭해서 공격!</div>
+  </section>
+
+  <section id="skills">
+    <button class="skill" data-skill="berserk">
+      <span class="s-ico">🔥</span><span class="s-name">광폭화</span>
+      <span class="s-cd"></span>
+    </button>
+    <button class="skill" data-skill="fire">
+      <span class="s-ico">🏹</span><span class="s-name">불화살</span>
+      <span class="s-cd"></span>
+    </button>
+    <button class="skill" data-skill="loot">
+      <span class="s-ico">💰</span><span class="s-name">전리품 2배</span>
+      <span class="s-cd"></span>
+    </button>
+  </section>
+
+  <nav id="tabs">
+    <button class="tab active" data-tab="up">⚒️ 강화</button>
+    <button class="tab" data-tab="unit">👹 동료</button>
+    <button class="tab" data-tab="rel">🦴 유물</button>
+  </nav>
+
+  <main id="panel">
+    <div class="tabpane active" id="pane-up"></div>
+    <div class="tabpane" id="pane-unit"></div>
+    <div class="tabpane" id="pane-rel"></div>
+  </main>
+
+  <footer id="footer">
+    <span id="dps-label">초당 피해 0</span>
+    <span class="dot">·</span>
+    <span id="cps-label">탭 피해 1</span>
+    <button id="btn-rebirth" class="rebirth hidden">🦴 환생</button>
+  </footer>
+
+</div>
+
+<div id="modal" class="hidden">
+  <div class="modal-card">
+    <h2 id="modal-title">제목</h2>
+    <div id="modal-body"></div>
+    <div id="modal-actions"></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<div id="rotate" class="hidden">가로 보기보다 <b>세로</b>가 편해요!</div>
+
+<script src="game.js"></script>
+</body>
+</html>
