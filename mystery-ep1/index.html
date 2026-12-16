@@ -2344,7 +2344,7 @@ function buildOverlay(){
   chars.forEach(function(c){
     var t=document.createElement("div");
     t.className="ntag"+(c.isPlayer?" me":(c.kind==="witness"?" wit":""));
-    t.textContent=c.isPlayer?(c.name+" · 나"):c.name;
+    t.textContent=c.isPlayer?(c.name==="나"?"나":c.name+" · 나"):c.name;
     t.style.display="none";
     box.appendChild(t); tagEls[c.id]=t;
     var d=document.createElement("div");
@@ -3027,6 +3027,7 @@ function initChars(){
   var p=curP();
   if(player){
     if(p){ player.pal=p.pal; player.name=p.name; }
+    else { player.name="나"; }
   } else {
     player=new Char({ id:"me", name:p?p.name:"나", pal:p?p.pal:PERSONAS[0].pal, isPlayer:true, kind:"player", x:5.4, y:10.6, home:{x:5.4,y:10.6}, spd:2.6, zone:[0.6,0.6,13.2,11.2] });
   }
