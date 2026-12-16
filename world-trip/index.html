@@ -1423,8 +1423,8 @@ function tickTransit(initial){
   if(r2) r2.textContent = dur(rem);
   if(el) el.textContent = dur(sim / 60000);
 
-  if(p >= 1) finishTransit();
-  else if(!initial) transitTimer = setTimeout(tickTransit, 220);
+  if(p >= 1){ finishTransit(); return; }
+  transitTimer = setTimeout(tickTransit, 220);
 }
 var transitTimer = 0;
 
