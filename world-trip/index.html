@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8" />
+<script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e))});addEventListener("unhandledrejection",function(e){window.__errs.push(String(e.reason))});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>세계여행 라이브 — 실제 날씨·시차로 떠나는 웹게임 | 세픽기획</title>
 <meta name="description" content="실제 세계 지도 위에서 현재 날씨와 시차를 그대로 반영해 떠나는 세계여행 웹게임. 16개 도시의 실시간 기온·습도·강수·풍속과 비행·기차 소요 시간, 시차 적응까지 무료로 체험하세요." />
@@ -81,6 +82,7 @@ a{color:inherit}
 @media(max-width:940px){.grid{grid-template-columns:1fr}}
 
 /* ---------- map ---------- */
+@media(min-width:941px){.mapcard{position:sticky;top:64px}}
 .mapcard{
   position:relative;border-radius:var(--r);overflow:hidden;
   border:1px solid var(--line);box-shadow:var(--shadow);
@@ -92,7 +94,9 @@ a{color:inherit}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(67,226,189,.55)}70%{box-shadow:0 0 0 9px rgba(67,226,189,0)}100%{box-shadow:0 0 0 0 rgba(67,226,189,0)}}
 .mapbar .hint{font-size:11px;color:var(--muted);font-weight:600}
 @media(max-width:520px){.mapbar .hint{display:none}}
-.stage{position:relative;width:100%;aspect-ratio:1000/622;touch-action:manipulation;--u:0.6px}
+.stage{position:relative;width:100%;aspect-ratio:1000/622;touch-action:manipulation;--u:0.6px;overflow:hidden}
+.mapinner{position:absolute;inset:0;transform-origin:50% 50%;transition:transform .55s cubic-bezier(.22,.8,.24,1);will-change:transform}
+.zoombar{display:flex;align-items:center;gap:8px}
 .stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ocean{fill:url(#oceanGrad)}
 .land{fill:url(#landGrad);stroke:rgba(126,190,225,.34);stroke-width:.6;stroke-linejoin:round}
@@ -369,9 +373,13 @@ a{color:inherit}
     <section class="mapcard" aria-label="세계 지도">
       <div class="mapbar">
         <div class="t"><span class="dot-live" aria-hidden="true"></span><span id="mapTitle">실시간 세계 지도</span></div>
-        <div class="hint" id="mapHint">도시를 눌러 목적지를 고르세요</div>
+        <div class="zoombar">
+          <span class="hint" id="mapHint">도시를 눌러 목적지를 고르세요</span>
+          <button class="iconbtn" id="zoomBtn" type="button">🔍 확대</button>
+        </div>
       </div>
       <div class="stage" id="stage">
+       <div class="mapinner" id="mapinner">
         <svg id="mapSvg" viewBox="0 0 1000 622" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <defs>
             <linearGradient id="oceanGrad" x1="0" y1="0" x2="0" y2="1">
@@ -399,6 +407,7 @@ a{color:inherit}
         </svg>
         <div class="pins" id="pins"></div>
         <div class="traveler" id="traveler" aria-hidden="true">✈️</div>
+       </div>
       </div>
       <div class="chips" id="chips" aria-label="도시 날씨 목록"></div>
       <div class="mapfoot">
@@ -472,7 +481,7 @@ var CITIES = [
   { id:'seoul',    ko:'서울',      en:'Seoul',        cko:'대한민국', cen:'South Korea', lat:37.5665, lon:126.9780, tz:9,  air:'ICN', flag:'🇰🇷', dx:0,   dy:-14, anchor:'middle' },
   { id:'tokyo',    ko:'도쿄',      en:'Tokyo',        cko:'일본',     cen:'Japan',       lat:35.6762, lon:139.6503, tz:9,  air:'HND', flag:'🇯🇵', dx:10,  dy:2,   anchor:'start' },
   { id:'osaka',    ko:'오사카',    en:'Osaka',        cko:'일본',     cen:'Japan',       lat:34.6937, lon:135.5023, tz:9,  air:'KIX', flag:'🇯🇵', dx:-10, dy:6,   anchor:'end' },
-  { id:'taipei',   ko:'타이베이',  en:'Taipei',       cko:'대만',     cen:'Taiwan',      lat:25.0330, lon:121.5654, tz:8,  air:'TPE', flag:'🇹🇼', dx:-10, dy:-4,  anchor:'end' },
+  { id:'taipei',   ko:'타이베이',  en:'Taipei',       cko:'대만',     cen:'Taiwan',      lat:25.0330, lon:121.5654, tz:8,  air:'TPE', flag:'🇹🇼', dx:-9, dy:11,  anchor:'end' },
   { id:'bangkok',  ko:'방콕',      en:'Bangkok',      cko:'태국',     cen:'Thailand',    lat:13.7563, lon:100.5018, tz:7,  air:'BKK', flag:'🇹🇭', dx:-10, dy:-3,  anchor:'end' },
   { id:'singapore',ko:'싱가포르',  en:'Singapore',    cko:'싱가포르', cen:'Singapore',   lat:1.3521,  lon:103.8198, tz:8,  air:'SIN', flag:'🇸🇬', dx:10,  dy:6,   anchor:'start' },
   { id:'sydney',   ko:'시드니',    en:'Sydney',       cko:'호주',     cen:'Australia',   lat:-33.8688,lon:151.2093, tz:11, air:'SYD', flag:'🇦🇺', dx:-10, dy:8,   anchor:'end' },
@@ -498,9 +507,9 @@ var TRAINS = [
 ];
 /* 주요 노선 실제 운항 시간 (분) */
 var FLIGHT_REAL = {
-  'osaka|seoul':105, 'seoul|tokyo':150, 'seoul|paris':810, 'la|seoul':660,
+  'osaka|seoul':105, 'seoul|tokyo':150, 'paris|seoul':810, 'la|seoul':660,
   'newyork|seoul':830, 'paris|tokyo':870, 'london|newyork':445, 'london|paris':75,
-  'cairo|rome':215, 'newyork|la':375, 'paris|rome':125, 'reykjavik|london':195,
+  'cairo|rome':215, 'la|newyork':375, 'paris|rome':125, 'london|reykjavik':195,
   'london|tokyo':855, 'bangkok|singapore':150, 'singapore|sydney':480, 'singapore|tokyo':435,
   'cairo|london':315, 'newyork|rio':590, 'paris|newyork':485, 'la|tokyo':700
 };
@@ -537,7 +546,9 @@ var STR = {
     tripDone:'도착 완료', weatherNow:'지금 날씨', updated:'방금 갱신', cached:'최근 값',
     transitTitle:'{a} → {b}', packWait:'준비물 2개를 고르면 출발할 수 있어요',
     stampGot:'도장 획득!', travelScore:'여행 점수', backToMap:'지도 보기',
-    modeFast:'압축', modeReal:'실시간', simClock:'경과', planeNo:'편명', noData:'—'
+    modeFast:'압축', modeReal:'실시간', simClock:'경과', planeNo:'편명', noData:'—',
+    speedFast:'압축 모드', speedFastS:'1시간 = 5초', speedReal:'실시간 1:1', speedRealS:'실제 시간 그대로',
+    zoomIn:'🔍 확대', zoomOut:'🌐 전체'
   },
   en:{
     brandSub:'Sepik Planning', mapTitle:'Live world map', mapHint:'Tap a city to choose your destination',
@@ -569,7 +580,9 @@ var STR = {
     tripDone:'Arrived', weatherNow:'Now', updated:'just updated', cached:'cached',
     transitTitle:'{a} → {b}', packWait:'Pick 2 items to depart',
     stampGot:'Stamp collected!', travelScore:'Travel score', backToMap:'Back to map',
-    modeFast:'Fast', modeReal:'Real', simClock:'Elapsed', planeNo:'Flight', noData:'—'
+    modeFast:'Fast', modeReal:'Real', simClock:'Elapsed', planeNo:'Flight', noData:'—',
+    speedFast:'Fast mode', speedFastS:'1h = 5s', speedReal:'Real time 1:1', speedRealS:'true duration',
+    zoomIn:'🔍 Zoom', zoomOut:'🌐 World'
   }
 };
 function t(k, p){
@@ -793,6 +806,23 @@ function buildMap(){
   $('pins').innerHTML = pins;
   syncPins();
 }
+function setZoom(z, cityId){
+  UI.zoom = z;
+  var inner = $('mapinner');
+  var btn = $('zoomBtn');
+  if(!inner) return;
+  if(z > 1){
+    var c = BY[cityId || UI.sel] || BY.seoul;
+    var ox = Math.max(18, Math.min(82, c.p.x / W * 100));
+    var oy = Math.max(18, Math.min(82, c.p.y / H * 100));
+    inner.style.transformOrigin = ox.toFixed(2) + '% ' + oy.toFixed(2) + '%';
+    inner.style.transform = 'scale(' + z + ')';
+    if(btn){ btn.textContent = t('zoomOut'); btn.classList.add('on'); }
+  } else {
+    inner.style.transform = 'none';
+    if(btn){ btn.textContent = t('zoomIn'); btn.classList.remove('on'); }
+  }
+}
 function syncPins(){
   var pins = $('pins').querySelectorAll('.pin');
   for(var i = 0; i < pins.length; i++){
@@ -924,7 +954,7 @@ function drawNight(){
     nightCv.style.pointerEvents = 'none';
     nightCv.style.mixBlendMode = 'multiply';
     nightCv.style.zIndex = '1';
-    stage.insertBefore(nightCv, $('traveler'));
+    var inner = $('mapinner') || stage; inner.appendChild(nightCv);
   }
   var res = 5;
   var w = stage.clientWidth, h = stage.clientHeight;
@@ -1144,7 +1174,7 @@ function mountScene(wx, cityId){
 }
 
 /* ---------------- UI 상태 ---------------- */
-var UI = { view:'select', sel:'seoul', mode:'flight', pack:[], busy:false };
+var UI = { view:'select', sel:'seoul', mode:'flight', pack:[], busy:false, speed:'fast', zoom:1 };
 var PACKS = [
   { id:'umbrella', ic:'☂️', k:'umbrella' },
   { id:'puffer', ic:'🧥', k:'puffer' },
@@ -1277,6 +1307,10 @@ function viewSelect(){
       '<button class="mode' + (mode === 'flight' ? ' on' : '') + '" data-act="mode" data-v="flight" type="button">✈️ ' + t('flight') + '<small>' + dur(routeInfo(S.loc, id, 'flight').min) + '</small></button>' +
       '<button class="mode' + (mode === 'train' ? ' on' : '') + '" data-act="mode" data-v="train" type="button">🚄 ' + t('train') + '<small>' + dur(routeInfo(S.loc, id, 'train').min) + '</small></button>' +
     '</div>' : '') +
+    '<div class="modes" style="margin-top:7px">' +
+      '<button class="mode' + (UI.speed === 'fast' ? ' on' : '') + '" data-act="speed" data-v="fast" type="button">⏱ ' + t('speedFast') + '<small>' + t('speedFastS') + '</small></button>' +
+      '<button class="mode' + (UI.speed === 'real' ? ' on' : '') + '" data-act="speed" data-v="real" type="button">🕐 ' + t('speedReal') + '<small>' + t('speedRealS') + '</small></button>' +
+    '</div>' +
   '</div></div>';
 
   html += '<div class="sect"><div class="sect-t">' + t('packTitle') + '<span>' + t('packCount', { n:UI.pack.length }) + '</span></div>' +
@@ -1334,14 +1368,18 @@ function viewTransit(){
         fmtClock(tr.startLocalTo + tr.totalMin * 60000, offSec(tr.to)) + ' · ' + t('localTime') + '</span></div>' +
       '<div class="kv"><span class="k">' + t('simClock') + '</span><span class="v" id="tElapsed">0' + (S.lang === 'ko' ? '분' : 'm') + '</span></div>' +
     '</div>' +
-    (tr.speedMode === 'fast' ?
-      '<div class="sect"><div class="sect-t">' + t('speed') + '<span>' + t('fastMode') + '</span></div><div class="modes">' +
-        [1, 4, 20].map(function(b){
+    '<div class="sect"><div class="sect-t">' + t('speed') + '<span>' + (tr.speedMode === 'fast' ? t('fastMode') : t('realMode')) + '</span></div>' +
+      '<div class="modes">' +
+        '<button class="mode' + (tr.speedMode === 'fast' ? ' on' : '') + '" data-act="speedMode" data-v="fast" type="button">⏱ ' + t('speedFast') + '<small>' + t('speedFastS') + '</small></button>' +
+        '<button class="mode' + (tr.speedMode === 'real' ? ' on' : '') + '" data-act="speedMode" data-v="real" type="button">🕐 ' + t('speedReal') + '<small>' + t('speedRealS') + '</small></button>' +
+      '</div>' +
+      (tr.speedMode === 'fast' ?
+        '<div class="modes" style="margin-top:7px">' + [1, 4, 20].map(function(b){
           return '<button class="mode' + (S.boost === b ? ' on' : '') + '" data-act="boost" data-v="' + b + '" type="button">' + b + '×</button>';
-        }).join('') +
-      '</div></div>' :
-      '<div class="sect"><div class="packnote">' + t('realMode') + ' · ' + t('keepGoing') + '</div></div>'
-    ) +
+        }).join('') + '</div>' :
+        '<div class="packnote" style="margin-top:7px">' + t('realMode') + ' · ' + t('keepGoing') + '</div>'
+      ) +
+    '</div>' +
     '<button class="btn primary" data-act="skip" type="button">' + t('skip') + '</button>' +
   '</div>';
   return html;
@@ -1395,13 +1433,14 @@ function depart(){
     startReal:Date.now(),
     startLocalFrom:Date.now(),
     startLocalTo:Date.now(),
-    speedMode:'fast', evtKey:evt ? evt.key : '',
+    speedMode:UI.speed || 'fast', evtKey:evt ? evt.key : '',
     pack:UI.pack.slice(),
     destWx:S.wx[id] ? JSON.parse(JSON.stringify(S.wx[id])) : null,
     tz:diff
   };
   S.boost = 1;
   UI.view = 'transit';
+  UI.speed = 'fast';
   UI.pack = [];
   travelPts = null;
 
@@ -1687,6 +1726,7 @@ function selectCity(id){
   if(!BY[id]) return;
   if(S.transit){ toast(S.lang === 'ko' ? '이동 중에는 목적지를 바꿀 수 없어요' : 'You cannot change destination in transit'); return; }
   UI.sel = id;
+  if(UI.zoom > 1) setZoom(UI.zoom, id);
   UI.pack = [];
   UI.mode = trainOf(S.loc, id) ? 'train' : 'flight';
   S.arrival = null;
@@ -1728,6 +1768,20 @@ document.addEventListener('click', function(e){
     return;
   }
   if(act === 'mode'){ UI.mode = b.getAttribute('data-v'); render(); return; }
+  if(act === 'speed'){ UI.speed = b.getAttribute('data-v'); render(); return; }
+  if(act === 'speedMode'){
+    var tr2 = S.transit;
+    if(tr2){
+      var r0 = (tr2.speedMode === 'real' ? 1 : 720) * (S.boost || 1);
+      var prog = Math.max(0, Math.min(1, (Date.now() - tr2.startReal) * r0 / (tr2.totalMin * 60000)));
+      tr2.speedMode = b.getAttribute('data-v') === 'real' ? 'real' : 'fast';
+      if(tr2.speedMode === 'real') S.boost = 1;
+      var r1 = (tr2.speedMode === 'real' ? 1 : 720) * (S.boost || 1);
+      tr2.startReal = Date.now() - prog * tr2.totalMin * 60000 / r1;
+      save(); render();
+    }
+    return;
+  }
   if(act === 'depart'){ if(UI.pack.length === 2) depart(); return; }
   if(act === 'boost'){
     S.boost = parseInt(b.getAttribute('data-v'), 10) || 1;
@@ -1763,6 +1817,9 @@ document.addEventListener('click', function(e){
   }
 });
 
+$('zoomBtn').addEventListener('click', function(){
+  setZoom(UI.zoom > 1 ? 1 : 2.8, UI.sel);
+});
 $('langBtn').addEventListener('click', function(){
   S.lang = S.lang === 'ko' ? 'en' : 'ko';
   save();
@@ -1773,6 +1830,7 @@ $('langBtn').addEventListener('click', function(){
   renderLog();
   syncHud();
   syncChipsSel();
+  setZoom(UI.zoom, UI.sel);
 });
 
 $('resetBtn').addEventListener('click', function(){
