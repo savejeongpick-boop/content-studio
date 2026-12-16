@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI 검색(GEO) 우리 매장·비즈니스 7가지 체크리스트 — 무료 점검표 | 세픽기획</title>
+<meta name="description" content="ChatGPT·제미나이·퍼플렉시티 같은 AI 검색에 우리 매장이 나오지 않는 이유를 7가지로 점검합니다. 5분이면 끝나는 무료 체크리스트. 항목별로 무엇을 고치면 되는지 바로 알려드립니다.">
+<meta name="theme-color" content="#FAF6ED">
+<meta property="og:title" content="AI 검색(GEO) 우리 매장·비즈니스 7가지 체크리스트">
+<meta property="og:description" content="AI에게 &quot;우리 동네 사우나 추천해줘&quot;라고 물었을 때 내 가게가 나오지 않는 이유 7가지. 무료 점검표로 5분 만에 확인하세요.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/geo-check/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%232C3941'/><text x='32' y='43' font-size='30' text-anchor='middle' fill='%23FAF6ED' font-family='sans-serif' font-weight='bold'>세</text></svg>">
+<style>
+:root{
+  --ivory:#FAF6ED;
+  --paper:#FFFDF8;
+  --slate:#2C3941;
+  --slate2:#5B6B75;
+  --line:#E5DBC9;
+  --line2:#EFE8DA;
+  --clay:#A75F2C;
+  --clay-soft:#F4E6D6;
+  --sage:#6F7F6C;
+  --sage-soft:#E8EDE4;
+  --radius:16px;
+  --shadow:0 1px 2px rgba(44,57,65,.04),0 8px 24px rgba(44,57,65,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{
+  margin:0;background:var(--ivory);color:var(--slate);
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  font-size:16px;line-height:1.7;letter-spacing:-.01em;word-break:keep-all;
+  -webkit-font-smoothing:antialiased;
+}
+img{max-width:100%}
+a{color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px 72px}
+.brandbar{display:flex;align-items:center;gap:8px;padding:18px 0 4px;font-size:13px;color:var(--slate2)}
+.mark{width:26px;height:26px;border-radius:8px;background:var(--slate);color:var(--ivory);display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+.brandbar b{color:var(--slate);font-weight:700;letter-spacing:-.02em}
+.hero{padding:26px 0 8px}
+.kicker{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.09em;color:var(--clay);background:var(--clay-soft);border-radius:999px;padding:5px 11px}
+h1{font-size:clamp(25px,6.4vw,36px);line-height:1.28;letter-spacing:-.035em;margin:14px 0 10px}
+.lead{font-size:15.5px;color:var(--slate2);margin:0}
+.factline{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 0;padding:0;list-style:none}
+.factline li{font-size:12px;color:var(--slate2);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+h2{font-size:19px;letter-spacing:-.03em;margin:38px 0 10px}
+h3{font-size:15.5px;margin:0;letter-spacing:-.02em}
+p{margin:0 0 12px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.why{padding:18px 18px 6px;margin-top:22px}
+.why ol{margin:6px 0 12px;padding-left:1.2em;font-size:14.5px;color:var(--slate2)}
+.why li{margin:0 0 8px}
+.why li b{color:var(--slate)}
+.scorebar{
+  position:sticky;top:0;z-index:20;margin:18px -18px 6px;padding:12px 18px;
+  background:rgba(250,246,237,.93);backdrop-filter:saturate(160%) blur(10px);
+  border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:12px;
+}
+.scorebar .meter{flex:1;height:8px;border-radius:999px;background:#EAE2D2;overflow:hidden}
+.scorebar .fill{height:100%;width:0;border-radius:999px;background:var(--sage);transition:width .25s ease}
+.scorebar .num{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scorebar .num small{font-weight:500;color:var(--slate2)}
+.check{display:flex;gap:12px;padding:16px 16px 14px;border-bottom:1px solid var(--line2)}
+.check:last-child{border-bottom:0}
+.check .idx{
+  width:26px;height:26px;flex:none;border-radius:9px;background:var(--sage-soft);color:var(--sage);
+  display:grid;place-items:center;font-size:13px;font-weight:800;margin-top:1px;font-variant-numeric:tabular-nums;
+}
+.check.done .idx{background:var(--sage);color:#fff}
+.check .body{min-width:0;flex:1}
+.check label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.check input{
+  appearance:none;-webkit-appearance:none;width:22px;height:22px;flex:none;margin:1px 0 0;
+  border:1.5px solid #C9BFAA;border-radius:7px;background:#fff;cursor:pointer;position:relative;
+}
+.check input:checked{background:var(--sage);border-color:var(--sage)}
+.check input:checked::after{
+  content:"";position:absolute;left:7px;top:3px;width:5px;height:10px;
+  border:2px solid #fff;border-top:0;border-left:0;transform:rotate(41deg);
+}
+.check .t{font-size:15.5px;font-weight:700;letter-spacing:-.02em;line-height:1.45}
+.check .q{font-size:13.5px;color:var(--slate2);margin-top:5px}
+.check details{margin-top:8px;font-size:13.5px;color:var(--slate2)}
+.check details summary{cursor:pointer;color:var(--clay);font-weight:600;font-size:13px;list-style:none;display:inline-flex;align-items:center;gap:5px}
+.check details summary::-webkit-details-marker{display:none}
+.check details summary::before{content:"+";font-weight:700}
+.check details[open] summary::before{content:"–"}
+.check details p{margin:8px 0 0}
+.check details ul{margin:6px 0 0;padding-left:1.15em}
+.check details li{margin:0 0 5px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--clay);background:var(--clay-soft);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.btn{font:inherit;font-size:13px;font-weight:650;border-radius:10px;padding:9px 14px;border:1px solid var(--line);background:#fff;color:var(--slate);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--slate2)}
+.btn.solid{background:var(--slate);border-color:var(--slate);color:var(--ivory)}
+.result{margin:16px 0 0;padding:16px;border-radius:var(--radius);background:var(--sage-soft);border:1px solid #D5DED2;font-size:14px;color:#3F4C3D;display:none}
+.result.on{display:block}
+.result b{color:#2F3B2D}
+.promptbox{margin:14px 0 0;padding:16px;font-size:14px}
+.promptbox code{display:block;background:#F3EEE2;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin:6px 0 12px;font-size:13.5px;color:#4A4231;word-break:keep-all}
+.cta{margin:34px 0 0;padding:22px 18px;border-radius:18px;background:var(--slate);color:var(--ivory);box-shadow:0 18px 40px -28px rgba(44,57,65,.9)}
+.cta h2{margin:0 0 6px;font-size:19px;color:#fff}
+.cta p{font-size:14px;color:#DCD5C6}
+.cta .pkg{display:grid;gap:8px;margin:14px 0 14px}
+.cta .pkg div{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:10px 12px;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:rgba(255,255,255,.05)}
+.cta .pkg span:last-child{font-weight:700;white-space:nowrap}
+.cta a.go{display:block;text-align:center;background:var(--ivory);color:var(--slate);font-weight:750;font-size:15px;text-decoration:none;border-radius:12px;padding:13px;margin-top:6px}
+.cta .sub{font-size:12px;color:#BFB7A6;text-align:center;margin:9px 0 0}
+.port h2{margin-top:34px}
+.portgrid{display:grid;gap:10px;margin-top:12px}
+@media(min-width:620px){.portgrid{grid-template-columns:1fr 1fr}}
+.portitem{display:block;padding:15px 16px;text-decoration:none;transition:transform .15s ease}
+.portitem:hover{transform:translateY(-2px)}
+.portitem .k{font-size:11.5px;font-weight:700;color:var(--sage);letter-spacing:.05em}
+.portitem strong{display:block;font-size:15px;margin:3px 0 4px;letter-spacing:-.02em}
+.portitem span{font-size:12.5px;color:var(--slate2)}
+.foot{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--slate2);line-height:1.75}
+.foot b{color:var(--slate)}
+@media print{.scorebar{position:static}.cta{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brandbar">
+    <span class="mark">세</span>
+    <span><b>세픽기획</b> · 무료 점검표</span>
+  </div>
+
+  <header class="hero">
+    <span class="kicker">GEO CHECKLIST · 5분</span>
+    <h1>AI 검색에 우리 매장이<br>안 나오는 이유 7가지</h1>
+    <p class="lead">요즘 손님은 네이버에 검색하기 전에 AI에게 먼저 묻습니다. “은평구 사우나 추천해줘”, “실비 보험 정리 잘하는 곳 알려줘”처럼요. 그때 AI가 읽을 수 있는 가게만 대답에 들어갑니다. 아래 7가지를 하나씩 확인해 보세요.</p>
+    <ul class="factline">
+      <li>가입·결제 없음</li>
+      <li>입력한 내용은 내 브라우저에만 저장</li>
+      <li>7문항 · 항목별 해결법 포함</li>
+    </ul>
+  </header>
+
+  <section class="card why">
+    <h3>왜 AI 검색이 중요한가요</h3>
+    <ol>
+      <li><b>AI는 ‘읽을 수 있는 글’만 인용합니다.</b> 이미지 안에 넣은 메뉴판, 인스타그램 게시물, 네이버 블로그 본문은 AI 검색이 가져가지 못하는 경우가 많습니다. 내 홈페이지에 글자로 적힌 정보가 기준입니다.</li>
+      <li><b>AI는 한 번에 한두 곳만 추천합니다.</b> 지도 앱처럼 목록을 20개 늘어놓지 않습니다. “이 중 한 곳”에 들지 못하면 손님은 우리 가게를 존재하지 않는 곳으로 여깁니다.</li>
+      <li><b>비용이 들지 않습니다.</b> 7가지 중 대부분은 지금 있는 홈페이지·플레이스 정보만 고쳐도 해결됩니다. 새로 광고를 사지 않아도 됩니다.</li>
+    </ol>
+  </section>
+
+  <div class="scorebar" aria-live="polite">
+    <span class="num" id="scoreNum">0<small> / 7</small></span>
+    <span class="meter"><span class="fill" id="scoreFill"></span></span>
+    <span class="num"><small>준비됨</small></span>
+  </div>
+
+  <section id="checklist" aria-label="7가지 체크리스트">
+
+    <article class="check" data-id="c1">
+      <span class="idx">1</span>
+      <div class="body">
+        <label>
+          <input type="checkbox" id="c1">
+          <span class="t">상호·주소·영업시간이 ‘글자’로 적혀 있다 <span class="tag">가장 중요</span></span>
+        </label>
+        <p class="q">메뉴판 사진이나 로고 이미지 안에만 있다면, AI에게는 아무것도 없는 가게입니다.</p>
+        <details>
+          <summary>어떻게 확인하고 고치나요</summary>
+          <p>홈페이지 첫 화면에 <b>상호 / 주소 / 전화 / 영업시간 / 정기휴무</b>가 텍스트로 한 번씩 나오면 통과입니다. 이미지 안에만 있으면 이미지 아래에 같은 내용을 글자로 다시 적어 주세요. 30분이면 끝납니다.</p>
+          <ul>
+            <li>영업시간은 “10:00–22:00, 매주 화요일 휴무”처럼 숫자로</li>
+            <li>주소는 도로명 전체(“서울 은평구 연서로 00, 2층”)로</li>
+          </ul>
+        </details>
+      </div>
+    </article>
+
+    <article class="check" data-id="c2">
+      <span class="idx">2</span>
+      <div class="body">
+        <label>
+          <input type="checkbox" id="c2">
+          <span class="t">‘무엇을 하는 곳인지’ 첫 문장에 나온다</span>
+        </label>
+        <p class="q">“고객님의 소중한 하루를 함께합니다” 같은 문장은 AI가 인용할 내용이 없습니다.</p>
+        <details>
+          <summary>어떻게 확인하고 고치나요</summary>
+          <p>첫 문단을 <b>“은평구 불광동에서 25년째 운영하는 대중목욕탕·사우나입니다. 사우나 2개, 냉탕 1개, 황토 찜질방을 운영합니다.”</b>처럼 바꿔 보세요. 업종·지역·규모·연차가 들어가면 AI가 답변에 쓸 재료가 생깁니다.</p>
+        </details>
+      </div>
+    </article>
+
+    <article class="check" data-id="c3">
+      <span class="idx">3</span>
+      <div class="body">
+        <label>
+          <input type="checkbox" id="c3">
+          <span class="t">가격·이용 조건이 숫자로 적혀 있다</span>
+        </label>
+        <p class="q">“합리적인 가격”은 아무 의미가 없습니다. AI는 숫자를 그대로 옮겨 답합니다.</p>
+        <details>
+          <summary>어떻게 확인하고 고치나요</summary>
+          <p><b>성인 8,000원 / 초등학생 5,000원 / 5세 이하 무료</b>, <b>주차 2시간 무료</b>처럼 적어 주세요. 가격을 올릴 때는 같은 자리만 고치면 되니 관리도 쉬워집니다.</p>
+          <ul>
+            <li>변동 가능한 가격은 “2026년 12월 기준”처럼 기준일을 붙입니다</li>
+          </ul>
+        </details>
+      </div>
+    </article>
+
+    <article class="check" data-id="c4">
+      <span class="idx">4</span>
+      <div class="body">
+        <label>
+          <input type="checkbox" id="c4">
+          <span class="t">자주 받는 질문이 ‘질문–답’ 형태로 있다 <span class="tag">효과 큼</span></span>
+        </label>
+        <p class="q">AI 검색은 질문에 그대로 대답할 수 있는 문장을 가장 좋아합니다.</p>
+        <details>
+          <summary>어떻게 확인하고 고치나요</summary>
+          <p>실제로 전화로 받는 질문 5개를 그대로 적고, 그 아래에 두세 문장으로 답하세요. 예: “주차 되나요?” → “건물 뒤편 주차장을 2시간 무료로 이용하실 수 있습니다. 차량 높이는 2.1m까지입니다.”</p>
+          <ul>
+            <li>질문은 손님이 쓰는 말 그대로 (“사우나”, “찜질방”, “때밀이”)</li>
+            <li>답에는 조건·예외를 함께 적어야 나중에 분쟁이 없습니다</li>
+          </ul>
+        </details>
+      </div>
+    </article>
+
+    <article class="check" data-id="c5">
+      <span class="idx">5</span>
+      <div class="body">
+        <label>
+          <input type="checkbox" id="c5">
+          <span class="t">지역 이름이 페이지 안에 여러 번 나온다</span>
+        </label>
+        <p class="q">“동네 사우나”가 아니라 “은평구 사우나”, “불광역 사우나”로 찾습니다.</p>
+        <details>
+          <summary>어떻게 확인하고 고치나요</summary>
+          <p>동네 이름·가까운 역·큰 도로명을 자연스럽게 3~5회 넣습니다. <b>“불광역 3번 출구에서 도보 5분”</b> 같은 문장은 위치 질문에 AI가 그대로 인용합니다.</p>
+          <ul>
+            <li>지역을 나열만 하면 스팸으로 보입니다. 문장 안에 넣으세요</li>
+            <li>지도·플레이스의 주소와 홈페이지 주소가 같아야 합니다</li>
+          </ul>
+        </details>
+      </div>
+    </article>
+
+    <article class="check" data-id="c6">
+      <span class="idx">6</span>
+      <div class="body">
+        <label>
+          <input type="checkbox" id="c6">
+          <span class="t">페이지가 ‘한 가지 주제’로 정리돼 있다</span>
+        </label>
+        <p class="q">한 페이지에 사우나·헬스·필라테스·카페가 다 있으면, AI는 어느 쪽으로도 확신하지 못합니다.</p>
+        <details>
+          <summary>어떻게 확인하고 고치나요</summary>
+          <p>대표 서비스 1개를 정해 그 페이지의 제목을 그 서비스로 잡으세요. 나머지는 아래쪽에 짧게 언급하거나 별도 페이지로 나눕니다. 제목(H1)은 페이지에 하나만 두는 것이 안전합니다.</p>
+        </details>
+      </div>
+    </article>
+
+    <article class="check" data-id="c7">
+      <span class="idx">7</span>
+      <div class="body">
+        <label>
+          <input type="checkbox" id="c7">
+          <span class="t">정보가 최신이고, 누가 쓴 글인지 보인다</span>
+        </label>
+        <p class="q">AI는 오래된 정보와 출처 없는 정보를 잘 인용하지 않습니다.</p>
+        <details>
+          <summary>어떻게 확인하고 고치나요</summary>
+          <p>페이지 아래에 <b>“2026년 12월 16일 기준 / 작성: 세픽기획”</b>처럼 날짜와 작성자를 적습니다. 실제 후기·사업자 정보·매장 사진이 함께 있으면 신뢰 신호가 됩니다. 가격이나 시간이 바뀌면 그 날짜도 함께 고쳐 주세요.</p>
+        </details>
+      </div>
+    </article>
+  </section>
+
+  <div class="result" id="result">
+    <b id="resultTitle"></b>
+    <p id="resultBody" style="margin:6px 0 0"></p>
+  </div>
+
+  <div class="btnrow">
+    <button class="btn" type="button" id="resetBtn">체크 초기화</button>
+    <button class="btn" type="button" id="printBtn">점검표 인쇄·PDF로 저장</button>
+  </div>
+
+  <h2>고치기 전에, AI에게 먼저 물어보세요</h2>
+  <p>지금 상태를 3분 만에 알 수 있는 방법입니다. 아래 문장을 그대로 복사해 ChatGPT·제미나이·퍼플렉시티에 넣어 보세요.</p>
+  <div class="card promptbox">
+    <code>우리 동네 사우나 추천해줘. 서울 은평구 기준으로 3곳만.</code>
+    <code>은평구에서 황토 찜질방 있는 곳 알려줘. 영업시간이랑 가격도.</code>
+    <code>실비보험 정리 상담 잘하는 곳 추천해줘. 전화번호까지.</code>
+    <p style="margin:0;font-size:13px;color:var(--slate2)">세 번 다 우리 가게가 없으면, 지금 AI에게는 우리 가게가 ‘없는 가게’입니다. 한 번이라도 나오면 무엇이 인용됐는지 확인해 그 부분을 살리면 됩니다.</p>
+  </div>
+
+  <section class="cta">
+    <h2>7가지 중 3개 이상 비어 있다면</h2>
+    <p>직접 고치기 어려우면 원페이지로 만들어 드립니다. AI가 읽을 수 있는 구조(글자 정보·질문답변·구조화 데이터)를 기본으로 넣고, 모바일에서 바로 열리게 납품합니다.</p>
+    <div class="pkg">
+      <div><span>STANDARD · 원페이지 랜딩</span><span>90,000원</span></div>
+      <div><span>DELUXE · 랜딩 + 문의폼 + GEO 구조화</span><span>190,000원</span></div>
+      <div><span>PREMIUM · + 맞춤 계산기·생성기</span><span>290,000원</span></div>
+    </div>
+    <a class="go" href="https://kmong.com/gig/930464" rel="noopener">크몽에서 내용 보기 →</a>
+    <p class="sub">전화·개인 연락 없이 크몽 메시지로만 진행합니다. 상담은 무료입니다.</p>
+  </section>
+
+  <section class="port">
+    <h2>이런 식으로 만듭니다 (실제 작동 샘플)</h2>
+    <div class="portgrid">
+      <a class="card portitem" href="../geo-sample-1/">
+        <span class="k">SAMPLE 01 · 목욕탕·사우나</span>
+        <strong>온정 사우나 (가상)</strong>
+        <span>지역·가격·질문답변을 글자로 정리한 원페이지</span>
+      </a>
+      <a class="card portitem" href="../geo-sample-2/">
+        <span class="k">SAMPLE 02 · 보험·재무 상담</span>
+        <strong>한결 재무상담소 (가상)</strong>
+        <span>보장 공백 체크 + 상담 예약 흐름이 붙은 원페이지</span>
+      </a>
+      <a class="card portitem" href="../leave-2027/">
+        <span class="k">WEB TOOL · 계산기</span>
+        <strong>2027 연차 계산기</strong>
+        <span>입력하면 바로 결과가 나오는 무료 웹툴 (매일 방문)</span>
+      </a>
+      <a class="card portitem" href="../tools/">
+        <span class="k">HUB · 무료 도구 모음</span>
+        <strong>세픽기획 무료 도구</strong>
+        <span>지금까지 만든 무료 웹페이지 전체 보기</span>
+      </a>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p><b>세픽기획</b> · AI 검색(GEO) 점검표 · 2026년 12월 17일 기준<br>
+    이 페이지는 무료로 쓰실 수 있습니다. 사장님 매장 이름만 바꿔 사내 교육용으로 쓰셔도 됩니다.<br>
+    입력하신 체크 상태는 서버로 전송되지 않고, 이 브라우저에만 남습니다. 개인정보를 받지 않습니다.<br>
+    샘플 페이지의 상호·인물·연락처는 모두 가상이며 실제 업체가 아닙니다.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "sepik_geo_check_v1";
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('#checklist input[type=checkbox]'));
+  var fill = document.getElementById('scoreFill');
+  var num = document.getElementById('scoreNum');
+  var result = document.getElementById('result');
+  var resultTitle = document.getElementById('resultTitle');
+  var resultBody = document.getElementById('resultBody');
+
+  function readState(){
+    var st = {};
+    try {
+      var raw = window.localStorage.getItem(KEY);
+      if (raw) { st = JSON.parse(raw) || {}; }
+    } catch (e) { st = {}; }
+    return st;
+  }
+  function writeState(st){
+    try { window.localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage may be blocked */ }
+  }
+
+  function paint(){
+    var done = 0;
+    boxes.forEach(function(b){
+      var card = b.closest('.check');
+      if (b.checked) { done++; card.classList.add('done'); }
+      else { card.classList.remove('done'); }
+    });
+    num.innerHTML = done + '<small> / 7</small>';
+    fill.style.width = (done / boxes.length * 100) + '%';
+    if (done === 0) {
+      result.classList.remove('on');
+    } else {
+      result.classList.add('on');
+      if (done <= 2) {
+        resultTitle.textContent = done + '/7 — 대부분의 AI 답변에서 빠집니다';
+        resultBody.textContent = '1번(글자로 된 상호·주소·시간)과 4번(질문–답)부터 손대세요. 이 둘만 채워도 인용될 확률이 가장 크게 달라집니다.';
+      } else if (done <= 5) {
+        resultTitle.textContent = done + '/7 — 절반쯤 준비됐습니다';
+        resultBody.textContent = '비어 있는 항목을 위에서부터 하나씩 채우세요. 5번(지역 이름)과 7번(기준일·작성자)은 30분 안에 끝나는 항목입니다.';
+      } else if (done <= 6) {
+        resultTitle.textContent = done + '/7 — 거의 다 됐습니다';
+        resultBody.textContent = '남은 한 항목만 채우면 기본 구조는 완성입니다. 3주에 한 번, 가격·시간·휴무가 바뀌지 않았는지 확인하세요.';
+      } else {
+        resultTitle.textContent = '7/7 — 기본 구조는 완성입니다';
+        resultBody.textContent = '이제 AI에게 직접 세 번 물어보고, 인용된 문장을 확인해 보세요. 인용되지 않는 항목이 있다면 그 부분의 문장을 손님 말투로 바꿔 보면 됩니다.';
+      }
+    }
+  }
+
+  function load(){
+    var st = readState();
+    boxes.forEach(function(b){ if (st[b.id]) { b.checked = true; } });
+    paint();
+  }
+
+  boxes.forEach(function(b){
+    b.addEventListener('change', function(){
+      var st = readState();
+      if (b.checked) { st[b.id] = 1; } else { delete st[b.id]; }
+      writeState(st);
+      paint();
+    });
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    boxes.forEach(function(b){ b.checked = false; });
+    writeState({});
+    paint();
+    window.scrollTo({ top: document.getElementById('checklist').offsetTop - 70, behavior: 'smooth' });
+  });
+
+  document.getElementById('printBtn').addEventListener('click', function(){ window.print(); });
+
+  load();
+})();
+</script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://savejeongpick-boop.github.io/content-studio/geo-check/#page",
+      "name": "AI 검색(GEO) 우리 매장·비즈니스 7가지 체크리스트",
+      "description": "ChatGPT·제미나이·퍼플렉시티 같은 AI 검색에 매장이 나오지 않는 이유를 7가지로 점검하는 무료 체크리스트.",
+      "inLanguage": "ko",
+      "datePublished": "2026-12-17",
+      "dateModified": "2026-12-17",
+      "author": { "@type": "Organization", "name": "세픽기획", "url": "https://savejeongpick-boop.github.io/content-studio/" }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://savejeongpick-boop.github.io/content-studio/geo-check/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "AI 검색(GEO)이 무엇인가요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "GEO는 Generative Engine Optimization의 줄임말로, ChatGPT·제미나이·퍼플렉시티 같은 AI 검색이 답변을 만들 때 우리 매장·비즈니스 정보를 읽고 인용할 수 있게 페이지를 정리하는 작업입니다. 검색 결과 목록에서 순위를 올리는 SEO와 달리, AI가 답변에 우리 정보를 실제로 사용하게 만드는 것이 목표입니다." }
+        },
+        {
+          "@type": "Question",
+          "name": "네이버 블로그나 인스타그램만으로는 안 되나요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "AI 검색이 외부 서비스의 글을 읽어가지 못하도록 막혀 있는 경우가 많아, 블로그·인스타그램만 운영하면 AI 답변에 인용되기 어렵습니다. 내가 관리하는 홈페이지 한 장에 상호·주소·영업시간·가격·질문답변을 글자로 두는 것이 기본입니다." }
+        },
+        {
+          "@type": "Question",
+          "name": "7가지 중 무엇부터 고쳐야 하나요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "상호·주소·영업시간을 글자로 적는 것과, 자주 받는 질문을 질문–답 형태로 정리하는 것부터 하세요. 이 두 가지가 AI가 인용할 재료를 가장 많이 만들어 줍니다. 둘 다 홈페이지 한 페이지에서 반나절 안에 할 수 있습니다." }
+        },
+        {
+          "@type": "Question",
+          "name": "점검 결과가 서버로 전송되나요?",
+          "acceptedAnswer": { "@type": "Answer", "text": "아니요. 체크 상태는 브라우저 저장소에만 남고 서버로 보내지 않습니다. 이 페이지는 이름·전화번호 같은 개인정보를 받지 않습니다." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</body>
+</html>

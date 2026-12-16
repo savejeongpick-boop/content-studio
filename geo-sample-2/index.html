@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>한결 재무상담소 · 보장 공백 3분 점검 (샘플 페이지) | 세픽기획</title>
+<meta name="description" content="보장 항목 6개를 체크하면 지금 비어 있는 보장만 골라 정리해 드립니다. 상담 신청은 크몽 메시지로. (세픽기획 제작 샘플 페이지, 상호·인물 모두 가상)">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#F4F6F8">
+<meta property="og:title" content="한결 재무상담소 · 보장 공백 3분 점검">
+<meta property="og:description" content="6개 항목 체크로 비어 있는 보장만 확인하고, 상담에서 무엇을 물어야 할지 정리해 드립니다.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%231B2A3A'/><text x='32' y='44' font-size='30' text-anchor='middle' fill='%23F4F6F8' font-family='sans-serif' font-weight='bold'>한</text></svg>">
+<style>
+:root{
+  --bg:#F4F6F8; --card:#FFFFFF; --ink:#17202B; --ink2:#3C4859; --mut:#6A7686;
+  --line:#DFE5EC; --line2:#EDF1F5;
+  --navy:#1B2A3A; --navy2:#2E4257; --blue:#2F5D8A; --blue-soft:#E8F0F7;
+  --amber:#B07B2A; --amber-soft:#FBF1DF; --ok:#2E7A5A;
+  --r:16px; --shadow:0 1px 2px rgba(23,32,43,.04),0 10px 28px -20px rgba(23,32,43,.45);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  font-size:16px;line-height:1.7;letter-spacing:-.011em;word-break:keep-all;-webkit-font-smoothing:antialiased}
+.wrap{max-width:820px;margin:0 auto;padding:0 18px 64px}
+.demo{background:var(--navy);color:#D7E0EA;font-size:12px;text-align:center;padding:8px 14px}
+.demo b{color:#fff}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 0}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16.5px;letter-spacing:-.03em}
+.logo .m{width:30px;height:30px;border-radius:9px;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:14px}
+.logo small{display:block;font-size:10.5px;font-weight:600;color:var(--mut);letter-spacing:.02em}
+.topnav{font-size:13px;color:var(--mut)}
+.topnav a{text-decoration:none;color:inherit;margin-left:12px}
+.hero{padding:32px 0 6px}
+.kick{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--blue);background:var(--blue-soft);padding:5px 11px;border-radius:999px}
+h1{font-size:clamp(25px,6.4vw,36px);line-height:1.3;letter-spacing:-.04em;margin:14px 0 12px}
+h1 em{font-style:normal;color:var(--blue)}
+.lead{font-size:15.5px;color:var(--ink2);max-width:60ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.meta li{font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--ink2)}
+h2{font-size:20px;letter-spacing:-.03em;margin:42px 0 6px}
+.sub{font-size:13.5px;color:var(--mut);margin:0 0 14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
+.progress{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.progress .bar{flex:1;height:7px;border-radius:999px;background:#E9EEF4;overflow:hidden}
+.progress .bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:999px;transition:width .25s ease}
+.checks{display:grid;gap:8px}
+@media(min-width:600px){.checks{grid-template-columns:1fr 1fr}}
+.ck{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 13px;cursor:pointer;background:#FCFDFE}
+.ck:hover{border-color:#C6D3E0}
+.ck input{appearance:none;-webkit-appearance:none;width:21px;height:21px;flex:none;margin:1px 0 0;border:1.5px solid #C2CCD8;border-radius:6px;background:#fff;position:relative;cursor:pointer}
+.ck input:checked{background:var(--blue);border-color:var(--blue)}
+.ck input:checked::after{content:"";position:absolute;left:6.5px;top:3px;width:5px;height:10px;border:2px solid #fff;border-top:0;border-left:0;transform:rotate(41deg)}
+.ck div{min-width:0}
+.ck b{display:block;font-size:14.5px;font-weight:700;letter-spacing:-.02em}
+.ck span{display:block;font-size:12.5px;color:var(--mut);line-height:1.55;margin-top:2px}
+.ck.on{background:var(--blue-soft);border-color:#BCD1E4}
+.out{margin-top:14px;border-top:1px dashed var(--line);padding-top:14px}
+.out h3{margin:0 0 6px;font-size:15px;letter-spacing:-.02em}
+.out ul{margin:0;padding-left:1.1em;font-size:13.5px;color:var(--ink2)}
+.out li{margin-bottom:5px}
+.out .none{font-size:13.5px;color:var(--mut);margin:0}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button.mini{font:inherit;font-size:12.5px;font-weight:650;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 12px;cursor:pointer;color:var(--ink2)}
+button.mini:hover{border-color:var(--blue);color:var(--blue)}
+.grid3{display:grid;gap:10px;margin-top:12px}
+@media(min-width:640px){.grid3{grid-template-columns:1fr 1fr 1fr}}
+.step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 16px}
+.step .n{font-size:11.5px;font-weight:800;color:var(--blue);letter-spacing:.06em}
+.step h3{margin:4px 0 5px;font-size:15px;letter-spacing:-.02em}
+.step p{margin:0;font-size:13px;color:var(--ink2)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;font-size:13.5px;margin-top:10px}
+th,td{padding:11px 13px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+th{background:#EEF3F8;font-size:12.5px;font-weight:700;color:#33465B}
+tr:last-child td{border-bottom:0}
+.faq details{background:#fff;border:1px solid var(--line);border-radius:13px;padding:13px 15px;margin-top:8px}
+.faq summary{cursor:pointer;font-weight:700;font-size:14.5px;list-style:none;letter-spacing:-.02em}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"＋";float:right;color:var(--blue)}
+.faq details[open] summary::after{content:"−"}
+.faq .a{margin:8px 0 0;font-size:13.5px;color:var(--ink2)}
+.contact{margin-top:18px;border-radius:var(--r);background:var(--navy);color:#E8EEF4;padding:20px 18px}
+.contact h2{margin:0 0 6px;color:#fff;font-size:19px}
+.contact p{font-size:13.5px;color:#C3D0DC;margin:0 0 12px}
+.contact ol{margin:0 0 14px;padding-left:1.15em;font-size:13.5px;color:#D9E2EB}
+.contact li{margin-bottom:5px}
+.contact a.go{display:block;text-align:center;background:#fff;color:var(--navy);font-weight:750;text-decoration:none;border-radius:11px;padding:13px;font-size:15px}
+.contact .tiny{font-size:11.5px;color:#9FB0C0;text-align:center;margin:9px 0 0}
+.person{display:flex;gap:14px;align-items:center;margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 16px}
+.avatar{width:52px;height:52px;border-radius:50%;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.person b{display:block;font-size:15px;letter-spacing:-.02em}
+.person span{font-size:12.5px;color:var(--mut)}
+footer{margin-top:42px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--mut);line-height:1.85}
+footer b{color:var(--ink)}
+.samplenote{margin-top:14px;padding:14px 16px;border:1px dashed #C6D0DA;border-radius:13px;background:#FAFCFD;font-size:12.5px;color:#586A7A}
+</style>
+</head>
+<body>
+<div class="demo">세픽기획 제작 <b>샘플 페이지</b> · 상호·상담사·연락처는 전부 가상입니다 (실제 상담소 아님)</div>
+<div class="wrap">
+
+  <header class="top">
+    <div class="logo"><span class="m">한</span><span>한결 재무상담소<small>보장 점검 · 상담 정리</small></span></div>
+    <nav class="topnav"><a href="#check">보장 점검</a><a href="#process">진행 방식</a></nav>
+  </header>
+
+  <section class="hero">
+    <span class="kick">3분 보장 공백 점검 · 무료</span>
+    <h1>지금 가입한 보험이<br><em>무엇을 덮고 있는지</em> 모르신다면</h1>
+    <p class="lead">한결 재무상담소는 새 보험을 권하기 전에, 이미 가입한 보장이 어디까지 덮는지 먼저 정리합니다. 아래 6개 항목을 체크하면 비어 있는 부분만 골라 보여 드리고, 상담에서 무엇을 물어야 하는지까지 정리해 드립니다.</p>
+    <ul class="meta">
+      <li>가입 권유 없음</li>
+      <li>상담은 크몽 메시지로만</li>
+      <li>개인정보(주민번호·계좌) 요구하지 않음</li>
+    </ul>
+  </section>
+
+  <h2 id="check">보장 공백 점검</h2>
+  <p class="sub">현재 가입되어 있다고 알고 계신 항목을 체크해 주세요. 체크하지 않은 항목이 ‘비어 있는 보장’입니다.</p>
+  <div class="panel">
+    <div class="progress"><span id="pgLabel">0 / 6</span><span class="bar"><i id="pgFill"></i></span></div>
+    <div class="checks" id="checks">
+      <label class="ck"><input type="checkbox" id="i1" data-gap="사망·후유장해 보장이 비어 있습니다. 가족이 갑자기 수입을 잃었을 때를 계산해 두면 상담이 빠릅니다."><div><b>사망·후유장해</b><span>가장 기본이 되는 큰 사고 대비</span></div></label>
+      <label class="ck"><input type="checkbox" id="i2" data-gap="암 진단비가 비어 있습니다. 진단비는 치료비와 별개로 생활비를 메우는 역할을 합니다."><div><b>암 진단비</b><span>진단 시 한 번에 지급되는 보장</span></div></label>
+      <label class="ck"><input type="checkbox" id="i3" data-gap="뇌·심장 질환 보장이 비어 있습니다. 재활 기간이 긴 질환이라 수술비와 별도로 준비합니다."><div><b>뇌·심장 질환</b><span>뇌출혈·급성심근경색 등</span></div></label>
+      <label class="ck"><input type="checkbox" id="i4" data-gap="실손의료비가 비어 있습니다. 병원비를 가장 자주, 가장 크게 줄여 주는 보장입니다."><div><b>실손의료비</b><span>입원·통원 치료비 보전</span></div></label>
+      <label class="ck"><input type="checkbox" id="i5" data-gap="수술·입원 일당이 비어 있습니다. 짧게 여러 번 다니는 치료에서 차이가 납니다."><div><b>수술·입원 일당</b><span>수술 건당·입원 1일당 지급</span></div></label>
+      <label class="ck"><input type="checkbox" id="i6" data-gap="간병·요양 관련 보장이 비어 있습니다. 고령 가족을 둔 경우 상담 우선순위가 올라갑니다."><div><b>간병·요양</b><span>장기 간병 상황 대비</span></div></label>
+    </div>
+
+    <div class="out" id="out" aria-live="polite">
+      <h3>점검 결과</h3>
+      <p class="none" id="outNone">아직 아무것도 체크하지 않았습니다. 위 항목을 눌러 주세요.</p>
+      <ul id="outList" hidden></ul>
+      <div class="tools" id="tools" hidden>
+        <button class="mini" type="button" id="copyBtn">상담용 메모로 복사</button>
+        <button class="mini" type="button" id="resetBtn">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="process">진행 방식</h2>
+  <p class="sub">상담은 네 단계로 진행하고, 각 단계에서 무엇을 받는지 미리 알려 드립니다.</p>
+  <div class="grid3">
+    <div class="step"><div class="n">STEP 1</div><h3>기존 보장 정리</h3><p>가지고 계신 증권의 보장 항목과 보험료를 표로 정리합니다. 회사 이름은 가려 주셔도 됩니다.</p></div>
+    <div class="step"><div class="n">STEP 2</div><h3>비어 있는 곳 확인</h3><p>위 점검표 결과와 대조해, 지금 당장 필요한 보장과 나중에 봐도 되는 보장을 나눕니다.</p></div>
+    <div class="step"><div class="n">STEP 3</div><h3>비교와 설명</h3><p>같은 보장을 여러 상품으로 비교해 표로 보여 드립니다. 이득·손해를 단정하지 않고 조건을 그대로 적습니다.</p></div>
+    <div class="step"><div class="n">STEP 4</div><h3>결정은 직접</h3><p>정리된 자료를 드리고, 가입 여부와 시기는 직접 결정하십니다. 재촉하지 않습니다.</p></div>
+  </div>
+
+  <h2>상담에서 다루는 것</h2>
+  <table>
+    <thead><tr><th>구분</th><th>내용</th><th>준비물</th></tr></thead>
+    <tbody>
+      <tr><td>보장 점검</td><td>가입한 보장 항목을 한 장 요약표로 정리</td><td>증권 사본 또는 보장 내역 캡처</td></tr>
+      <tr><td>보험료 구조</td><td>갱신형·비갱신형 차이와 나이에 따라 달라지는 부분 설명</td><td>없음</td></tr>
+      <tr><td>해지·전환 판단</td><td>해지 환급금과 새로 넣을 때의 차이를 숫자로 비교</td><td>증권 사본</td></tr>
+      <tr><td>가족 보장</td><td>배우자·자녀 보장을 한 표에서 같이 점검</td><td>가족 보장 내역(선택)</td></tr>
+    </tbody>
+  </table>
+  <p class="sub" style="margin-top:9px">※ 특정 상품의 수익률이나 지급액을 약속하지 않습니다. 모든 숫자는 증권에 적힌 값과 약관 기준으로만 정리합니다.</p>
+
+  <h2>자주 묻는 질문</h2>
+  <div class="faq">
+    <details open><summary>상담 비용이 있나요?</summary><div class="a">보장 점검과 상담은 무료입니다. 자료를 문서로 정리해 드리는 작업만 유료 서비스로 진행합니다.</div></details>
+    <details><summary>전화 상담도 하나요?</summary><div class="a">전화·방문 상담은 하지 않고, 크몽 메시지와 문서로만 진행합니다. 대화가 남아 나중에 다시 확인하실 수 있습니다.</div></details>
+    <details><summary>주민등록번호나 계좌번호를 알려줘야 하나요?</summary><div class="a">아니요. 상담에는 필요하지 않습니다. 증권 사본을 보내실 때도 이름·주민번호·계좌는 가리고 보내 주세요.</div></details>
+    <details><summary>가입을 권유하나요?</summary><div class="a">권하지 않습니다. 지금 보장으로 충분하면 그렇다고 말씀드립니다. 정리가 필요한 부분만 표로 드립니다.</div></details>
+  </div>
+
+  <div class="person">
+    <div class="avatar">김</div>
+    <div>
+      <b>김한결 · 상담 담당 (가상 인물)</b>
+      <span>보장 점검·비교표 정리 담당. 상담은 크몽 메시지로만 진행합니다.</span>
+    </div>
+  </div>
+
+  <div class="contact" id="contact">
+    <h2>상담 신청</h2>
+    <p>아래 순서대로 보내 주시면, 24시간 안에 점검표 초안을 보내 드립니다.</p>
+    <ol>
+      <li>크몽 메시지로 “보장 점검”이라고 적어 주세요.</li>
+      <li>증권 사본이나 보장 내역 캡처를 보내 주세요 (이름·주민번호는 가려 주세요).</li>
+      <li>궁금한 점 두세 가지만 적어 주세요.</li>
+    </ol>
+    <a class="go" href="https://kmong.com/gig/930464" rel="noopener">크몽 메시지 보내기 →</a>
+    <p class="tiny">이 페이지는 샘플입니다. 링크는 세픽기획의 제작 상담 페이지로 연결됩니다.</p>
+  </div>
+
+  <footer>
+    <p><b>한결 재무상담소 (가상)</b> · 서울 은평구 (가상 주소) · 2026년 12월 17일 기준<br>
+    상담은 크몽 메시지로만 진행하며, 개인정보(주민등록번호·계좌번호)를 요구하지 않습니다.</p>
+    <div class="samplenote">이 페이지는 <b>세픽기획</b>이 만든 포트폴리오 샘플입니다. 상호·상담사 이름·연락처는 모두 가상이며 실제 상담소가 아닙니다. 보험 상품을 권유하거나 중개하지 않습니다. 같은 구조로 실제 업체의 정보·디자인을 맞춰 납품합니다.</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('#checks input'));
+  var outNone = document.getElementById('outNone');
+  var outList = document.getElementById('outList');
+  var tools = document.getElementById('tools');
+  var pgLabel = document.getElementById('pgLabel');
+  var pgFill = document.getElementById('pgFill');
+
+  function gaps(){
+    return boxes.filter(function(b){ return !b.checked; }).map(function(b){
+      return { id: b.id, text: b.getAttribute('data-gap'), label: b.parentNode.querySelector('b').textContent };
+    });
+  }
+
+  function paint(){
+    var checked = boxes.filter(function(b){ return b.checked; }).length;
+    boxes.forEach(function(b){
+      b.parentNode.classList.toggle('on', b.checked);
+    });
+    pgLabel.textContent = checked + ' / ' + boxes.length;
+    pgFill.style.width = (checked / boxes.length * 100) + '%';
+
+    var g = gaps();
+    outList.innerHTML = '';
+    if (checked === 0) {
+      outList.hidden = true;
+      tools.hidden = true;
+      outNone.hidden = false;
+      return;
+    }
+    outNone.hidden = true;
+    outList.hidden = false;
+    tools.hidden = false;
+    if (g.length === 0) {
+      var li = document.createElement('li');
+      li.textContent = '6개 항목이 모두 채워져 있습니다. 이제 금액과 갱신 조건을 확인할 차례입니다.';
+      outList.appendChild(li);
+      return;
+    }
+    g.forEach(function(item){
+      var li = document.createElement('li');
+      li.textContent = item.text;
+      outList.appendChild(li);
+    });
+    var last = document.createElement('li');
+    last.textContent = '상담에서는 이 ' + g.length + '개 항목만 확인합니다. 나머지는 그대로 두셔도 됩니다.';
+    outList.appendChild(last);
+  }
+
+  function memo(){
+    var g = gaps();
+    var lines = ['[보장 공백 점검 메모]'];
+    lines.push('점검일: ' + new Date().toLocaleDateString('ko-KR'));
+    lines.push('');
+    if (g.length === 0) {
+      lines.push('6개 항목 모두 채워짐 — 금액·갱신 조건 확인 필요');
+    } else {
+      lines.push('비어 있는 보장 ' + g.length + '개');
+      g.forEach(function(item, i){ lines.push((i+1) + '. ' + item.label); });
+      lines.push('');
+      lines.push('상담에서 확인할 것: 위 항목의 필요 금액, 갱신 여부, 지금 보험료와의 차이');
+    }
+    return lines.join('\n');
+  }
+
+  boxes.forEach(function(b){ b.addEventListener('change', paint); });
+
+  document.getElementById('copyBtn').addEventListener('click', function(){
+    var text = memo();
+    var done = function(){ var btn = document.getElementById('copyBtn'); btn.textContent = '복사했습니다'; setTimeout(function(){ btn.textContent = '상담용 메모로 복사'; }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function(){ window.prompt('아래 내용을 복사하세요', text); });
+    } else {
+      window.prompt('아래 내용을 복사하세요', text);
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    boxes.forEach(function(b){ b.checked = false; });
+    paint();
+  });
+
+  paint();
+})();
+</script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "ProfessionalService",
+      "name": "한결 재무상담소 (가상 샘플)",
+      "description": "기존 보험 보장을 표로 정리하고 비어 있는 보장을 확인하는 상담. 세픽기획이 제작한 포트폴리오 샘플 페이지입니다.",
+      "areaServed": "서울",
+      "priceRange": "무료 상담",
+      "disambiguatingDescription": "가상 업체입니다. 실제 상담소가 아니며 보험 상품을 중개하지 않습니다."
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "상담 비용이 있나요?", "acceptedAnswer": { "@type": "Answer", "text": "보장 점검과 상담은 무료입니다. 자료를 문서로 정리해 드리는 작업만 유료 서비스로 진행합니다." } },
+        { "@type": "Question", "name": "전화 상담도 하나요?", "acceptedAnswer": { "@type": "Answer", "text": "전화·방문 상담은 하지 않고 크몽 메시지와 문서로만 진행합니다. 대화가 남아 나중에 다시 확인하실 수 있습니다." } },
+        { "@type": "Question", "name": "주민등록번호나 계좌번호를 알려줘야 하나요?", "acceptedAnswer": { "@type": "Answer", "text": "아니요. 상담에는 필요하지 않습니다. 증권 사본을 보내실 때도 이름·주민번호·계좌는 가리고 보내 주세요." } },
+        { "@type": "Question", "name": "가입을 권유하나요?", "acceptedAnswer": { "@type": "Answer", "text": "권하지 않습니다. 지금 보장으로 충분하면 그렇다고 말씀드리고, 정리가 필요한 부분만 표로 드립니다." } }
+      ]
+    }
+  ]
+}
+</script>
+</body>
+</html>
