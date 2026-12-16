@@ -1814,6 +1814,7 @@ function pickAt(ix,iy){
   /* 캐릭터 먼저 */
   var best=null, bd=16;
   chars.forEach(function(c){
+    if(c.isPlayer) return;
     var p=P(c.x,c.y,0), d=Math.sqrt(Math.pow(p.x-ix,2)+Math.pow(p.y-11-iy,2));
     if(d<bd){ bd=d; best={type:"char",c:c}; }
   });
@@ -1824,7 +1825,7 @@ function pickAt(ix,iy){
     var da=Math.sqrt(Math.pow(a.x-ix,2)+Math.pow(a.y-iy,2));
     var db=Math.sqrt(Math.pow(b.x-ix,2)+Math.pow(b.y-iy,2));
     var d=Math.min(da,db*0.9);
-    if(d<Math.max(16,c.r) && d<bcd){ bcd=d; bc=c; }
+    if(d<Math.max(18,c.r) && d<bcd){ bcd=d; bc=c; }
   });
   if(bc) return {type:"clue",c:bc};
   return null;
