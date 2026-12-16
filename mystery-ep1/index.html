@@ -5,14 +5,14 @@
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e))});addEventListener("unhandledrejection",function(e){window.__errs.push(String(e.reason))});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>눈 내린 청운산장 — 23시 10분의 잠긴 서재 | 미니어처 추리 게임 · 세픽기획</title>
-<meta name="description" content="눈보라 속 산장을 미니어처로 들여다보는 추리 게임. 역할을 고르고, 미니월드의 방과 가구를 눌러 단서 열 곳을 찾고, 돌아다니는 용의자를 붙잡아 단서를 제시하세요. 진범·트릭·동기를 지목하면 S/A/B/C 등급과 전말이 열립니다. 100% 창작 사건, 설치·회원가입 없이 무료.">
+<meta name="description" content="눈보라 속 산장을 미니어처로 들여다보는 추리 게임. 역할을 고르고, 미니월드의 방과 가구를 눌러 자료 열 곳을 조사하고, 모은 자료를 직접 증거로 채택하거나 제외하세요. 돌아다니는 용의자를 심문해 진범·트릭·동기를 지목하면 S/A/B/C 등급과 증거 선별 평가, 전말이 열립니다. 100% 창작 사건, 설치·회원가입 없이 무료.">
 <link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/mystery-ep1/">
 <meta name="theme-color" content="#0a0f18">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="세픽기획 | Sepik Planning">
 <meta property="og:title" content="눈 내린 청운산장 — 23시 10분의 잠긴 서재">
-<meta property="og:description" content="눈보라 속 산장을 미니어처로. 방과 가구를 눌러 단서를 찾고, 돌아다니는 용의자를 심문해 진범을 지목하는 인터랙티브 추리 게임.">
+<meta property="og:description" content="눈보라 속 산장을 미니어처로. 방과 가구를 눌러 자료를 모으고, 직접 증거로 채택해 용의자를 심문하고 진범을 지목하는 인터랙티브 추리 게임.">
 <meta property="og:url" content="https://savejeongpick-boop.github.io/content-studio/mystery-ep1/">
 <meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-kr.png">
 <meta property="og:locale" content="ko_KR">
@@ -306,6 +306,57 @@ h2 .num{font-family:var(--sans);font-size:10.5px;color:var(--brass);letter-spaci
 .hintbox ul{margin:0;padding-left:15px}
 .hintbox li{margin:3px 0}
 
+/* 음성 */
+.nb-btn[aria-pressed="false"]{opacity:.55}
+.nb-btn[disabled]{opacity:.4}
+.qrow{display:flex;gap:6px;align-items:stretch;margin:0}
+.qrow .qb{flex:1;min-width:0}
+.vplay{flex:0 0 auto;min-width:34px;padding:0 7px;border-radius:9px;border:1px solid rgba(90,70,35,.22);
+  background:rgba(255,255,255,.6);font-size:12px;line-height:1;color:#5a4a30}
+.vplay:hover{background:#fff;border-color:#b99452}
+.vplay.on{background:#7a5c22;color:#f7eeda;border-color:#7a5c22}
+.iq .ql .vplay{min-width:24px;height:19px;font-size:10px;border-radius:6px;margin-left:2px}
+.iq.playing{box-shadow:inset 0 0 0 1px rgba(185,148,82,.5)}
+
+/* 증거 채택 */
+.evbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:11px;border-top:1px dashed rgba(90,70,35,.28)}
+.pinbtn{display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border-radius:999px;border:1px solid rgba(90,70,35,.3);
+  background:rgba(255,255,255,.6);font-size:11.5px;color:#3a3020;font-weight:700;line-height:1}
+.pinbtn:hover{border-color:#b99452;background:#fff}
+.pinbtn.on{background:#7a5c22;border-color:#7a5c22;color:#f7eeda}
+.pinbtn[data-ev="exclude"].on{background:#8a4038;border-color:#8a4038;color:#fbe9e5}
+.evstat{font-size:10.5px;color:#8a7550}
+.recnote{border-radius:10px;padding:10px 12px;margin-top:12px;border:1px solid rgba(90,70,35,.2);background:rgba(90,70,35,.05)}
+.recnote .ml{font-size:9.5px;letter-spacing:.16em;color:#9a7c42;font-weight:700;margin-bottom:4px}
+.recnote p{margin:0;font-family:var(--serif);font-size:12.5px;line-height:1.8;color:#332a1c}
+
+/* 최종 추리 증거함 */
+.evlist{display:grid;gap:6px}
+.evrow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;
+  border:1px solid rgba(201,164,92,.14);background:rgba(17,26,43,.5);opacity:.6}
+.evrow.on{opacity:1;border-color:var(--brass);background:rgba(201,164,92,.12);box-shadow:inset 0 0 0 1px rgba(201,164,92,.18)}
+.evrow.gone{opacity:.32}
+.evrow .eno{font-size:9.5px;letter-spacing:.06em;color:var(--brass);flex:0 0 20px}
+.evrow .evmeta{flex:1;min-width:0}
+.evrow .evmeta b{display:block;font-size:12.5px;color:var(--paper);font-weight:700}
+.evrow .evmeta span{display:block;font-size:10px;color:var(--muted);margin-top:1px}
+.pintog{flex:0 0 auto;padding:6px 8px;border-radius:8px;border:1px solid rgba(201,164,92,.28);
+  background:rgba(201,164,92,.05);font-size:10px;color:var(--paper2);line-height:1}
+.pintog.on{background:var(--brass);border-color:var(--brass);color:#12180f;font-weight:800}
+.pintog[data-ev="exclude"].on{background:#a4564c;border-color:#a4564c;color:#fff}
+.evnote{font-size:11px;color:var(--muted);line-height:1.7;margin:0 0 10px}
+.attemptbox{border-radius:11px;padding:11px 13px;margin:6px 0 14px;font-size:12px;line-height:1.75;
+  border:1px solid rgba(164,86,76,.5);background:rgba(164,86,76,.1);color:#e6cfc9}
+.attemptbox b{color:#f3ded8}
+.evsummary{border:1px solid rgba(201,164,92,.25);border-radius:12px;padding:12px 14px;margin:12px 0 0;background:rgba(201,164,92,.06);text-align:left}
+.evsummary .evh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:10.5px;letter-spacing:.12em;color:var(--brass);font-weight:700}
+.evsummary .evh b{font-size:20px;font-family:var(--serif);letter-spacing:0;color:var(--paper)}
+.evsummary p{margin:6px 0 0;font-size:11.5px;line-height:1.75;color:#cfc6b4}
+.evsummary .evmini{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:10.5px;color:var(--muted)}
+.evsummary .evmini span{border:1px solid rgba(201,164,92,.2);border-radius:999px;padding:3px 8px}
+.fchip .fpin{font-size:9px}
+.fchip.adopted{border-color:var(--brass);background:rgba(201,164,92,.18)}
+
 /* 결과 */
 .verdict{text-align:center;border:1px solid var(--brass-soft);border-radius:18px;padding:20px 15px 16px;margin:0 0 16px;
   background:radial-gradient(300px 160px at 50% 0%,rgba(201,164,92,.16),rgba(201,164,92,0) 70%),linear-gradient(180deg,rgba(22,34,53,.9),rgba(10,17,29,.9))}
@@ -411,7 +462,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
   <div class="gin">
     <p class="gk">세픽기획 · 미니어처 미스터리 · EP.01</p>
     <h2 id="gateTitle">당신은 누구로서<br>이 밤을 맞습니까?</h2>
-    <p class="gp">눈보라로 고립된 청운산장. 23시 35분, 서재 문이 부서지고 주인이 발견되었다.<br>역할에 따라 손에 쥔 단서와, 사람들이 당신을 대하는 태도가 달라집니다.</p>
+    <p class="gp">눈보라로 고립된 청운산장. 23시 35분, 서재 문이 부서지고 주인이 발견되었다.<br>역할에 따라 손에 쥔 자료와, 사람들이 당신을 대하는 태도가 달라집니다.</p>
     <div class="pcards" id="pcards"></div>
     <div class="gfoot">
       <button class="btn" id="gateStart" type="button" disabled>역할을 먼저 선택하세요</button>
@@ -425,11 +476,13 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     <p class="kicker">세픽기획 · <b>미니어처 미스터리</b> · EP.01</p>
     <h1>눈 내린 청운산장</h1>
     <p class="sub">23시 10분의 <span class="dash">잠긴 서재</span></p>
-    <p class="tagline">미니월드 · 단서 10 · 용의자 4 · 잠긴 문 하나</p>
+    <p class="tagline">미니월드 · 자료 10 · 용의자 4 · 잠긴 문 하나</p>
     <div class="hud">
       <span class="hud-item" id="hudRole">역할 <b>—</b></span>
-      <span class="hud-item">단서 <b id="hudClues">0</b>/10</span>
+      <span class="hud-item">자료 <b id="hudClues">0</b>/10</span>
+      <span class="hud-item">증거 <b id="hudEv">0</b></span>
       <span class="hud-item">모순 <b id="hudLies">0</b>/4</span>
+      <button class="nb-btn" id="voiceBtn" type="button" aria-pressed="true" aria-label="심문 음성 켜기/끄기"><span id="voiceIco">🔊</span> 음성 <b id="voiceState">ON</b></button>
       <button class="nb-btn" id="notebookBtn" type="button" aria-haspopup="dialog">수첩 <span class="cnt" id="noteCount">0</span></button>
     </div>
   </div>
@@ -479,10 +532,11 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     <div class="howto">
       <h3>이렇게 플레이하세요</h3>
       <ol>
-        <li><b>역할</b>을 먼저 고릅니다. 역할마다 특전 단서와 비밀 메모, 사람들의 말투가 달라집니다.</li>
-        <li><b>미니월드</b>에서 방과 가구에 붙은 <b>표식</b>을 누르면 단서 카드가 열립니다. 단서는 열 곳.</li>
-        <li>미니월드를 돌아다니는 <b>용의자를 누르면 1:1 심문</b>. 알리바이와 기본 질문을 묻고, 찾은 단서를 직접 제시해 모순을 깹니다.</li>
-        <li><b>최종 추리</b>에서 범인·트릭 두 가지·동기를 지목합니다. 정답이면 전말과 등급(S/A/B/C)이 열립니다.</li>
+        <li><b>역할</b>을 먼저 고릅니다. 역할마다 특전 자료와 비밀 메모, 사람들의 말투가 달라집니다.</li>
+        <li><b>미니월드</b>에서 방과 가구에 붙은 <b>표식</b>을 누르면 <b>수집 자료</b>가 열립니다. 자료는 열 곳. 정답을 알려 주는 표시는 없습니다.</li>
+        <li>모은 자료는 수첩과 자료 카드에서 직접 <b>[📌 증거로 채택]</b>하거나 <b>[제외]</b>합니다. 무엇을 증거로 삼을지는 당신이 정합니다.</li>
+        <li>미니월드를 돌아다니는 <b>용의자를 누르면 1:1 심문</b>. <b>🔊 듣기</b>로 대사를 들으며 알리바이와 기본 질문을 묻고, 자료를 제시해 모순을 깹니다.</li>
+        <li><b>최종 추리</b>에서 범인·트릭 두 가지·동기와 함께 <b>내가 채택한 핵심 증거</b>를 골라 제출합니다. 결과에 증거 선별 평가가 함께 열립니다.</li>
       </ol>
     </div>
 
@@ -492,17 +546,17 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
   <!-- 2. 미니월드 -->
   <section class="panel" id="panel-world" role="tabpanel" aria-labelledby="tabbtn-world" hidden>
     <h2><span class="num">MINI WORLD</span> 청운산장 미니어처</h2>
-    <p class="lede">표식이 붙은 물건을 눌러 조사하고, 걸어 다니는 용의자를 붙잡아 심문하세요.</p>
+    <p class="lede">표식이 붙은 물건을 눌러 조사하고, 걸어 다니는 용의자를 붙잡아 심문하세요. 모은 자료는 직접 증거로 채택하거나 제외합니다.</p>
     <div class="progressline"><span id="clueProgressText">0 / 10 수색</span><span class="bar"><i id="clueBar" style="width:0%"></i></span></div>
 
     <div class="worldwrap" id="worldWrap">
       <canvas id="world" width="480" height="290" role="img" aria-label="눈 내린 청운산장의 아이소메트릭 미니어처. 마당, 1층 로비, 식당과 주방, 서재가 한눈에 보입니다."></canvas>
       <div class="bubbles" id="bubbles" aria-hidden="true"></div>
       <div class="worldhud">
-        <button class="wbtn" id="hintBtn" type="button" aria-pressed="false">단서 힌트</button>
+        <button class="wbtn" id="hintBtn" type="button" aria-pressed="false" title="아직 조사하지 않은 위치만 표시합니다">📍 위치 표시</button>
       </div>
     </div>
-    <p class="tipbar">바닥을 누르면 그쪽으로 걸어갑니다 · <b style="color:var(--brass)">?</b> 표식은 아직 조사하지 않은 단서</p>
+    <p class="tipbar">바닥을 누르면 그쪽으로 걸어갑니다 · <b style="color:var(--brass)">?</b> 표식은 아직 조사하지 않은 위치 · 📍 위치 표시는 남은 자리만 알려 줍니다</p>
 
     <div class="strip">
       <h3>용의자 · 눌러서 심문</h3>
@@ -510,9 +564,9 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     </div>
 
     <div class="foundbar">
-      <div class="fh" id="foundHead">FOUND · 0/10</div>
+      <div class="fh" id="foundHead">COLLECTED · 0/10</div>
       <div class="foundchips" id="foundChips"></div>
-      <p class="fnone" id="foundNone">아직 찾은 단서가 없습니다. 미니월드의 표식을 눌러 보세요.</p>
+      <p class="fnone" id="foundNone">아직 조사한 자료가 없습니다. 미니월드의 표식을 눌러 보세요.</p>
     </div>
   </section>
 
@@ -593,7 +647,7 @@ var CLUES = [
       "같은 수첩 어제 날짜 메모: “수리점 12월 20일. 그래도 30분은 그대로 둔다. 일찍 끝내려고.”",
       "탁상시계 옆에 펜과 원고 봉투가 가지런히 놓여 있다. 다툰 흔적은 책상 위에는 없다."
     ],
-    memo:"탁상시계는 30분 빠르다. 멈춘 23시 10분은 실제 22시 40분. 사망 시각을 다시 계산해야 한다." },
+    memo:"황동 탁상시계는 태엽식이다. 서랍 수첩에 “서재 시계는 30분 빠름, 11시에는 펜을 놓는다”는 메모와 수리점 날짜가 적혀 있다." },
 
   { id:"snow", no:"02", name:"눈 위 발자국", tag:"마당 · 현관 앞", icon:"snow",
     x:3.4, y:10.3, h:4, r:19,
@@ -605,7 +659,7 @@ var CLUES = [
       "테라스 난간과 서재 창틀 사이에는 발을 디딘 흔적이 없다. 눈을 쓸어낸 자국도 없다.",
       "진입로는 눈에 묻혀 있다. 22시 이후 차바퀴가 지나간 자국은 없다 — 차로 내려갈 길이 없다."
     ],
-    memo:"발자국은 21시 5분 장작을 가져온 주인의 것. 눈이 그친 뒤 마당을 오간 사람은 없다." },
+    memo:"현관까지 왕복한 구두 발자국은 눈이 그치기 전(22시 50분 이전)에 찍혔다. 신발 길이 285mm. 벽난로 옆 장작 세 개가 눈에 젖어 있다." },
 
   { id:"key", no:"03", name:"열쇠함과 서재 문", tag:"로비 · 벽면", icon:"key",
     x:1.15, y:0.35, h:26, r:17,
@@ -617,7 +671,7 @@ var CLUES = [
       "서재 테라스 쪽 창틀 모서리에 새 스프링 부품과 공구 자국이 남아 있다. 걸쇠를 최근에 손본 흔적이다.",
       "문 안쪽 손잡이와 문틀에는 피해자의 손자국이 없다. 문을 잡고 쓰러진 흔적도 없다."
     ],
-    memo:"서재 문은 닫히면 잠긴다. 잠긴 서재는 트릭이 아니다 — 범인은 문을 닫고 나왔다." },
+    memo:"서재 문은 닫히면 저절로 잠기는 스프링 락. 열쇠는 안쪽 열쇠꽂이에 꽂혀 있었다. 비상열쇠만 반들반들하고, 창틀 걸쇠를 최근에 손본 흔적이 있다." },
 
   { id:"phone", no:"04", name:"통화기록", tag:"서재 · 바닥의 휴대폰", icon:"phone",
     x:9.35, y:4.75, h:3, r:14,
@@ -629,7 +683,7 @@ var CLUES = [
       "22:36 수신 — 백지훈, 3분 12초. 편집자의 진술로 확인된 통화 내용: “다음 주에 다른 이름으로 넘깁니다. 계약서 6조대로 권리는 출판사에 있으니 문제없습니다.”",
       "22:41 발신 시도 — 백지훈, 연결 0초. 화면이 켜진 채 바닥에 떨어져 있었다."
     ],
-    memo:"22시 27분 서지안이 먼저 내려간다고 알렸고, 22시 41분까지 주인은 살아 있었다." },
+    memo:"22:27 서지안의 문자, 22:36 편집자와 3분 12초 통화, 22:41 0초 발신 시도. 휴대폰은 화면이 켜진 채 바닥에 떨어져 있었다." },
 
   { id:"cctv", no:"05", name:"CCTV", tag:"로비 · 천장 카메라", icon:"cctv",
     x:3.55, y:0.3, h:30, r:17,
@@ -641,7 +695,7 @@ var CLUES = [
       "22:52:20 윤세라가 컵을 들고 부엌으로 내려간다.",
       "23:18:30 강태오가 현관 밖에서 들어온다. 어깨와 모자에 눈이 쌓여 있다."
     ],
-    memo:"서재 문은 사각지대. 그래도 22시 48분 서지안이 계단을 올랐고, 22시 52분 윤세라가 내려갔다." },
+    memo:"서재 문은 화분에 가려 찍히지 않는다. 계단참과 부엌 입구는 찍힌다. 22:48:05 서지안이 계단참을 올랐고 오른쪽 소매가 젖어 있다. 23:18:30 강태오가 밖에서 들어온다." },
 
   { id:"glass", no:"06", name:"유리잔", tag:"서재 · 책상", icon:"glass",
     x:10.5, y:3.05, h:16, r:14,
@@ -653,7 +707,7 @@ var CLUES = [
       "서지안의 가방 옆 쓰레기통에서 같은 브랜드의 레몬 탄산수 캔 하나. 캔 가장자리에 같은 자주색이 묻어 있다.",
       "거실 문경수 옆 보온병에는 보리차 티백이, 서재 탁자 아래에도 보리차 티백 하나가 말라 있다."
     ],
-    memo:"서지안은 22시 30분 이후 서재에서 탄산수를 마셨다. 문경수도 서재에 다녀갔다." },
+    memo:"위스키 잔과 레몬 탄산수 잔. 탄산수 잔 가장자리에 자주색 립스틱이 묻어 있고, 서지안 가방 옆 쓰레기통의 같은 캔에도 같은 색이 있다. 서재 탁자 아래에는 보리차 티백." },
 
   { id:"fireplace", no:"07", name:"벽난로와 부지깽이", tag:"서재 · 벽난로", icon:"fire",
     x:8.35, y:1.6, h:8, r:17,
@@ -665,7 +719,7 @@ var CLUES = [
       "책장 맨 아래칸 뒤쪽에서 쇠 부지깽이가 나온다. 손잡이는 젖은 천으로 닦은 듯 반들반들하고, 끝부분에 검붉은 자국이 남아 있다.",
       "장작 걸이 옆 벽면에 쇠로 긁힌 듯한 짧은 선이 있다. 지워진 재가 그 선을 따라 흘러내렸다."
     ],
-    memo:"부지깽이는 사라지지 않았다. 닦아서 책장 뒤에 밀어넣어져 있었다 — 사건 직후 누군가 이 방에서 무언가를 치웠다." },
+    memo:"도구걸이의 부지깽이 자리만 비어 있다. 책장 맨 아래칸 뒤에서 나온 부지깽이 손잡이는 젖은 천으로 닦인 듯하고 끝에 검붉은 자국이 있다." },
 
   { id:"sink", no:"08", name:"세면대와 젖은 수건", tag:"서재 · 오른쪽 세면대", icon:"water",
     x:11.3, y:1.15, h:8, r:15,
@@ -677,7 +731,7 @@ var CLUES = [
       "휴지통에는 물에 젖은 종이 타월 두 장이 구겨져 버려져 있다.",
       "장식장 위에 개어 둔 손님용 수건은 마른 채였다. 씻은 사람은 이 방에 있던 누군가다."
     ],
-    memo:"누군가 사건 직후 이 세면대에서 손을 씻었다. 피해자의 손에는 상처가 없다 — 씻은 손은 다른 사람의 것이다." },
+    memo:"수도꼭지에 물방울이 맺혀 있고 배수구에 붉은 물때. 접힌 수건에 붉은 얼룩, 젖은 종이 타월 두 장. 장식장의 손님용 수건은 말라 있다." },
 
   { id:"terrace", no:"09", name:"테라스 유리문", tag:"서재 · 테라스", icon:"door",
     x:11.85, y:6.4, h:10, r:16,
@@ -689,7 +743,7 @@ var CLUES = [
       "문 밖 데크의 눈은 밤새 쌓인 그대로다. 발자국도, 눈을 쓸어낸 자국도 없다.",
       "유리문 안쪽 창틀에는 최근에 조인 공구 자국과 새 스프링 부품이 남아 있다. 손본 직후 그대로다."
     ],
-    memo:"테라스를 오간 사람은 없다. 범인도 이 문으로 나가지 않았다 — 문이 잠기지 않은 것은 밀실과 상관이 없다." },
+    memo:"테라스 문은 잠기지 않았다. 문턱 안쪽은 마르고 데크 눈에는 발자국도 쓸어낸 자국도 없다. 바깥 손잡이에 오늘 저녁 이후 손자국이 없다." },
 
   { id:"safe", no:"10", name:"열린 금고와 계약서", tag:"서재 · 책상 옆 금고", icon:"safe",
     x:11.35, y:4.6, h:7, r:15,
@@ -702,7 +756,7 @@ var CLUES = [
       "책상 위 약병은 피해자의 심장약이다. 뚜껑이 닫혀 있고, 수첩에는 21시 40분 복용 기록이 있다.",
       "차 열쇠는 금고 앞 서류 위에 놓여 있다. 밖으로 나갈 생각이 있었던 사람은 차 키를 책상에 두지 않는다."
     ],
-    memo:"금고는 비어 있지 않았다. 없어진 것은 돈이 아니라 원고다. 사건의 동기는 계약서 6조 한 줄에 있다." }
+    memo:"금고에 현금 500만 원과 인감이 그대로. 계약서 사본이 책상에 펼쳐져 있고 6조에 만년필 밑줄. 차 열쇠는 금고 앞 서류 위에 놓여 있다." }
 ];
 
 /* ── 용의자 ─────────────────────────────── */
@@ -1591,12 +1645,14 @@ function fromScreen(x,y){
 }
 /* ── 상태 ───────────────────────────────── */
 var state = loadState();
-var picks = { culprit:null, tricks:[], motive:null };
+var picks = { culprit:null, tricks:[], motive:null, evidence:[] };
 var pendingPersona = null;
 var openSid = null;
+var missInfo = null;
 
 function defaultState(){
-  return { v:1, persona:null, clues:{}, breaks:{}, asked:{}, askedQ:{}, notes:[], attempts:0, solved:false, grade:null, hints:[], tab:"brief" };
+  return { v:1, persona:null, clues:{}, breaks:{}, asked:{}, askedQ:{}, notes:[], attempts:0, solved:false, grade:null, hints:[], tab:"brief",
+    verdict:{}, evidenceSel:[], voiceOn:true };
 }
 function loadState(){
   try{
@@ -1622,6 +1678,171 @@ function toast(msg){ var t=$("#toast"); t.textContent=msg; t.classList.add("on")
 function addNote(id,cat,src,text){
   for(var i=0;i<state.notes.length;i++) if(state.notes[i].id===id) return false;
   state.notes.push({id:id,cat:cat,src:src,text:text}); save(); updateHud(); return true;
+}
+
+/* ── 음성 · Web Speech API ───────────────── */
+var VOICE={ supported: !!(window.speechSynthesis && window.SpeechSynthesisUtterance), voice:null, token:0 };
+var SUSPECT_VOICE={
+  sera:{ pitch:1.32, rate:0.98 },
+  tae:{ pitch:0.68, rate:0.9 },
+  gyeong:{ pitch:0.58, rate:0.82 },
+  jian:{ pitch:1.14, rate:1.06 }
+};
+function loadKoVoice(){
+  if(!VOICE.supported) return;
+  var vs=null;
+  try{ vs=window.speechSynthesis.getVoices(); }catch(e){ return; }
+  if(!vs||!vs.length) return;
+  for(var i=0;i<vs.length;i++){
+    if(/^ko/i.test(vs[i].lang||"")){ VOICE.voice=vs[i]; return; }
+  }
+}
+if(VOICE.supported){
+  loadKoVoice();
+  try{
+    if(window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener("voiceschanged",loadKoVoice);
+    else window.speechSynthesis.onvoiceschanged=loadKoVoice;
+  }catch(e){}
+}
+function stripTags(s){ return String(s==null?"":s).replace(/<[^>]*>/g," "); }
+function chunkSpeech(text){
+  var t=String(text).replace(/\s+/g," ").trim();
+  var out=[], buf="";
+  var seps=".!?…\u201d\u2019";
+  for(var i=0;i<t.length;i++){
+    var ch=t.charAt(i);
+    buf+=ch;
+    if(buf.length>=150 || (seps.indexOf(ch)>=0 && buf.length>=28)){ out.push(buf.trim()); buf=""; }
+  }
+  if(buf.trim()) out.push(buf.trim());
+  return out;
+}
+function cancelSpeech(){
+  if(!VOICE.supported) return;
+  VOICE.token++;
+  try{ window.speechSynthesis.cancel(); }catch(e){}
+  $$(".vplay.on").forEach(function(b){ b.classList.remove("on"); });
+  var q=$("#iquote"); if(q) q.classList.remove("playing");
+}
+function speakText(text, prof, onDone){
+  if(!VOICE.supported) return false;
+  if(!state.voiceOn) return false;
+  var clean=stripTags(text).replace(/\s+/g," ").trim();
+  if(!clean) return false;
+  cancelSpeech();
+  var my=VOICE.token;
+  var p=prof||{};
+  var chunks=chunkSpeech(clean);
+  try{
+    chunks.forEach(function(txt,i){
+      var u=new SpeechSynthesisUtterance(txt);
+      u.lang="ko-KR";
+      if(VOICE.voice) u.voice=VOICE.voice;
+      u.pitch=(typeof p.pitch==="number")?p.pitch:1;
+      u.rate=(typeof p.rate==="number")?p.rate:1;
+      u.volume=1;
+      if(i===chunks.length-1){
+        u.onend=function(){ if(my!==VOICE.token) return; if(onDone) onDone(); };
+      }
+      u.onerror=function(){ if(my!==VOICE.token) return; if(onDone) onDone(); };
+      window.speechSynthesis.speak(u);
+    });
+  }catch(e){ return false; }
+  return true;
+}
+function speakSuspect(sid, text, btn){
+  var ok=speakText(text, SUSPECT_VOICE[sid]);
+  if(!ok) return false;
+  if(btn) btn.classList.add("on");
+  var q=$("#iquote"); if(q) q.classList.add("playing");
+  return true;
+}
+function toggleVoice(){
+  if(!VOICE.supported){ toast("이 브라우저는 음성 읽기를 지원하지 않습니다"); return; }
+  state.voiceOn=!state.voiceOn;
+  if(!state.voiceOn) cancelSpeech();
+  save(); renderVoiceBtn();
+  toast(state.voiceOn?"심문 음성 켜짐":"심문 음성 꺼짐");
+}
+function renderVoiceBtn(){
+  var b=$("#voiceBtn"); if(!b) return;
+  if(!VOICE.supported){
+    b.setAttribute("aria-pressed","false"); b.disabled=true;
+    $("#voiceIco").textContent="🔇"; $("#voiceState").textContent="지원 안 됨";
+    return;
+  }
+  b.disabled=false;
+  b.setAttribute("aria-pressed",state.voiceOn?"true":"false");
+  $("#voiceIco").textContent=state.voiceOn?"🔊":"🔇";
+  $("#voiceState").textContent=state.voiceOn?"ON":"OFF";
+}
+
+/* ── 증거 채택 ──────────────────────────── */
+var KEY_EVIDENCE=["clock","key","phone","cctv","safe"];
+var DECOY_EVIDENCE=["snow","terrace"];
+function isAdopted(id){ return state.verdict[id]==="adopt"; }
+function isExcluded(id){ return state.verdict[id]==="exclude"; }
+function adoptedIds(){ var a=[]; for(var i=0;i<CLUES.length;i++){ if(isAdopted(CLUES[i].id)) a.push(CLUES[i].id); } return a; }
+function excludedCount(){ var n=0; for(var i=0;i<CLUES.length;i++){ if(isExcluded(CLUES[i].id)) n++; } return n; }
+function undecidedCount(){ var n=0; for(var i=0;i<CLUES.length;i++){ var id=CLUES[i].id; if(state.clues[id] && !isAdopted(id) && !isExcluded(id)) n++; } return n; }
+function evStatText(id){
+  if(isAdopted(id)) return "내 증거함에 들어 있습니다";
+  if(isExcluded(id)) return "증거에서 제외했습니다";
+  return "아직 정하지 않았습니다";
+}
+function evBarHtml(id){
+  var st=state.verdict[id]||"";
+  return '<div class="evbar" data-evbar="'+id+'">'+
+    '<button class="pinbtn'+(st==="adopt"?" on":"")+'" type="button" data-ev="adopt" data-id="'+id+'" aria-pressed="'+(st==="adopt")+'">📌 증거로 채택</button>'+
+    '<button class="pinbtn'+(st==="exclude"?" on":"")+'" type="button" data-ev="exclude" data-id="'+id+'" aria-pressed="'+(st==="exclude")+'">제외</button>'+
+    '<span class="evstat">'+evStatText(id)+'</span></div>';
+}
+function evRowHtml(c,compact){
+  var st=state.verdict[c.id]||"";
+  return '<div class="evrow'+(st==="adopt"?" on":"")+(st==="exclude"?" gone":"")+'" data-evrow="'+c.id+'">'+
+    '<span class="eno">'+c.no+'</span>'+
+    '<span class="evmeta"><b>'+c.name+'</b><span>'+c.tag+'</span></span>'+
+    '<button class="pintog'+(st==="adopt"?" on":"")+'" type="button" data-ev="adopt" data-id="'+c.id+'" aria-pressed="'+(st==="adopt")+'" title="증거로 채택" aria-label="'+c.name+' 증거로 채택">📌</button>'+
+    '<button class="pintog'+(st==="exclude"?" on":"")+'" type="button" data-ev="exclude" data-id="'+c.id+'" aria-pressed="'+(st==="exclude")+'" title="제외" aria-label="'+c.name+' 제외">제외</button></div>';
+}
+function bindEvControls(root){
+  $$("[data-ev]", root||document).forEach(function(b){
+    if(b._evBound) return;
+    b._evBound=true;
+    b.addEventListener("click",function(e){
+      e.preventDefault(); e.stopPropagation();
+      setVerdict(b.getAttribute("data-id"),b.getAttribute("data-ev"));
+    });
+  });
+}
+function refreshEvUI(){
+  $$("[data-evbar]").forEach(function(bar){
+    var id=bar.getAttribute("data-evbar"), st=state.verdict[id]||"";
+    $$("[data-ev]",bar).forEach(function(b){
+      var on=b.getAttribute("data-ev")===st;
+      b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false");
+    });
+    var s=$(".evstat",bar); if(s) s.textContent=evStatText(id);
+  });
+  $$("[data-evrow]").forEach(function(r){
+    var id=r.getAttribute("data-evrow"), st=state.verdict[id]||"";
+    r.classList.toggle("on",st==="adopt"); r.classList.toggle("gone",st==="exclude");
+    $$("[data-ev]",r).forEach(function(b){
+      var on=b.getAttribute("data-ev")===st;
+      b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false");
+    });
+  });
+}
+function setVerdict(id, v){
+  var c=clueById(id); if(!c||!state.clues[id]) return;
+  if(state.verdict[id]===v) delete state.verdict[id]; else state.verdict[id]=v;
+  save();
+  var i=picks.evidence.indexOf(id);
+  if(i>=0 && !isAdopted(id)) picks.evidence.splice(i,1);
+  updateHud(); renderFound(); refreshEvUI();
+  if(state.tab==="final" && !state.solved) renderFinal();
+  var st=state.verdict[id];
+  toast((st==="adopt"?"📌 증거로 채택 · ":st==="exclude"?"제외 · ":"선택 해제 · ")+c.name+" · 내 증거 "+adoptedIds().length+"개");
 }
 
 /* 아이콘 */
@@ -1661,14 +1882,17 @@ function portrait(canvasEl, pal, isPlayer){
 function updateHud(){
   $("#hudClues").textContent=clueCount();
   $("#hudLies").textContent=brokenCount();
+  var he=$("#hudEv"); if(he) he.textContent=adoptedIds().length;
   $("#noteCount").textContent=noteCount();
   var p=curP();
   $("#hudRole").innerHTML="역할 <b>"+(p?p.name:"—")+"</b>";
   var tabs={ world:clueCount()>0, final:state.solved };
   $$(".tab").forEach(function(b){ b.classList.toggle("has", !!tabs[b.getAttribute("data-tab")]); });
+  renderVoiceBtn();
 }
 function setTab(name, opts){
   if(!state.persona && name!=="brief"){ openGate(); return; }
+  cancelSpeech();
   state.tab=name; save();
   $$(".tab").forEach(function(b){ b.setAttribute("aria-selected", b.getAttribute("data-tab")===name?"true":"false"); });
   $$(".panel").forEach(function(p){ var on=p.id==="panel-"+name; p.classList.toggle("on",on); if(on) p.removeAttribute("hidden"); else p.setAttribute("hidden",""); });
@@ -1700,6 +1924,7 @@ function renderGate(){
   });
 }
 function openGate(){
+  cancelSpeech();
   renderGate(); pendingPersona=state.persona;
   var g=$("#gateStart");
   if(pendingPersona){
@@ -1716,19 +1941,19 @@ function applyPersona(id){
   state.persona=id;
   if(!state.clues[p.bonus]){
     state.clues[p.bonus]=true;
-    var c=clueById(p.bonus); if(c) addNote("clue-"+c.id,"clue",c.name+" · 특전 단서",c.memo);
+    var c=clueById(p.bonus); if(c) addNote("clue-"+c.id,"clue",c.name+" · 특전 자료",c.memo);
   }
   addNote("secret-"+p.id,"secret","비밀 메모 · "+p.name,p.secret);
   save(); updateHud(); renderAll(); syncPlayerPalette();
   $("#gate").classList.remove("on"); document.body.style.overflow="";
   if(state.tab==="brief"||!state.tab) setTab("brief");
-  toast("역할 · "+p.name+(isNew?" · 특전 단서 1개 확보":""));
+  toast("역할 · "+p.name+(isNew?" · 특전 자료 1개 확보":""));
 }
 function renderRoleBox(){
   var box=$("#roleBox"); var p=curP();
   if(!p){ box.innerHTML=""; return; }
   box.innerHTML='<div class="rolebar"><div><div class="rk">YOUR ROLE</div><div class="rn">'+p.name+'</div>'+
-    '<div class="rs">'+p.sub+' · 특전 단서: '+clueName(p.bonus)+'</div></div>'+
+    '<div class="rs">'+p.sub+' · 특전 자료: '+clueName(p.bonus)+'</div></div>'+
     '<button class="rbtn" type="button" id="roleChange">역할 바꾸기</button></div>'+
     '<div class="secretcard"><div class="sl">SECRET MEMO · '+p.name+'</div><p>'+p.secret+'</p></div>';
   var b=$("#roleChange"); if(b) b.addEventListener("click",openGate);
@@ -1753,7 +1978,7 @@ function renderPeople(){
 function renderResume(){
   var box=$("#resumeBox");
   if(clueCount()+brokenCount()===0){ box.innerHTML=""; return; }
-  box.innerHTML='<div class="resume"><span>진행 중 · 단서 <b>'+clueCount()+'/'+CLUES.length+'</b> · 모순 <b>'+brokenCount()+'/4</b></span>'+
+  box.innerHTML='<div class="resume"><span>진행 중 · 자료 <b>'+clueCount()+'/'+CLUES.length+'</b> · 증거 <b>'+adoptedIds().length+'</b> · 모순 <b>'+brokenCount()+'/4</b></span>'+
     '<button class="btn ghost sm" type="button" id="resumeGo">이어하기</button></div>';
   $("#resumeGo").addEventListener("click",function(){ setTab("world"); });
 }
@@ -1777,15 +2002,15 @@ function renderStrip(){
   });
 }
 function renderFound(){
-  $("#foundHead").textContent="FOUND · "+clueCount()+"/"+CLUES.length;
+  $("#foundHead").textContent="COLLECTED · "+clueCount()+"/"+CLUES.length+" · 증거 "+adoptedIds().length;
   var box=$("#foundChips"); box.innerHTML="";
   var n=0;
   CLUES.forEach(function(c){
     if(!state.clues[c.id]) return;
     n++;
     var b=document.createElement("button");
-    b.type="button"; b.className="fchip";
-    b.innerHTML='<span class="fno">'+c.no+'</span>'+c.name;
+    b.type="button"; b.className="fchip"+(isAdopted(c.id)?" adopted":"");
+    b.innerHTML='<span class="fno">'+c.no+'</span>'+(isAdopted(c.id)?'<span class="fpin">📌</span>':'')+c.name;
     b.addEventListener("click",function(){ openClue(c.id); });
     box.appendChild(b);
   });
@@ -1900,6 +2125,7 @@ function updateBubbles(){
 /* ── 단서 카드 ──────────────────────────── */
 function openClue(id){
   var c=clueById(id); if(!c) return;
+  cancelSpeech();
   var isNew=!state.clues[id];
   state.clues[id]=true;
   var added=addNote("clue-"+id,"clue",c.name,c.memo);
@@ -1907,14 +2133,16 @@ function openClue(id){
   var facts=c.facts.map(function(f){ return '<p class="fact">'+f+'</p>'; }).join("");
   openSheet(
     '<div class="sheethead"><span class="ico">'+ICONS[c.icon]+'</span>'+
-      '<div class="st"><div class="sk">현장 단서 '+c.no+'</div><h3 id="sheetTitle">'+c.name+'</h3><div class="stag">'+c.tag+'</div></div>'+
+      '<div class="st"><div class="sk">수집 자료 '+c.no+'</div><h3 id="sheetTitle">'+c.name+'</h3><div class="stag">'+c.tag+'</div></div>'+
       '<button class="closex" type="button" aria-label="닫기" data-close>×</button></div>'+
     '<div class="sheetbody">'+facts+
-      '<div class="memocard"><div class="ml">핵심 메모</div><p>'+c.memo+'</p></div></div>'+
-    '<div class="foot"><span class="saved">'+(added?"수첩에 기록되었습니다":"이미 수첩에 있습니다")+'</span>'+
+      '<div class="recnote"><div class="ml">조사 기록</div><p>'+c.memo+'</p></div>'+
+      evBarHtml(id)+'</div>'+
+    '<div class="foot"><span class="saved">'+(added?"수첩에 기록되었습니다":"이미 수첩에 있습니다")+' · 증거 '+adoptedIds().length+'개</span>'+
       '<button class="btn" type="button" data-close>확인</button></div>'
   );
-  if(isNew) toast("단서 "+clueCount()+"/"+CLUES.length+" · "+c.name);
+  bindEvControls($("#sheet"));
+  if(isNew) toast("자료 "+clueCount()+"/"+CLUES.length+" · "+c.name);
 }
 
 /* ── 심문 ───────────────────────────────── */
@@ -1925,22 +2153,25 @@ function openInterrogation(sid, keepScroll){
   var claim=br>0? s.after : ((s.claimBy&&p&&s.claimBy[p.id])||s.claim);
   var voice=(p&&s.voice&&s.voice[p.id])?s.voice[p.id]:"";
   var sc=$("#sheet").scrollTop;
+  cancelSpeech();
 
   var qs=(s.asks||[]).slice();
   if(p) qs.push({q:p.q, a:(s.pa&&s.pa[p.id])||"…그건 말씀드리기 어렵습니다.", persona:true});
   var qhtml=qs.map(function(item,i){
     var qid=item.persona?"pa":("q"+i);
     var on=!!(state.askedQ[sid]&&state.askedQ[sid][qid]);
-    return '<button type="button" class="qb" aria-expanded="'+(on?"true":"false")+'" data-qid="'+qid+'">'+
+    return '<div class="qrow"><button type="button" class="qb" aria-expanded="'+(on?"true":"false")+'" data-qid="'+qid+'">'+
       '<span class="qi">'+(item.persona?"★":"Q"+(i+1))+'</span><span class="qq">'+item.q+'</span>'+
-      (on?'':'<span class="qx">듣기</span>')+'</button>'+
+      (on?'<span class="qx">접기</span>':'<span class="qx">듣기</span>')+'</button>'+
+      '<button type="button" class="vplay" data-playq="'+qid+'" aria-label="질문과 대답 듣기">🔊</button></div>'+
       (on?'<div class="qa">“'+item.a+'”</div>':'');
   }).join("");
 
   var chips=CLUES.map(function(c){
     var locked=!state.clues[c.id];
-    return '<button type="button" class="chip"'+(locked?' disabled aria-disabled="true"':'')+' data-clue="'+c.id+'">'+
-      '<span class="cidot"></span>'+c.name+(locked?'<span class="lock">· 미수색</span>':'')+'</button>';
+    var pin=isAdopted(c.id);
+    return '<button type="button" class="chip'+(pin?" adopted":"")+'"'+(locked?' disabled aria-disabled="true"':'')+' data-clue="'+c.id+'">'+
+      (pin?'<span class="fpin">📌</span>':'<span class="cidot"></span>')+c.name+(locked?'<span class="lock">· 미조사</span>':'')+'</button>';
   }).join("");
 
   openSheet(
@@ -1949,24 +2180,48 @@ function openInterrogation(sid, keepScroll){
       '<div class="stag">'+s.role+(br?' · <b style="color:#b8413a">모순 확인</b>':'')+'</div></div>'+
       '<button class="closex" type="button" aria-label="닫기" data-close>×</button></div>'+
     '<div class="sheetbody">'+
-      '<div class="iq" id="iquote"><div class="ql">'+(br?"진술 갱신":"알리바이")+'</div>'+
+      '<div class="iq" id="iquote"><div class="ql">'+(br?"진술 갱신":"알리바이")+
+        '<button type="button" class="vplay" id="playClaim" aria-label="알리바이 듣기">🔊</button></div>'+
         (voice?'<div class="voice">'+voice+'</div>':'')+'<p>'+claim+'</p></div>'+
       '<div class="qlabel2">질문</div><div class="qlist">'+qhtml+'</div>'+
-      '<div class="qlabel2">찾은 단서 제시</div><div class="chips">'+chips+'</div>'+
+      '<div class="qlabel2">찾은 자료 제시 · 📌 내 증거</div><div class="chips">'+chips+'</div>'+
       '<div id="ianswer">'+answerHtml(sid)+'</div>'+
     '</div>'+
-    '<div class="foot"><span class="saved">단서 '+clueCount()+'/'+CLUES.length+' · 모순 '+brokenCount()+'/4</span>'+
+    '<div class="foot"><span class="saved">자료 '+clueCount()+'/'+CLUES.length+' · 증거 '+adoptedIds().length+' · 모순 '+brokenCount()+'/4</span>'+
       '<button class="btn" type="button" data-close>닫기</button></div>'
   );
   var port=$("#sheet canvas"); if(port) portrait(port,s.pal,false);
   if(keepScroll) $("#sheet").scrollTop=sc;
 
+  function qItem(qid){
+    for(var k=0;k<qs.length;k++){ if((qs[k].persona?"pa":("q"+k))===qid) return qs[k]; }
+    return null;
+  }
+  var playClaim=$("#playClaim");
+  if(playClaim) playClaim.addEventListener("click",function(){ speakSuspect(sid,claim,playClaim); });
+
   $$("#sheet .qb").forEach(function(b){
     b.addEventListener("click",function(){
       state.askedQ[sid]=state.askedQ[sid]||{};
       var qid=b.getAttribute("data-qid");
-      state.askedQ[sid][qid]=!state.askedQ[sid][qid];
-      save(); openInterrogation(sid,true);
+      var was=!!state.askedQ[sid][qid];
+      state.askedQ[sid][qid]=!was;
+      save();
+      var item=qItem(qid);
+      openInterrogation(sid,true);
+      if(!was && item) speakSuspect(sid,item.q+". "+item.a);
+    });
+  });
+  $$("#sheet [data-playq]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var qid=b.getAttribute("data-playq");
+      var item=qItem(qid); if(!item) return;
+      state.askedQ[sid]=state.askedQ[sid]||{};
+      var need=!state.askedQ[sid][qid];
+      state.askedQ[sid][qid]=true; save();
+      if(need) openInterrogation(sid,true);
+      var fresh=$('#sheet [data-playq="'+qid+'"]');
+      speakSuspect(sid,item.q+". "+item.a,fresh||null);
     });
   });
   $$("#sheet .chip").forEach(function(b){
@@ -1974,6 +2229,7 @@ function openInterrogation(sid, keepScroll){
     b.addEventListener("click",function(){ present(sid,b.getAttribute("data-clue")); });
   });
   openSid=sid;
+  if(!keepScroll) speakSuspect(sid,claim,playClaim);
 }
 
 function answerHtml(sid){
@@ -1985,7 +2241,7 @@ function answerHtml(sid){
       h+='<div class="okbox" style="margin-top:9px"><h4><span class="stamp">모순</span>'+s.second.title+'</h4><p>'+s.second.truth+'</p>'+
         '<div class="minimemo"><b>MEMO</b><span>'+s.second.note+'</span></div></div>';
     } else if(s.second && br===1){
-      h+='<p style="font-size:11px;color:#8a7550;margin:9px 0 0">아직 숨기고 있는 말이 있는 것 같다. 다른 단서를 제시해 보자.</p>';
+      h+='<p style="font-size:11px;color:#8a7550;margin:9px 0 0">아직 숨기고 있는 말이 있는 것 같다. 다른 자료를 제시해 보자.</p>';
     }
   }
   return h;
@@ -1999,12 +2255,14 @@ function present(sid,clueId){
     state.breaks[sid]=1; addNote("lie-"+sid,"testimony",s.name,s.note);
     save(); updateHud(); renderStrip(); openInterrogation(sid,true);
     toast("모순을 짚었다 · "+brokenCount()+"/4");
+    speakSuspect(sid,s.truth);
     return;
   }
   if(sid==="jian" && br===1 && s.second && s.second.clue===clueId){
     state.breaks[sid]=2; addNote("lie-second-"+sid,"testimony",s.name,s.second.note);
     save(); updateHud(); renderStrip(); openInterrogation(sid,true);
     toast("결정적인 진술을 끌어냈다");
+    speakSuspect(sid,s.second.truth);
     return;
   }
   var text=(s.deflects&&s.deflects[clueId])?s.deflects[clueId]:"그건 제 이야기와 상관없습니다.";
@@ -2012,40 +2270,59 @@ function present(sid,clueId){
   var box=$("#ianswer");
   box.innerHTML='<div class="badbox"><b>제시 거부</b>'+text+'</div>';
   box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+  speakSuspect(sid,text);
 }
 
 /* ── 수첩 ───────────────────────────────── */
 function openNotebook(){
-  var groups=[{key:"secret",label:"비밀 메모 · 역할"},{key:"clue",label:"현장 기록"},{key:"testimony",label:"심문 기록"}];
+  cancelSpeech();
+  var ad=adoptedIds();
+  var rest=[];
+  CLUES.forEach(function(c){ if(state.clues[c.id] && !isAdopted(c.id)) rest.push(c); });
   var h='<div class="sheethead"><span class="ico">'+ICONS.clock+'</span>'+
     '<div class="st"><div class="sk">DETECTIVE NOTE</div><h3 id="sheetTitle">수첩</h3>'+
-    '<div class="stag">단서 '+clueCount()+'/'+CLUES.length+' · 모순 '+brokenCount()+'/4</div></div>'+
+    '<div class="stag">자료 '+clueCount()+'/'+CLUES.length+' · 증거 '+ad.length+' · 모순 '+brokenCount()+'/4</div></div>'+
     '<button class="closex" type="button" aria-label="닫기" data-close>×</button></div><div class="sheetbody">';
-  if(!state.notes.length) h+='<div class="empty">아직 기록이 없습니다.<br>미니월드에서 단서를 조사하면 여기에 쌓입니다.</div>';
-  else groups.forEach(function(g){
-    var list=state.notes.filter(function(n){ return n.cat===g.key; });
-    if(!list.length) return;
-    h+='<div class="qlabel2">'+g.label+'</div>';
-    list.forEach(function(n){ h+='<div class="noteitem"><div class="ns">'+n.src+'</div><p>'+n.text+'</p></div>'; });
-  });
+
+  h+='<div class="qlabel2">내 증거함 · '+ad.length+'개</div>';
+  if(!ad.length) h+='<p class="evnote">아직 채택한 자료가 없습니다. 아래 수집한 자료에서 📌를 누르면 내 증거함으로 올라갑니다.</p>';
+  else h+='<div class="evlist">'+ad.map(function(id){ return evRowHtml(clueById(id)); }).join("")+'</div>';
+
+  h+='<div class="qlabel2">수집한 자료 · '+rest.length+'개</div>';
+  if(!rest.length) h+='<p class="evnote">'+(clueCount()?"수집한 자료를 모두 채택했거나 제외했습니다.":"아직 조사한 자료가 없습니다. 미니월드의 표식을 눌러 보세요.")+'</p>';
+  else h+='<div class="evlist">'+rest.map(function(c){ return evRowHtml(c); }).join("")+'</div>';
+
+  var testi=state.notes.filter(function(n){ return n.cat==="testimony"; });
+  if(testi.length){
+    h+='<div class="qlabel2">심문 기록</div>';
+    testi.forEach(function(n){ h+='<div class="noteitem"><div class="ns">'+n.src+'</div><p>'+n.text+'</p></div>'; });
+  }
+  var secret=state.notes.filter(function(n){ return n.cat==="secret"; });
+  if(secret.length){
+    h+='<div class="qlabel2">비밀 메모 · 역할</div>';
+    secret.forEach(function(n){ h+='<div class="noteitem"><div class="ns">'+n.src+'</div><p>'+n.text+'</p></div>'; });
+  }
+
   h+='</div><div class="foot" style="gap:6px"><button class="btn ghost" type="button" data-role>역할 바꾸기</button>'+
      '<button class="btn ghost" type="button" data-reset>처음부터 다시</button>'+
      '<button class="btn" type="button" data-close>닫기</button></div>';
   openSheet(h);
+  bindEvControls($("#sheet"));
   var rb=$("[data-reset]"); if(rb) rb.addEventListener("click",confirmReset);
   var rl=$("[data-role]"); if(rl) rl.addEventListener("click",function(){ closeSheet(); openGate(); });
 }
 function confirmReset(){
   openSheet('<div class="sheethead"><span class="ico">'+ICONS.key+'</span>'+
     '<div class="st"><div class="sk">RESET</div><h3 id="sheetTitle">처음부터 다시 시작할까요?</h3>'+
-    '<div class="stag">단서, 심문 기록, 추리 결과가 모두 지워집니다.</div></div>'+
+    '<div class="stag">자료, 증거함, 심문 기록, 추리 결과가 모두 지워집니다.</div></div>'+
     '<button class="closex" type="button" aria-label="닫기" data-close>×</button></div>'+
     '<div class="sheetbody"><p class="fact">이 기기에 저장된 진행만 지워집니다. 되돌릴 수 없습니다.</p></div>'+
     '<div class="foot"><button class="btn ghost" type="button" data-close>취소</button>'+
     '<button class="danger" type="button" id="doReset">지우고 다시 시작</button></div>');
   $("#doReset").addEventListener("click",function(){
     try{ localStorage.removeItem(KEY); }catch(e){}
-    state=defaultState(); picks={culprit:null,tricks:[],motive:null}; openSid=null;
+    cancelSpeech();
+    state=defaultState(); picks={culprit:null,tricks:[],motive:null,evidence:[]}; openSid=null; missInfo=null;
     save(); updateHud(); renderAll(); closeSheet(); openGate();
   });
 }
@@ -2062,6 +2339,7 @@ function openSheet(html){
   setTimeout(function(){ var x=$(".closex",$("#sheet")); if(x&&document.body.style.overflow==="hidden") x.focus(); },80);
 }
 function closeSheet(){
+  cancelSpeech();
   $("#sheet").classList.remove("on"); $("#sheet").setAttribute("aria-hidden","true");
   $("#backdrop").classList.remove("on"); document.body.style.overflow="";
   if(lastFocus&&lastFocus.focus) lastFocus.focus();
@@ -2072,20 +2350,38 @@ function renderFinal(){
   var root=$("#finalRoot");
   if(state.solved){ renderResult(root); return; }
   var p=curP();
+  picks.evidence=picks.evidence.filter(function(id){ return isAdopted(id); });
+  var ad=adoptedIds();
   var h='<h2><span class="num">DEDUCTION</span> 최종 추리</h2>'+
-    '<p class="lede">범인과 트릭 두 가지, 그리고 동기를 고르세요.</p>'+
+    '<p class="lede">내가 채택한 증거로 범인과 트릭 두 가지, 동기를 지목하세요.</p>'+
     '<p class="asrole">당신의 역할 — <b>'+(p?p.name:"—")+'</b> · 이 사건을 풀고 있습니다</p>'+
-    '<div class="checkline"><span class="pill'+(clueCount()===CLUES.length?" on":"")+'">단서 <b>'+clueCount()+'</b>/'+CLUES.length+'</span>'+
+    '<div class="checkline"><span class="pill'+(clueCount()===CLUES.length?" on":"")+'">자료 <b>'+clueCount()+'</b>/'+CLUES.length+'</span>'+
+      '<span class="pill'+(ad.length?" on":"")+'">내 증거 <b>'+ad.length+'</b></span>'+
       '<span class="pill'+(brokenCount()===4?" on":"")+'">모순 <b>'+brokenCount()+'</b>/4</span>'+
       '<span class="pill">제출 <b>'+state.attempts+'</b>회</span></div>'+
+    '<div class="fieldset"><h3>내 증거함<em>증거 '+ad.length+' · 제외 '+excludedCount()+' · 미정 '+undecidedCount()+'</em></h3>'+
+      '<p class="evnote">조사한 자료는 모두 여기 쌓입니다. 증거로 삼을 자료는 📌, 버릴 자료는 제외로 표시하세요. 채택한 자료만 아래 핵심 증거 후보가 됩니다.</p><div class="evlist">';
+  CLUES.forEach(function(c){
+    if(!state.clues[c.id]){
+      h+='<div class="evrow gone"><span class="eno">'+c.no+'</span><span class="evmeta"><b>아직 찾지 못한 자료</b><span>미니월드에서 조사하지 않았습니다</span></span></div>';
+      return;
+    }
+    h+=evRowHtml(c);
+  });
+  h+='</div></div>'+
     '<div class="fieldset"><h3>범인<em>한 명</em></h3><div id="pickCulprit"></div></div>'+
     '<div class="fieldset"><h3>결정적 트릭<em>두 가지</em></h3><div id="pickTricks"></div></div>'+
     '<div class="fieldset"><h3>동기<em>한 가지</em></h3><div id="pickMotive"></div></div>';
-  if(state.hints.length){
-    h+='<div class="hintbox"><h4>지금까지의 힌트</h4><ul>'+state.hints.map(function(x){ return "<li>"+x+"</li>"; }).join("")+'</ul></div>';
-  }
+
+  h+='<div class="fieldset"><h3>핵심 증거<em>채택한 자료에서 최대 3개 · '+picks.evidence.length+'/3</em></h3>';
+  if(!ad.length) h+='<p class="evnote">위 증거함에서 자료를 먼저 📌로 채택하면 여기서 고를 수 있습니다.</p>';
+  else h+='<p class="evnote">제출할 사건 파일에 넣을 증거를 고르세요. 채택한 자료 중에서만 고를 수 있습니다.</p><div id="pickEvidence"></div>';
+  h+='</div>';
+
+  if(missInfo) h+='<div class="attemptbox">'+missInfo+'</div>';
+
   h+='<div class="submitrow"><button class="btn" id="submitBtn" type="button">추리 제출</button></div>'+
-    '<p style="font-size:11px;color:var(--muted);text-align:center;margin:9px 0 0">제출은 몇 번이든 다시 할 수 있습니다. 등급은 시도 횟수와 모은 단서로 정해집니다.</p>';
+    '<p style="font-size:11px;color:var(--muted);text-align:center;margin:9px 0 0">제출은 몇 번이든 다시 할 수 있습니다. 등급은 시도 횟수와 모은 자료로, 증거 평가는 채택한 자료로 정해집니다.</p>';
   root.innerHTML=h;
 
   var cbox=$("#pickCulprit");
@@ -2123,37 +2419,84 @@ function renderFinal(){
     mbox.appendChild(b);
   });
 
+  var ebox=$("#pickEvidence");
+  if(ebox){
+    ad.forEach(function(id){
+      var c=clueById(id); if(!c) return;
+      var sel=picks.evidence.indexOf(id)>=0;
+      var b=document.createElement("button");
+      b.type="button"; b.className="trick"+(sel?" sel":""); b.setAttribute("data-evpick",id);
+      b.innerHTML='<span class="mark"></span><span class="tt"><b style="color:var(--brass);font-weight:700">'+c.no+'</b> '+c.name+
+        ' <span style="color:var(--muted);font-size:11px">· '+c.tag+'</span></span>';
+      b.addEventListener("click",function(){
+        var i=picks.evidence.indexOf(id);
+        if(i>=0) picks.evidence.splice(i,1);
+        else { if(picks.evidence.length>=3){ toast("핵심 증거는 세 개까지 고를 수 있습니다"); return; } picks.evidence.push(id); }
+        renderFinal();
+      });
+      ebox.appendChild(b);
+    });
+  }
+
+  bindEvControls(root);
   var sb=$("#submitBtn");
-  sb.disabled=(!picks.culprit||picks.tricks.length!==2||!picks.motive);
+  sb.disabled=(!picks.culprit||picks.tricks.length!==2||!picks.motive||picks.evidence.length<1);
   sb.addEventListener("click",submitFinal);
 }
 
 function submitFinal(){
-  if(!picks.culprit||picks.tricks.length!==2||!picks.motive) return;
+  if(!picks.culprit||picks.tricks.length!==2||!picks.motive||!picks.evidence.length) return;
   state.attempts+=1;
   var okC=picks.culprit===ANSWER.culprit;
   var okT=ANSWER.tricks.slice().sort().join(",")===picks.tricks.slice().sort().join(",");
   var okM=picks.motive===ANSWER.motive;
   if(okC&&okT&&okM){
-    state.solved=true; state.grade=gradeFor(); save(); updateHud(); renderFinal();
+    state.solved=true; state.grade=gradeFor(); state.evidenceSel=picks.evidence.slice();
+    missInfo=null; save(); updateHud(); renderFinal();
     var y=$("#finalRoot").getBoundingClientRect().top+window.pageYOffset-56;
     window.scrollTo({top:y,behavior:"smooth"});
     toast("사건 해결 · 등급 "+state.grade);
     return;
   }
-  var hs=[];
-  if(!okC) hs.push("사망 시각을 22시 40분으로 놓고, 그 시각 서재에 있던 사람이 누구인지 다시 세어 보세요.");
-  if(picks.tricks.indexOf("clock30")<0) hs.push("탁상시계가 멈춘 23시 10분을 그대로 믿고 있지는 않나요? 서재 책상 서랍의 수첩과 22시 41분의 발신 시도를 다시 보세요.");
-  if(picks.tricks.indexOf("autolock")<0) hs.push("문이 잠겨 있었다는 사실이 사건을 가리고 있습니다. 서재 문이 어떤 방식으로 잠기는 문인지 확인해 보세요.");
-  if(picks.tricks.indexOf("snow")>=0) hs.push("테라스에는 피해자의 발자국만 있고, 눈을 쓴 흔적도 없습니다. 발자국으로는 사망 시각을 바꿀 수 없습니다.");
-  if(picks.tricks.indexOf("cctv23")>=0) hs.push("사각지대는 서재 문이 찍히지 않는 곳일 뿐입니다. 23시 10분에 남은 흔적은 없고, 화면에 찍힌 22시 48분을 다시 보세요.");
-  if(!okM) hs.push("없어진 것은 돈이 아닙니다. 금고에는 현금이 그대로 있었고, 책상에는 만년필로 밑줄이 그어진 계약서 6조가 펼쳐져 있었습니다.");
-  var added=0;
-  hs.forEach(function(x){ if(added<2 && state.hints.indexOf(x)<0){ state.hints.push(x); added++; } });
+  var right=(okC?1:0)+(okT?1:0)+(okM?1:0);
+  var msg="아직 아닙니다. 범인·트릭 두 가지·동기 가운데 <b>"+right+"개</b>가 맞았습니다. ";
+  if(adoptedIds().length<3) msg+="채택한 증거가 "+adoptedIds().length+"개뿐입니다. 자료 카드나 증거함에서 📌로 더 채택해 보세요.";
+  else msg+="어긋난 하나를 채택한 증거와 다시 맞춰 보고, 제출할 핵심 증거를 바꿔 보세요.";
+  missInfo=msg;
   save(); renderFinal();
   var row=$(".submitrow"); if(row){ row.classList.remove("shake"); void row.offsetWidth; row.classList.add("shake"); }
-  var hb=$(".hintbox"); if(hb&&hb.scrollIntoView) setTimeout(function(){ hb.scrollIntoView({behavior:"smooth",block:"center"}); },80);
-  toast("아직 아닙니다 · 힌트를 확인하세요");
+  var ab=$(".attemptbox"); if(ab&&ab.scrollIntoView) setTimeout(function(){ ab.scrollIntoView({behavior:"smooth",block:"center"}); },80);
+  toast("아직 아닙니다 · 세 가지 중 "+right+"개 일치");
+}
+
+function evidenceReport(){
+  var adopted=adoptedIds();
+  var keyAll=KEY_EVIDENCE.length, decoyAll=DECOY_EVIDENCE.length;
+  var keyCollected=0, keyHit=[], keyMiss=[];
+  KEY_EVIDENCE.forEach(function(id){
+    if(state.clues[id]) keyCollected++;
+    if(adopted.indexOf(id)>=0) keyHit.push(id);
+    else if(state.clues[id]) keyMiss.push(id);
+  });
+  var decoyCollected=0, decoyOut=[], decoyIn=[];
+  DECOY_EVIDENCE.forEach(function(id){
+    if(!state.clues[id]) return;
+    decoyCollected++;
+    if(isExcluded(id)) decoyOut.push(id); else decoyIn.push(id);
+  });
+  var pool=keyCollected+decoyCollected;
+  var acc=pool?Math.round((keyHit.length+decoyOut.length)/pool*100):0;
+  var sel=state.evidenceSel||[];
+  var selKey=0;
+  sel.forEach(function(id){ if(KEY_EVIDENCE.indexOf(id)>=0) selKey++; });
+  return { adopted:adopted, keyAll:keyAll, decoyAll:decoyAll, keyCollected:keyCollected, keyHit:keyHit, keyMiss:keyMiss,
+    decoyCollected:decoyCollected, decoyOut:decoyOut, decoyIn:decoyIn, acc:acc, sel:sel, selKey:selKey };
+}
+function evidenceWord(acc){
+  if(acc>=90) return "증거 선별이 정확했습니다. 사건을 떠받치는 자료만 남기고 나머지는 걸러 냈습니다.";
+  if(acc>=70) return "핵심은 짚었습니다. 몇 개의 판단은 전말을 읽고 다시 다듬을 수 있습니다.";
+  if(acc>=50) return "절반은 정확했습니다. 사건과 무관한 자료도 증거함에 남아 있습니다.";
+  return "증거함이 사건과 어긋났습니다. 전말을 읽고 결정적 자료를 다시 골라 보세요.";
 }
 
 function gradeFor(){
@@ -2167,20 +2510,31 @@ function gradeFor(){
 function renderResult(root){
   var g=state.grade||"C";
   var desc={
-    S:"단서 열 곳과 네 개의 거짓말을 모두 꿰뚫고, 단번에 진범과 동기까지 지목했습니다. 탐정의 눈입니다.",
+    S:"자료 열 곳과 네 개의 거짓말을 모두 꿰뚫고, 단번에 진범과 동기까지 지목했습니다. 탐정의 눈입니다.",
     A:"사건의 구조를 정확히 읽었습니다. 몇 개의 실마리는 끝까지 남겨 두었지만, 진실에는 닿았습니다.",
     B:"진범과 트릭을 맞혔습니다. 다만 수첩에 남기지 못한 사실이 있습니다. 다시 플레이하면 더 높은 등급이 열립니다.",
-    C:"끝까지 밀어붙여 사건은 닫았습니다. 단서와 심문을 더 모으면 훨씬 정확한 추리가 됩니다."
+    C:"끝까지 밀어붙여 사건은 닫았습니다. 자료와 심문을 더 모으면 훨씬 정확한 추리가 됩니다."
   }[g];
   var p=curP();
+  var ev=evidenceReport();
   var h='<div class="verdict"><div class="vlabel">CASE CLOSED</div><div class="grade">'+g+'</div>'+
     '<div class="vtitle">사건 해결 — 서지안, 원고의 이름</div><p class="vdesc">'+desc+'</p>'+
-    '<div class="stats"><div class="stat"><b>'+clueCount()+'/'+CLUES.length+'</b><span>현장 단서</span></div>'+
+    '<div class="stats"><div class="stat"><b>'+clueCount()+'/'+CLUES.length+'</b><span>수집 자료</span></div>'+
     '<div class="stat"><b>'+brokenCount()+'/4</b><span>깨뜨린 모순</span></div>'+
     '<div class="stat"><b>'+state.attempts+'</b><span>추리 제출</span></div></div>'+
     '<div class="answerline"><div>범인<b>서지안</b></div><div>트릭<b>30분·자동잠금</b></div><div>동기<b>원고의 권리</b></div></div></div>';
-  h+='<p class="asrole">당신의 역할 — <b>'+(p?p.name:"—")+'</b> · 이 사건을 풀었습니다 · 특전 단서 '+(p?clueName(p.bonus):"—")+'</p>';
-  h+='<p style="font-size:11px;color:var(--muted);margin:0 0 13px;text-align:center">등급 기준 — S: 단서 9개 이상·모순 3개 이상·단번에 지목 / A: 단서 7개 이상·2회 이내 / B: 4회 이내 정답 / C: 그 외 정답</p>';
+  h+='<p class="asrole">당신의 역할 — <b>'+(p?p.name:"—")+'</b> · 이 사건을 풀었습니다 · 특전 자료 '+(p?clueName(p.bonus):"—")+'</p>';
+  h+='<div class="evsummary"><div class="evh">내 증거 선별 정확도 <b>'+ev.acc+'%</b></div>'+
+    '<p>'+evidenceWord(ev.acc)+'</p>'+
+    '<div class="evmini">'+
+      '<span>결정적 증거 '+ev.keyHit.length+'/'+ev.keyCollected+' 채택</span>'+
+      '<span>함정 자료 '+ev.decoyOut.length+'/'+ev.decoyCollected+' 제외</span>'+
+      (ev.sel.length?'<span>제출한 증거 '+ev.sel.length+'개 중 '+ev.selKey+'개가 결정적</span>':'')+
+    '</div>'+
+    (ev.keyMiss.length?'<p>증거함에 넣지 않은 결정적 자료 — '+ev.keyMiss.map(clueName).join(", ")+'</p>':'')+
+    (ev.decoyIn.length?'<p>증거로 채택했지만 사건을 설명하지 않는 자료 — '+ev.decoyIn.map(clueName).join(", ")+'</p>':'')+
+    '</div>';
+  h+='<p style="font-size:11px;color:var(--muted);margin:12px 0 13px;text-align:center">등급 기준 — S: 자료 9개 이상·모순 3개 이상·단번에 지목 / A: 자료 7개 이상·2회 이내 / B: 4회 이내 정답 / C: 그 외 정답<br>증거 선별 평가는 등급과 별도로 계산됩니다.</p>';
 
   h+='<details class="rep" open><summary>진실의 타임라인</summary><div class="repbody"><ul class="tl">'+
     '<li><time>21:05</time><span class="ev">한도현, 테라스로 나가 장작 세 개를 가져온다. 눈 위에 왕복 발자국이 남는다.</span></li>'+
@@ -2237,7 +2591,7 @@ function renderResult(root){
   $("#shareBtn").addEventListener("click",function(){
     var p2=curP();
     var txt="「눈 내린 청운산장 — 23시 10분의 잠긴 서재」 추리 등급 "+g+" · "+(p2?p2.name:"수사")+
-      " · 단서 "+clueCount()+"/"+CLUES.length+" · 모순 "+brokenCount()+"/4\n"+SITE;
+      " · 자료 "+clueCount()+"/"+CLUES.length+" · 모순 "+brokenCount()+"/4 · 증거 선별 "+ev.acc+"%\n"+SITE;
     if(navigator.share){ navigator.share({title:"눈 내린 청운산장 — 추리 결과",text:txt}).catch(function(){}); return; }
     if(navigator.clipboard&&navigator.clipboard.writeText){
       navigator.clipboard.writeText(txt).then(function(){ toast("결과를 복사했습니다"); },function(){ toast("복사할 수 없습니다"); });
@@ -2274,6 +2628,7 @@ function init(){
 
   $$(".tab").forEach(function(b){ b.addEventListener("click",function(){ setTab(b.getAttribute("data-tab")); }); });
   $("#notebookBtn").addEventListener("click",openNotebook);
+  $("#voiceBtn").addEventListener("click",toggleVoice);
   $("#startBtn").addEventListener("click",function(){ setTab("world"); });
   $("#gateStart").addEventListener("click",function(){ if(pendingPersona) applyPersona(pendingPersona); });
   $("#hintBtn").addEventListener("click",function(){
@@ -2290,7 +2645,7 @@ function init(){
 
   startWorld();
   document.addEventListener("visibilitychange",function(){
-    if(document.hidden) world.running=false;
+    if(document.hidden){ cancelSpeech(); world.running=false; }
     else if(!world.running){ world.running=true; world.last=0; requestAnimationFrame(tick); }
   });
 }
