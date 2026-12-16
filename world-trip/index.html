@@ -54,7 +54,8 @@ a{color:inherit}
   background:rgba(6,16,26,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-bottom:1px solid var(--line);
 }
-.brand{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:800;letter-spacing:-.02em;font-size:15px;min-width:0}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:800;letter-spacing:-.02em;font-size:15px;min-width:0;white-space:nowrap}
+.brand #brandTitle{overflow:hidden;text-overflow:ellipsis}
 .brand .mark{
   width:28px;height:28px;flex:0 0 28px;border-radius:9px;display:grid;place-items:center;
   background:linear-gradient(140deg,#ffe2a0,var(--gold) 45%,#ff9b3a);color:#2a1d02;font-weight:900;font-size:14px;
@@ -71,7 +72,7 @@ a{color:inherit}
 .pill.mute{color:var(--muted);font-weight:600}
 .iconbtn{
   background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;
-  padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;
+  padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;white-space:nowrap;
 }
 .iconbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.1)}
 .iconbtn.on{border-color:var(--gold);color:var(--gold);background:rgba(255,207,107,.1)}
@@ -360,6 +361,20 @@ a{color:inherit}
 @media(min-width:941px){
   .grid > .mapcard{position:sticky;top:68px;align-self:start}
 }
+@media(max-width:600px){
+  .top{padding:8px 12px;gap:8px}
+  .brand{font-size:14px;gap:7px}
+  .brand .sub{display:none}
+  .pill{padding:5px 8px;font-size:11px;gap:4px}
+  .iconbtn{padding:5px 9px;font-size:11px}
+  .wrap{padding-top:10px}
+  .mapbar{padding:8px 11px}
+  .mapfoot{padding:7px 11px 8px;font-size:10px}
+}
+@media(max-width:380px){
+  .brand #brandTitle{font-size:13px}
+  .pill .em{display:none}
+}
 </style>
 </head>
 <body>
@@ -455,13 +470,14 @@ a{color:inherit}
     <p><b>데이터 출처</b> · 날씨: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 실시간 현재 날씨(기온·습도·강수·강설·풍속·현지 시각). 도시를 고를 때마다 실제로 다시 받아옵니다.</p>
     <p><b>이동 시간</b> · 기차는 실제 운행 소요 시간(도쿄↔오사카 신칸센, 런던↔파리 유로스타, 파리↔취리히 TGV, 취리히↔로마 유로시티), 비행은 주요 노선의 실제 운항 시간과 그 외 직선거리 기반 예상치입니다. 실제 항공편 스케줄·지연과는 다를 수 있습니다.</p>
     <p><b>세이브</b> · 여권 도장과 여행 일지는 이 브라우저(localStorage)에만 저장되며 서버로 보내지 않습니다. 진행 중인 여행은 앱을 닫아도 이어집니다.</p>
+    <p>© 세픽기획 · <a href="../">홈으로</a> · <a href="../tools/">무료 도구</a></p>
   </div>
   <div id="footEn" hidden>
     <p><b>Data</b> · Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> live current conditions (temperature, humidity, precipitation, snowfall, wind, local time), re-fetched every time you pick a city.</p>
     <p><b>Travel time</b> · Trains use real timetable durations (Tokaido Shinkansen, Eurostar, TGV Lyria, EuroCity). Flights use real block times on major routes and distance-based estimates elsewhere, so actual schedules and delays may differ.</p>
     <p><b>Save</b> · Stamps and the journal stay in this browser (localStorage) and are never sent to a server. A trip in progress continues after you close the app.</p>
+    <p>© Sepik Planning · <a href="../">Home</a> · <a href="../tools/">Free tools</a></p>
   </div>
-  <p>© 세픽기획 · <a href="../">홈으로</a> · <a href="../tools/">무료 도구</a></p>
 </footer>
 
 <div class="toast" id="toast" role="status"></div>
@@ -1903,6 +1919,7 @@ function init(){
   renderStamps();
   renderLog();
   syncHud();
+  setZoom(UI.zoom, UI.sel);
   drawNight();
   scheduleNight();
 
