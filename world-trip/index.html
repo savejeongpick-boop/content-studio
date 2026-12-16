@@ -82,7 +82,6 @@ a{color:inherit}
 @media(max-width:940px){.grid{grid-template-columns:1fr}}
 
 /* ---------- map ---------- */
-@media(min-width:941px){.mapcard{position:sticky;top:64px}}
 .mapcard{
   position:relative;border-radius:var(--r);overflow:hidden;
   border:1px solid var(--line);box-shadow:var(--shadow);
@@ -357,6 +356,9 @@ a{color:inherit}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){
   *{animation-duration:.001s !important;transition-duration:.001s !important}
+}
+@media(min-width:941px){
+  .grid > .mapcard{position:sticky;top:68px;align-self:start}
 }
 </style>
 </head>
