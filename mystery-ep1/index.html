@@ -556,7 +556,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
 
     <div class="case-text">
       <p>폭설이 내리기 시작한 밤 10시, 산장으로 이어지는 마지막 길이 눈에 묻혔다. 청운산장에는 주인 <span class="em">한도현</span>(58)과 네 사람이 남았다. 그리고 눈을 피해 하룻밤 묵게 된 당신.</p>
-      <p>밤 11시 35분, 조카 윤세라가 서재 문 앞에서 걸음을 멈췄다. 문은 잠겨 있었고, 안에서는 아무 소리도 나지 않았다. 관리인 강태오가 어깨로 문을 밀어 열자, 벽난로는 식어 있었고 주인은 책상 옆 바닥에 쓰러져 있었다.</p>
+      <p>밤 11시 35분, 조카 윤세라가 서재 문 앞에서 걸음을 멈췄다. 문은 잠겨 있었고, 안에서는 아무 소리도 나지 않았다. 관리인 강태오가 어깨로 문을 밀어 열자, 벽난로에는 잉걸만 남아 있었고, 주인은 책상 옆 바닥에 쓰러져 있었다.</p>
       <p>책상 위 황동 탁상시계는 깨진 유리 아래에서 <span class="em">23시 10분</span>을 가리킨 채 멈춰 있었다. 테라스로 통하는 문은 잠겨 있지 않았고, 눈은 밤새 소리 없이 쌓였다.</p>
       <p class="small">경찰은 폭설로 내일 아침에나 올 수 있다. 그때까지 이 산장에서 벌어진 일을 밝힐 사람은 당신뿐이다.</p>
     </div>
@@ -704,7 +704,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     { id:"lobby", name:"1층 로비", sub:"계단 · 복도 · 열쇠함", img:"assets/lobby_hall.jpg",
       alt:"따뜻한 조명의 산장 로비, 2층으로 오르는 큰 계단과 복도, 천장 모서리의 카메라" },
     { id:"study", name:"서재 현장", sub:"벽난로 · 세면대", img:"assets/study_crime_scene.jpg",
-      alt:"어두운 서재, 식은 벽난로와 큰 원목 책상, 테라스로 통하는 서리 낀 유리문" },
+      alt:"어두운 서재, 벽난로와 큰 원목 책상, 오른쪽 세면대, 테라스로 통하는 서리 낀 유리문" },
     { id:"desk", name:"책상·금고", sub:"서류 · 유리잔 · 시계", img:"assets/evidence_desk.jpg",
       alt:"서재 책상 위 단서 클로즈업, 반쯤 열린 금고와 봉투, 유리잔, 놀어진 탁상시계" }
   ];
@@ -712,9 +712,10 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     { clue:"snow", loc:"outside", x:50, y:84, label:"눈 위 발자국" },
     { clue:"key", loc:"lobby", x:79.5, y:42, label:"열쇠함" },
     { clue:"cctv", loc:"lobby", x:84.5, y:11.5, label:"복도 카메라" },
-    { clue:"fireplace", loc:"study", x:21.5, y:59, label:"벽난로 · 부지깽이" },
-    { clue:"sink", loc:"study", x:92.5, y:44, label:"작은 세면대" },
-    { clue:"terrace", loc:"study", x:8, y:52, label:"테라스 유리문" },
+    { clue:"terrace", loc:"study", x:21, y:30, label:"테라스 유리문" },
+    { clue:"fireplace", loc:"study", x:12, y:63, label:"벽난로 · 부지깽이" },
+    { clue:"clock", loc:"study", x:45.6, y:52, label:"탁상시계" },
+    { clue:"sink", loc:"study", x:88, y:51, label:"작은 세면대" },
     { clue:"safe", loc:"desk", x:57, y:24, label:"열린 금고" },
     { clue:"clock", loc:"desk", x:88, y:82, label:"탁상시계" },
     { clue:"glass", loc:"desk", x:83, y:62, label:"유리잔 두 개" },
@@ -811,7 +812,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     { id:"fireplace", no:"07", name:"벽난로와 부지깽이", tag:"서재 · 벽난로", icon:"fire",
       lead:"식은 재, 비어 있는 도구걸이, 그리고 책장 뒤.",
       facts:[
-        "벽난로에는 잉걸불과 재만 남아 있다. 발견 당시 서재는 이미 식어 있었다.",
+        "벽난로에는 낮은 잉걸과 재만 남아 있다. 장작은 거의 다 타서 서재는 따뜻하지 않았다.",
         "쇠 도구걸이에 재삽이 꽂혀 있는데, <b>부지깽이 자리만 비어 있다.</b> 걸이에 남은 자국은 새것처럼 반들반들하다.",
         "벽난로 앞 돌바닥에 검은 재가 반원으로 지워져 있고, 그 앞에 누군가 잠시 무릎을 댄 자국이 있다.",
         "책장 맨 아래칸 뒤쪽에서 쇠 부지깽이가 나온다. 손잡이는 젖은 천으로 닦은 듯 반들반들하고, 끝부분에 검붉은 자국이 남아 있다.",
@@ -1226,8 +1227,9 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     HOTSPOTS.forEach(function(h, i){
       if(h.loc !== loc.id) return;
       var done = !!state.clues[h.clue];
+      var cc = clueById(h.clue);
       var b = el('<button type="button" class="hotspot' + (done ? " done" : "") + '" style="left:' + h.x + "%;top:" + h.y + '%" data-spot="' + h.clue + '" aria-label="' + h.label + ' 단서">' +
-        '<span>' + (i + 1) + '</span><span class="hlabel">' + h.label + '</span></button>');
+        '<span>' + (cc ? cc.no : (i + 1)) + '</span><span class="hlabel">' + h.label + '</span></button>');
       b.addEventListener("click", function(){ openClue(h.clue); });
       hs.appendChild(b);
     });
