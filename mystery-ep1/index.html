@@ -759,7 +759,6 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
         "테라스 데크에서 서재 창밖으로 이어지는 구두 발자국 한 벌. 왕복이다. 신발 길이 285mm, 앞굽이 깊게 파였다.",
         "발자국 가장자리가 무디고 안쪽에 새 눈이 4cm쯤 쌓였다. 밤 10시 50분 눈이 그치기 전에 찍힌 흔적이다.",
         "벽난로 옆 장작 세 개가 눈에 젖은 채 쌓여 있다. 주인의 구두와 발자국 크기가 같다.",
-        "테라스 문턱 안쪽에 눈이 녹은 물기나 젖은 흔적이 없다. 문 손잡이는 마르고 차갑다.",
         "테라스 난간과 서재 창틀 사이에는 발을 디딘 흔적이 없다. 눈을 쓸어낸 자국도 없다.",
         "산장으로 오르는 진입로는 눈에 묻혀 있다. 22시 이후 차바퀴가 지나간 자국은 없다 — 차로 내려갈 길이 없다."
       ],
@@ -1538,7 +1537,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
 
     var h = '<h2><span class="num">DEDUCTION</span> 최종 추리</h2>' +
       '<p class="lede">범인 한 명과, 사건을 푼 결정적 트릭 두 가지를 고르세요.</p>' +
-      '<p class="asrole">당신은 <b>' + (curP() ? curP().name : "—") + '</b>으로 이 사건을 풀고 있습니다</p>' +
+      '<p class="asrole">당신의 역할 — <b>' + (curP() ? curP().name : "—") + '</b> · 이 사건을 풀고 있습니다</p>' +
       '<div class="checkline">' +
         '<span class="pill' + (clueCount()===CLUES.length?" on":"") + '">단서 <b>' + clueCount() + '</b>/' + CLUES.length + '</span>' +
         '<span class="pill' + (brokenCount()===4?" on":"") + '">모순 <b>' + brokenCount() + '</b>/4</span>' +
@@ -1649,7 +1648,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
   function renderResult(root){
     var g = state.grade || "B";
     var desc = {
-      S:"단서 여섯 개와 네 개의 거짓말을 모두 꿰뚫고, 단번에 진범을 지목했습니다. 탐정의 눈입니다.",
+      S:"단서 열 곳과 네 개의 거짓말을 모두 꿰뚫고, 단번에 진범을 지목했습니다. 탐정의 눈입니다.",
       A:"사건의 구조를 정확히 읽었습니다. 몇 개의 실마리는 끝까지 남겨 두었지만, 진실에는 닿았습니다.",
       B:"진범과 트릭을 맞혔습니다. 다만 수첩에 남기지 못한 사실이 있습니다. 다시 플레이하면 더 높은 등급이 열립니다.",
       C:"끝까지 밀어붙여 사건은 닫았습니다. 단서와 심문을 더 모으면 훨씬 정확한 추리가 됩니다."
@@ -1665,7 +1664,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
         '<div class="stat"><b>' + state.attempts + '</b><span>추리 제출</span></div>' +
       '</div>' +
     '</div>';
-    h += '<p class="asrole">당신은 <b>' + (curP() ? curP().name : "—") + '</b>으로 이 사건을 풀었습니다 · 특전 단서 ' + (curP() ? clueName(curP().bonus) : "—") + '</p>';
+    h += '<p class="asrole">당신의 역할 — <b>' + (curP() ? curP().name : "—") + '</b> · 이 사건을 풀었습니다 · 특전 단서 ' + (curP() ? clueName(curP().bonus) : "—") + '</p>';
 
     h += '<p style="font-size:11.5px;color:var(--muted);margin:0 0 14px;text-align:center">등급 기준 — S: 단서 9개 이상·모순 3개 이상·단번에 지목 / A: 단서 7개 이상·2회 이내 / B: 4회 이내 정답 / C: 그 외 정답</p>';
 
