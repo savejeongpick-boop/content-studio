@@ -819,12 +819,12 @@ var SPRITES = {
   pouch: {
     map: [
       '...KKKK...',
-      '..KLLLLK..',
+      '..KYLLYK..',
       '.KLLLLLLK.',
       'KLLLLLLLLK',
-      'KLLLYYLLLK',
       'KLLYYYYLLK',
-      'KLLLYYLLLK',
+      'KLYYLLYYLK',
+      'KLLYYYYLLK',
       'KLLLLLLLLK',
       '.KLLLLLLK.',
       '..KKKKKK..'
@@ -1224,7 +1224,7 @@ function drawChief(t) {
   ctx.fillRect(x + 2, feetY - 1, 20, 3);
 
   /* 도끼(몸 뒤) */
-  var ang = anim.attack > 0 ? (-1.45 + atk * 2.5) : (-0.62 + Math.sin(t * 2) * 0.05);
+  var ang = anim.attack > 0 ? (-1.0 + atk * 2.7) : (0.55 + Math.sin(t * 2) * 0.05);
   ctx.save();
   ctx.translate(px, py);
   ctx.rotate(ang);
