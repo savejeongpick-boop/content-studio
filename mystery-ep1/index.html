@@ -1652,7 +1652,7 @@ var missInfo = null;
 
 function defaultState(){
   return { v:1, persona:null, clues:{}, breaks:{}, asked:{}, askedQ:{}, notes:[], attempts:0, solved:false, grade:null, hints:[], tab:"brief",
-    verdict:{}, evidenceSel:[], voiceOn:true };
+    verdict:{}, evidenceSel:[], evReport:null, voiceOn:true };
 }
 function loadState(){
   try{
@@ -1733,21 +1733,24 @@ function speakText(text, prof, onDone){
   var my=VOICE.token;
   var p=prof||{};
   var chunks=chunkSpeech(clean);
-  try{
-    chunks.forEach(function(txt,i){
-      var u=new SpeechSynthesisUtterance(txt);
-      u.lang="ko-KR";
-      if(VOICE.voice) u.voice=VOICE.voice;
-      u.pitch=(typeof p.pitch==="number")?p.pitch:1;
-      u.rate=(typeof p.rate==="number")?p.rate:1;
-      u.volume=1;
-      if(i===chunks.length-1){
-        u.onend=function(){ if(my!==VOICE.token) return; if(onDone) onDone(); };
-      }
-      u.onerror=function(){ if(my!==VOICE.token) return; if(onDone) onDone(); };
-      window.speechSynthesis.speak(u);
-    });
-  }catch(e){ return false; }
+  setTimeout(function(){
+    if(my!==VOICE.token) return;
+    try{
+      chunks.forEach(function(txt,i){
+        var u=new SpeechSynthesisUtterance(txt);
+        u.lang="ko-KR";
+        if(VOICE.voice) u.voice=VOICE.voice;
+        u.pitch=(typeof p.pitch==="number")?p.pitch:1;
+        u.rate=(typeof p.rate==="number")?p.rate:1;
+        u.volume=1;
+        if(i===chunks.length-1){
+          u.onend=function(){ if(my!==VOICE.token) return; if(onDone) onDone(); };
+        }
+        u.onerror=function(){ if(my!==VOICE.token) return; if(onDone) onDone(); };
+        window.speechSynthesis.speak(u);
+      });
+    }catch(e){}
+  },40);
   return true;
 }
 function speakSuspect(sid, text, btn){
@@ -1823,6 +1826,9 @@ function refreshEvUI(){
       b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false");
     });
     var s=$(".evstat",bar); if(s) s.textContent=evStatText(id);
+  });
+  $$("[data-evfoot]").forEach(function(el){
+    el.textContent=(el.getAttribute("data-base")||"")+" · 증거 "+adoptedIds().length+"개";
   });
   $$("[data-evrow]").forEach(function(r){
     var id=r.getAttribute("data-evrow"), st=state.verdict[id]||"";
@@ -2138,7 +2144,7 @@ function openClue(id){
     '<div class="sheetbody">'+facts+
       '<div class="recnote"><div class="ml">조사 기록</div><p>'+c.memo+'</p></div>'+
       evBarHtml(id)+'</div>'+
-    '<div class="foot"><span class="saved">'+(added?"수첩에 기록되었습니다":"이미 수첩에 있습니다")+' · 증거 '+adoptedIds().length+'개</span>'+
+    '<div class="foot"><span class="saved" data-evfoot data-base="'+(added?"수첩에 기록되었습니다":"이미 수첩에 있습니다")+'">'+(added?"수첩에 기록되었습니다":"이미 수첩에 있습니다")+' · 증거 '+adoptedIds().length+'개</span>'+
       '<button class="btn" type="button" data-close>확인</button></div>'
   );
   bindEvControls($("#sheet"));
@@ -2452,6 +2458,10 @@ function submitFinal(){
   var okM=picks.motive===ANSWER.motive;
   if(okC&&okT&&okM){
     state.solved=true; state.grade=gradeFor(); state.evidenceSel=picks.evidence.slice();
+    var rep=evidenceReport();
+    state.evReport={ acc:rep.acc, keyHit:rep.keyHit.slice(), keyMiss:rep.keyMiss.slice(), keyCollected:rep.keyCollected,
+      decoyOut:rep.decoyOut.slice(), decoyIn:rep.decoyIn.slice(), decoyCollected:rep.decoyCollected,
+      sel:rep.sel.slice(), selKey:rep.selKey, adopted:rep.adopted.slice(), keyAll:rep.keyAll, decoyAll:rep.decoyAll };
     missInfo=null; save(); updateHud(); renderFinal();
     var y=$("#finalRoot").getBoundingClientRect().top+window.pageYOffset-56;
     window.scrollTo({top:y,behavior:"smooth"});
@@ -2470,6 +2480,7 @@ function submitFinal(){
 }
 
 function evidenceReport(){
+  if(state.evReport) return state.evReport;
   var adopted=adoptedIds();
   var keyAll=KEY_EVIDENCE.length, decoyAll=DECOY_EVIDENCE.length;
   var keyCollected=0, keyHit=[], keyMiss=[];
