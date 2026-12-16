@@ -1828,7 +1828,7 @@ function nextCity(){
    ============================================================ */
 function chOn(){ return S.mode === 'challenge' && !!S.ch && !S.ch.over; }
 function chConts(){ var n = 0; if(!S.ch || !S.ch.conts) return 0; for(var k in S.ch.conts) if(S.ch.conts[k]) n++; return n; }
-function chTravelDays(min){ return Math.max(1, Math.round(min / 480)); }
+function chTravelDays(min){ return Math.max(1, Math.ceil(min / 480)); }
 function chActTotal(a){ var n = 0; for(var k in (a && a.acts ? a.acts : {})) n += a.acts[k]; return n; }
 function chLegPlan(to, mode, evt){
   var info = routeInfo(S.loc, to, mode);
@@ -1945,7 +1945,7 @@ function missionBox(){
   if(rec){
     var plan = chLegPlan(rec.id, 'flight');
     out += '<div class="mhint">' + t('chRec') + ': <b>' + rec.flag + ' ' + esc(cname(rec)) + '</b> · ' + esc(contName(rec.cont)) +
-      ' · ' + t('dayTotal') + ' <b>' + plan.total + t('dayShort') + '</b> · ' + t('dayLeft') + ' <b>' + left + t('dayShort') + '</b></div>' +
+      ' · ' + t('dayTotal') + ' <b>' + (plan.total + CH_STAY) + t('dayShort') + '</b> · ' + t('chLeft', { n:Math.max(0, left - plan.total - CH_STAY) }) + '</div>' +
       '<button class="btn ghost" type="button" data-act="contgo" data-id="' + rec.id + '" style="width:100%;margin-top:8px;padding:9px">' + t('chGoRec') + ' →</button>';
   } else {
     out += '<div class="mhint">' + t('chAllConts') + '</div>';
@@ -1954,14 +1954,17 @@ function missionBox(){
 }
 function chDayLine(plan){
   var left = Math.max(0, CH_DAYS - (S.ch.day || 1));
-  var over = plan.total > left;
+  var total = plan.total + CH_STAY;
+  var over = total > left;
+  var after = Math.max(0, left - total);
   var warn = '';
-  if(plan.evt) warn += (S.lang === 'ko' ? '⚠️ ' + evtText(plan.evt.key) + ' — ' + t('delayDay') : '⚠️ ' + evtText(plan.evt.key) + ' — ' + t('delayDay'));
+  if(plan.evt) warn += '⚠️ ' + evtText(plan.evt.key) + ' — ' + t('delayDay');
   if(plan.fatigue) warn += (warn ? ' · ' : '') + '😵 ' + t('fatigueDay');
   return '<div class="chline" style="' + (over ? 'border-color:rgba(255,128,128,.45);background:rgba(255,128,128,.1)' : '') + '">' +
-    '<div class="cr"><span>' + t('dayMove') + ' <b>' + plan.travel + t('dayShort') + '</b> · ' + t('dayStay') + ' <b>' + CH_STAY + t('dayShort') + '</b></span>' +
-    '<span>' + t('dayTotal') + ' <b>' + plan.total + t('dayShort') + '</b> · ' + t('dayLeft') + ' <b style="color:' + (over ? 'var(--rose)' : '#ffe6ad') + '">' + left + t('dayShort') + '</b></span></div>' +
-    (warn ? '<div class="cw">' + esc(warn) + (over ? ' · ' + (S.lang === 'ko' ? '88일을 넘기면 도전 실패!' : 'past 88 days = failed run') : '') + '</div>' : '') +
+    '<div class="cr"><span>' + t('dayMove') + ' <b>' + plan.travel + t('dayShort') + '</b>' + (plan.weather ? ' ' + t('delayDay') : '') + (plan.fatigue ? ' ' + t('fatigueDay') : '') +
+    ' · ' + t('dayStay') + ' <b>' + CH_STAY + t('dayShort') + '</b></span>' +
+    '<span>' + t('dayTotal') + ' <b>' + total + t('dayShort') + '</b> · ' + t('chLeft', { n:after }) + '</span></div>' +
+    (warn || over ? '<div class="cw">' + esc(warn) + (over ? (warn ? ' · ' : '') + (S.lang === 'ko' ? '88일을 넘기면 도전 실패!' : 'past 88 days = failed run') : '') + '</div>' : '') +
   '</div>';
 }
 function packHint(it, destId){
