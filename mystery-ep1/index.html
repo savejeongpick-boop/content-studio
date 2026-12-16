@@ -1086,7 +1086,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
 
     var cbox = $("#pickCulprit"); cbox.innerHTML = "";
     SUSPECTS.forEach(function(s){
-      var b = el('<button type="button" class="pick' + (picks.culprit===s.id?' sel':'') + '" data-culprit="' + s.id + '">' +
+      var b = el('<button type="button" class="pick' + (picks.culprit===s.id?' sel':'') + '" data-culprit="' + s.id + '" aria-pressed="' + (picks.culprit===s.id?'true':'false') + '">' +
         '<span class="av">' + avatar(s.avatar) + '</span>' +
         '<span class="ptxt"><span class="pt">' + s.name + '</span><span class="ps">' + s.role + '</span></span>' +
         '<span class="mark"></span></button>');
@@ -1099,7 +1099,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     var tbox = $("#pickTricks"); tbox.innerHTML = "";
     TRICKS.forEach(function(t){
       var sel = picks.tricks.indexOf(t.id) >= 0;
-      var b = el('<button type="button" class="trick' + (sel?' sel':'') + '" data-trick="' + t.id + '">' +
+      var b = el('<button type="button" class="trick' + (sel?' sel':'') + '" data-trick="' + t.id + '" aria-pressed="' + (sel?'true':'false') + '">' +
         '<span class="mark"></span><span class="tt">' + t.label + '</span></button>');
       b.addEventListener("click", function(){
         var i = picks.tricks.indexOf(t.id);
