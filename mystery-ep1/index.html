@@ -4,21 +4,22 @@
 <meta charset="utf-8">
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e))});addEventListener("unhandledrejection",function(e){window.__errs.push(String(e.reason))});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>눈 내린 청운산장 — 23시 10분의 잠긴 서재 | 오리지널 추리 게임 · 세픽기획</title>
-<meta name="description" content="폭설로 고립된 산장, 잠긴 서재, 23시 10분에 멈춘 탁상시계. 현장 단서 6곳을 조사하고 네 명의 알리바이를 깨서 진범과 두 가지 트릭을 지목하는 오리지널 추리 게임. 설치·회원가입 없이 무료.">
+<title>눈 내린 청운산장 — 23시 10분의 잠긴 서재 | 현장 사진 추리 게임 · 세픽기획</title>
+<meta name="description" content="폭설로 고립된 산장, 잠긴 서재, 23시 10분에 멈춘 탁상시계. 역할을 고르고 현장 사진 4장에서 단서 10곳을 찾아, 네 명의 용의자를 심문하고 단서를 제시해 진범과 두 가지 트릭을 지목하는 오리지널 추리 게임. 설치·회원가입 없이 무료.">
 <link rel="canonical" href="https://savejeongpick-boop.github.io/content-studio/mystery-ep1/">
 <meta name="theme-color" content="#070b12">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="세픽기획 | Sepik Planning">
 <meta property="og:title" content="눈 내린 청운산장 — 23시 10분의 잠긴 서재">
-<meta property="og:description" content="단서 6곳, 용의자 4명, 잠긴 서재. 폭설에 갇힌 밤, 진범을 지목하는 인터랙티브 추리 게임.">
+<meta property="og:description" content="현장 사진 4장, 단서 10곳, 용의자 4명. 역할을 골라 사진을 수색하고 단서를 들이대라. 폭설에 갇힌 밤, 진범을 지목하는 인터랙티브 추리 게임.">
 <meta property="og:url" content="https://savejeongpick-boop.github.io/content-studio/mystery-ep1/">
 <meta property="og:image" content="https://savejeongpick-boop.github.io/content-studio/assets/og-kr.png">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="눈 내린 청운산장 — 23시 10분의 잠긴 서재">
-<meta name="twitter:description" content="폭설에 갇힌 산장에서 벌어진 사건. 단서를 모아 네 사람의 거짓을 깨고 진범을 지목하세요.">
+<meta name="twitter:description" content="폭설에 갇힌 산장에서 벌어진 사건. 현장 사진을 수색하고 단서를 제시해 네 사람의 거짓을 깨고 진범을 지목하세요.">
+<link rel="preload" as="image" href="assets/lodge_exterior.jpg">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-192.png">
 <script type="application/ld+json">
@@ -27,7 +28,7 @@
   "@type": "VideoGame",
   "name": "눈 내린 청운산장 — 23시 10분의 잠긴 서재",
   "url": "https://savejeongpick-boop.github.io/content-studio/mystery-ep1/",
-  "description": "폭설로 고립된 산장에서 벌어진 살인 사건을 단서 조사와 모순 제시로 해결하는 인터랙티브 추리 게임. 100% 창작 사건.",
+  "description": "폭설로 고립된 산장에서 벌어진 살인 사건을 역할 선택, 현장 사진 수색, 단서 제시 심문으로 해결하는 인터랙티브 추리 게임. 100% 창작 사건.",
   "genre": ["Mystery", "Puzzle", "Visual Novel"],
   "gamePlatform": "Web browser",
   "inLanguage": "ko",
@@ -73,7 +74,7 @@ a:hover{text-decoration:underline}
 .cover-inner{position:relative;z-index:3;padding:38px 18px 20px;text-align:center}
 .scene-strip{position:relative;z-index:1;height:146px;overflow:hidden;margin-top:2px}
 @media (min-width:620px){.scene-strip{height:172px}}
-.scene-strip svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scene-strip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;display:block;filter:saturate(.95) contrast(1.03)}
 .scene-strip::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(8,13,22,.6) 0%,rgba(8,13,22,0) 34%,rgba(7,11,18,.12) 70%,#070b12 100%)}
 .kicker{font-size:11px;letter-spacing:.26em;color:var(--brass);text-transform:uppercase;margin:0 0 14px}
@@ -385,48 +386,151 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
   .cover-inner{padding:52px 22px 40px}
   .result-actions{grid-template-columns:1fr 1fr}
 }
+
+/* ── 페르소나 게이트 ──────────────────── */
+.gate{position:fixed;inset:0;z-index:80;overflow:auto;-webkit-overflow-scrolling:touch;
+  background:radial-gradient(700px 380px at 50% -6%,#1a2a44 0%,rgba(26,42,68,0) 62%),linear-gradient(#070b12,#0a1019 60%,#070b12);
+  display:none;padding:0 0 max(24px,env(safe-area-inset-bottom))}
+.gate.on{display:block}
+.gate .gin{max-width:660px;margin:0 auto;padding:34px 18px 10px;text-align:center}
+.gate .gk{font-size:10.5px;letter-spacing:.26em;color:var(--brass);margin:0 0 12px}
+.gate h2{font-family:var(--serif);font-size:clamp(22px,6.4vw,30px);line-height:1.34;margin:0 0 10px;justify-content:center;display:block}
+.gate .gp{font-size:12.5px;color:var(--muted);line-height:1.75;margin:0 auto 22px;max-width:430px}
+.pcards{display:grid;gap:10px;text-align:left}
+.pcard{position:relative;display:block;width:100%;text-align:left;padding:14px 15px;border-radius:14px;
+  border:1px solid rgba(201,164,92,.2);background:linear-gradient(180deg,rgba(20,31,49,.85),rgba(10,17,29,.9));
+  transition:border-color .18s,background .18s,transform .12s}
+.pcard:hover{border-color:rgba(201,164,92,.45)}
+.pcard:active{transform:scale(.99)}
+.pcard.sel{border-color:var(--brass);background:linear-gradient(180deg,rgba(201,164,92,.16),rgba(201,164,92,.05));
+  box-shadow:inset 0 0 0 1px rgba(201,164,92,.22)}
+.pcard .ptop{display:flex;align-items:center;gap:10px}
+.pcard .pno{font-family:var(--serif);font-size:12px;color:var(--brass);letter-spacing:.1em;flex:0 0 auto}
+.pcard .pn{font-size:15.5px;font-weight:800;letter-spacing:-.01em}
+.pcard .pn span{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px;letter-spacing:0}
+.pcard .pd{font-size:12px;color:#b9c1cf;line-height:1.7;margin:9px 0 0}
+.pcard .pk{display:flex;gap:7px;align-items:flex-start;margin-top:9px;padding-top:9px;border-top:1px dashed rgba(201,164,92,.22);
+  font-size:11.5px;color:var(--brass);line-height:1.6}
+.pcard .pk b{font-weight:700;letter-spacing:.06em;flex:0 0 auto}
+.pcard .mark{position:absolute;top:13px;right:13px;width:18px;height:18px;border-radius:50%;border:1.5px solid rgba(201,164,92,.4)}
+.pcard.sel .mark{border-color:var(--brass);background:var(--brass)}
+.pcard.sel .mark::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#10160e}
+.gate .gfoot{position:sticky;bottom:0;background:linear-gradient(180deg,rgba(7,11,18,.2),#070b12 42%);padding:14px 0 4px;margin-top:18px}
+.gate .gfoot .btn{max-width:420px;margin:0 auto}
+.gate .gnote{font-size:11px;color:#6f7787;margin:10px 0 0;line-height:1.6}
+
+/* ── 페르소나 표시 ─────────────────────── */
+.rolebar{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid rgba(201,164,92,.3);border-radius:12px;
+  background:linear-gradient(120deg,rgba(201,164,92,.11),rgba(201,164,92,.02));margin:0 0 16px}
+.rolebar .rk{font-size:9.5px;letter-spacing:.18em;color:var(--brass);font-weight:700}
+.rolebar .rn{font-size:13.5px;font-weight:800;margin-top:2px}
+.rolebar .rs{font-size:11px;color:var(--muted);margin-top:1px}
+.rolebar .rbtn{margin-left:auto;flex:0 0 auto;font-size:11px;color:var(--paper2);border:1px solid var(--brass-soft);
+  border-radius:999px;padding:6px 10px;background:rgba(201,164,92,.07)}
+.secretcard{background:#141a13;color:#f1e6cf;border-radius:12px;padding:13px 14px;border:1px solid #c9a45c66;margin:0 0 16px}
+.secretcard .sl{font-size:9.5px;letter-spacing:.2em;color:#d8b977;font-weight:700;margin-bottom:6px}
+.secretcard p{margin:0;font-family:var(--serif);font-size:13.5px;line-height:1.8}
+
+/* ── 현장 사진 수색 ───────────────────── */
+.loctabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}
+.loctab{padding:9px 4px;border-radius:10px;border:1px solid rgba(201,164,92,.18);background:rgba(17,26,43,.6);
+  font-size:11.5px;color:var(--muted);text-align:center;line-height:1.3;transition:border-color .18s,color .18s,background .18s}
+.loctab b{display:block;font-size:12px;color:var(--paper2);font-weight:700;margin-bottom:2px}
+.loctab[aria-selected="true"]{border-color:var(--brass);background:rgba(201,164,92,.13);color:var(--paper2)}
+.loctab[aria-selected="true"] b{color:var(--paper)}
+.loctab .lc{font-size:10px;letter-spacing:.04em;color:var(--brass)}
+.scene{position:relative;margin:0 0 10px;border-radius:14px;overflow:hidden;border:1px solid rgba(201,164,92,.24);
+  background:#05080e;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.frame{position:relative;width:100%;aspect-ratio:3/2;overflow:hidden}
+.frame img{display:block;width:100%;height:100%;object-fit:cover;filter:saturate(.94) contrast(1.04)}
+.frame::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 42%,rgba(4,7,12,.55) 100%)}
+.hotspots{position:absolute;inset:0;z-index:2}
+.hotspot{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;
+  border:1.5px solid rgba(233,240,251,.85);background:rgba(9,14,23,.5);color:#f4f7fd;
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;line-height:1;
+  box-shadow:0 0 0 3px rgba(9,14,23,.35),0 2px 10px rgba(0,0,0,.5);backdrop-filter:blur(2px);
+  font-variant-numeric:tabular-nums}
+.hotspot::before{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid rgba(233,240,251,.45);
+  animation:ping 2.6s ease-out infinite}
+.hotspot.done{border-color:#e5c78a;background:rgba(201,164,92,.22);color:#f6e7c6}
+.hotspot.done::before{display:none}
+.hotspot.done::after{content:"✓";font-size:12px}
+.hotspot.done > span:first-child{display:none}
+@keyframes ping{0%{transform:scale(.72);opacity:.85}70%{transform:scale(1.35);opacity:0}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.hotspot::before{animation:none}}
+.hlabel{position:absolute;left:50%;top:34px;transform:translateX(-50%);white-space:nowrap;
+  font-size:10px;letter-spacing:.02em;color:#e8eef8;background:rgba(6,10,17,.78);border:1px solid rgba(233,240,251,.18);
+  padding:3px 7px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .18s}
+.hotspot:hover .hlabel,.hotspot:focus-visible .hlabel{opacity:1}
+@media (max-width:520px){.hlabel{display:none}}
+.scenecap{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:9px 12px;font-size:11px;color:var(--muted);
+  background:rgba(8,13,22,.92);border-top:1px solid rgba(201,164,92,.14)}
+.scenecap b{color:var(--paper2);font-weight:700}
+.scenecap .sp{color:var(--brass);font-size:10.5px;letter-spacing:.06em}
+.foundbar{margin:0 0 14px}
+.foundbar .fh{font-size:10px;letter-spacing:.16em;color:var(--brass);margin:0 0 8px;font-weight:600}
+.foundchips{display:flex;flex-wrap:wrap;gap:6px}
+.fchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--paper2);border:1px solid rgba(201,164,92,.26);
+  background:rgba(201,164,92,.07);border-radius:999px;padding:5px 9px}
+.fchip .fno{color:var(--brass);font-size:9.5px;letter-spacing:.08em}
+.fnone{font-size:11.5px;color:var(--muted)}
+.cluegrid-note{font-size:11px;color:var(--muted);line-height:1.7;margin:12px 0 0;text-align:center}
+
+/* ── 심문 질문 ────────────────────────── */
+.voice{font-family:var(--sans);font-size:11px;color:#7c6a44;margin:0 0 6px;padding-left:1px}
+.qbtns{display:grid;gap:6px;margin:2px 0 0}
+.qbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 11px;border-radius:10px;
+  border:1px solid rgba(201,164,92,.22);background:rgba(201,164,92,.05);font-size:12.5px;color:var(--paper2)}
+.qbtn:hover{border-color:rgba(201,164,92,.45);background:rgba(201,164,92,.1)}
+.qbtn .qi{font-size:10px;color:var(--brass);letter-spacing:.08em}
+.qbtn .qq{flex:1;min-width:0}
+.qbtn .qx{font-size:10px;color:var(--muted)}
+.qbtn[aria-expanded="true"]{border-color:var(--brass-soft);background:rgba(201,164,92,.12)}
+.qa{margin-top:7px;border-left:2px solid var(--brass-soft);padding:2px 0 2px 11px;font-family:var(--serif);font-size:13px;line-height:1.8;color:#ded3bd}
+
+/* ── 결과 상단 ────────────────────────── */
+.asrole{font-size:11.5px;color:var(--muted);text-align:center;margin:0 0 6px}
+.asrole b{color:var(--brass)}
+.storecard{display:flex;align-items:center;gap:12px;justify-content:space-between;border:1px solid var(--brass-soft);
+  border-radius:12px;padding:13px 14px;margin:0 0 10px;background:linear-gradient(120deg,rgba(201,164,92,.1),rgba(201,164,92,.02));
+  color:var(--paper2);text-decoration:none}
+.storecard:hover{text-decoration:none;border-color:var(--brass)}
+.storecard b{display:block;font-size:13px;color:var(--paper)}
+.storecard span{font-size:11px;color:var(--muted)}
+.storecard .arw{color:var(--brass);font-size:16px}
 </style>
 </head>
 <body>
+
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="gin">
+    <p class="gk">세픽기획 · 인터랙티브 미스터리 · EP.01</p>
+    <h2 id="gateTitle">당신은 누구로서<br>이 밤을 맞습니까?</h2>
+    <p class="gp">폭설로 고립된 청운산장. 23시 35분, 서재 문이 부서지고 주인이 발견되었다.<br>역할에 따라 손에 쥔 단서와, 사람들이 당신을 대하는 태도가 달라집니다.</p>
+    <div class="pcards" id="pcards"></div>
+    <div class="gfoot">
+      <button class="btn" id="gateStart" type="button" disabled>역할을 먼저 선택하세요</button>
+      <p class="gnote">한 번 고른 역할은 수첩에서 바꿀 수 있습니다. 진행은 이 기기에 저장되고, 광고나 회원가입은 없습니다.</p>
+    </div>
+  </div>
+</div>
 
 <header class="cover" id="top">
   <div class="cover-inner">
     <p class="kicker">세픽기획 · <b>인터랙티브 미스터리</b> · EP.01</p>
     <h1>눈 내린 청운산장</h1>
     <p class="sub">23시 10분의 <span class="dash">잠긴 서재</span></p>
-    <p class="tagline">단서 6 · 용의자 4 · 잠긴 문 하나</p>
+    <p class="tagline">현장 사진 4 · 단서 10 · 용의자 4 · 잠긴 문 하나</p>
     <div class="hud">
-      <span class="hud-item">단서 <b id="hudClues">0</b>/6</span>
+      <span class="hud-item" id="hudRole">역할 <b>—</b></span>
+      <span class="hud-item">단서 <b id="hudClues">0</b>/10</span>
       <span class="hud-item">모순 <b id="hudLies">0</b>/4</span>
       <button class="nb-btn" id="notebookBtn" type="button" aria-haspopup="dialog">수첩 <span class="cnt" id="noteCount">0</span></button>
     </div>
   </div>
   <div class="scene-strip" aria-hidden="true">
-    <svg viewBox="0 0 1200 140" preserveAspectRatio="xMidYMax slice">
-      <defs>
-        <linearGradient id="r1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3049"/><stop offset="1" stop-color="#12202f"/></linearGradient>
-        <linearGradient id="r2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27405c"/><stop offset="1" stop-color="#172839"/></linearGradient>
-        <linearGradient id="gnd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f6fd"/><stop offset="1" stop-color="#c9d7e9"/></linearGradient>
-        <radialGradient id="warm" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f2c880" stop-opacity=".55"/><stop offset="1" stop-color="#f2c880" stop-opacity="0"/></radialGradient>
-      </defs>
-      <path d="M0 70 L70 46 L130 62 L200 38 L270 64 L340 44 L410 68 L480 46 L550 66 L620 50 L690 68 L760 46 L830 66 L900 44 L970 66 L1040 48 L1110 68 L1170 52 L1200 60 L1200 140 L0 140 Z" fill="url(#r1)"/>
-      <path d="M0 96 L60 82 L130 94 L200 76 L270 92 L340 80 L410 96 L480 80 L550 94 L620 84 L690 96 L760 80 L830 94 L900 82 L970 96 L1040 80 L1110 94 L1170 84 L1200 90 L1200 140 L0 140 Z" fill="url(#r2)"/>
-      <g fill="#0e1a28">
-        <path d="M300 122 l14-44 14 44z"/><path d="M282 122 l10-30 10 30z"/>
-        <path d="M420 122 l9-26 9 26z"/>
-        <path d="M790 122 l14-46 14 46z"/><path d="M812 122 l8-24 8 24z"/>
-        <path d="M915 122 l10-30 10 30z"/>
-      </g>
-      <ellipse cx="600" cy="118" rx="150" ry="26" fill="url(#warm)"/>
-      <path d="M524 122 V94 H676 V122 Z" fill="#0b1420"/>
-      <path d="M506 94 L600 60 L694 94 Z" fill="#e9f1fc" opacity=".92"/>
-      <path d="M506 94 L600 60 L694 94 L694 98 L600 65 L506 98 Z" fill="#0b1420" opacity=".45"/>
-      <rect x="548" y="101" width="34" height="17" rx="2" fill="#f3c87d"/>
-      <rect x="614" y="101" width="26" height="21" rx="2" fill="#f3c87d" opacity=".5"/>
-      <rect x="648" y="68" width="9" height="20" fill="#0b1420"/>
-      <path d="M0 116 Q200 108 400 114 T800 112 T1200 110 L1200 140 L0 140 Z" fill="url(#gnd)"/>
-      <path d="M0 126 Q250 120 500 124 T1000 122 T1200 120 L1200 140 L0 140 Z" fill="#f6faff" opacity=".9"/>
-    </svg>
+    <img src="assets/lodge_exterior.jpg" alt="" width="1200" height="800" fetchpriority="high">
   </div>
   <div class="snowfield" id="snowfield" aria-hidden="true"></div>
 </header>
@@ -434,7 +538,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
 <nav class="tabs" aria-label="게임 진행">
   <div class="wrap" role="tablist">
     <button class="tab" role="tab" id="tabbtn-brief" aria-controls="panel-brief" aria-selected="true" data-tab="brief" type="button">사건 개요</button>
-    <button class="tab" role="tab" id="tabbtn-clues" aria-controls="panel-clues" aria-selected="false" data-tab="clues" type="button">현장 단서<span class="dot"></span></button>
+    <button class="tab" role="tab" id="tabbtn-clues" aria-controls="panel-clues" aria-selected="false" data-tab="clues" type="button">현장 수색<span class="dot"></span></button>
     <button class="tab" role="tab" id="tabbtn-suspects" aria-controls="panel-suspects" aria-selected="false" data-tab="suspects" type="button">심문<span class="dot"></span></button>
     <button class="tab" role="tab" id="tabbtn-final" aria-controls="panel-final" aria-selected="false" data-tab="final" type="button">최종 추리<span class="dot"></span></button>
   </div>
@@ -448,6 +552,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     <p class="lede">2026년 1월 9일 밤 · 강원도 청운산장</p>
 
     <div id="resumeBox"></div>
+    <div id="roleBox"></div>
 
     <div class="case-text">
       <p>폭설이 내리기 시작한 밤 10시, 산장으로 이어지는 마지막 길이 눈에 묻혔다. 청운산장에는 주인 <span class="em">한도현</span>(58)과 네 사람이 남았다. 그리고 눈을 피해 하룻밤 묵게 된 당신.</p>
@@ -475,28 +580,37 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     <div class="howto">
       <h3>이렇게 플레이하세요</h3>
       <ol>
-        <li><b>현장 단서</b> 여섯 곳을 하나씩 조사합니다. 조사한 단서는 수첩에 핵심 메모로 남습니다.</li>
-        <li><b>심문</b>에서 용의자에게 조사한 단서를 제시합니다. 진술과 어긋나는 단서를 들이대면 <b>모순</b>이 드러납니다.</li>
-        <li>모은 사실로 <b>최종 추리</b>에서 범인과 결정적 트릭 두 가지를 골라 제출합니다.</li>
-        <li>정답이면 사건의 전말과 추리 등급(S/A/B)이 열립니다. 진행은 이 브라우저에 저장됩니다.</li>
+        <li><b>역할</b>을 먼저 고릅니다. 역할마다 손에 쥔 특전 단서와 비밀 메모, 사람들의 말투가 달라집니다.</li>
+        <li><b>현장 수색</b>에서 장소 네 곳을 오가며 사진 위의 표식을 누릅니다. 단서 열 곳이 수첩에 쌓입니다.</li>
+        <li><b>심문</b>에서 알리바이와 기본 질문을 묻고, 찾은 단서를 직접 <b>제시</b>해 모순을 깨뜨립니다.</li>
+        <li><b>최종 추리</b>에서 범인과 결정적 트릭 두 가지를 골라 제출합니다. 정답이면 전말과 등급(S/A/B/C)이 열립니다.</li>
       </ol>
     </div>
 
-    <button class="btn" id="startBtn" type="button">첫 단서부터 조사하기</button>
+    <button class="btn" id="startBtn" type="button">현장 사진 수색 시작하기</button>
   </section>
 
   <!-- 2. 현장 단서 -->
   <section class="panel" id="panel-clues" role="tabpanel" aria-labelledby="tabbtn-clues" hidden>
-    <h2><span class="num">SCENE</span> 현장 단서</h2>
-    <p class="lede">서재와 그 주변, 여섯 곳. 카드를 눌러 조사하세요.</p>
-    <div class="progressline"><span id="clueProgressText">0 / 6 조사</span><span class="bar"><i id="clueBar" style="width:0%"></i></span></div>
-    <div class="grid" id="clueGrid"></div>
+    <h2><span class="num">SCENE SEARCH</span> 현장 사진 수색</h2>
+    <p class="lede">장소를 고르고, 사진 위의 표식을 누르세요. 열 곳의 단서가 숨어 있습니다.</p>
+    <div class="progressline"><span id="clueProgressText">0 / 10 수색</span><span class="bar"><i id="clueBar" style="width:0%"></i></span></div>
+    <div class="loctabs" id="locTabs" role="tablist" aria-label="수색 장소"></div>
+    <figure class="scene" id="scene">
+      <div class="frame">
+        <img id="sceneImg" alt="" width="1200" height="800" decoding="async">
+        <div class="hotspots" id="hotspots"></div>
+      </div>
+      <figcaption class="scenecap" id="sceneCap"></figcaption>
+    </figure>
+    <div class="foundbar" id="foundBar"></div>
+    <p class="cluegrid-note">찾은 단서는 수첩에 기록됩니다 · 사진은 실제 장소를 재현한 3D 렌더링입니다</p>
   </section>
 
   <!-- 3. 심문 -->
   <section class="panel" id="panel-suspects" role="tabpanel" aria-labelledby="tabbtn-suspects" hidden>
-    <h2><span class="num">INTERROGATION</span> 용의자 심문</h2>
-    <p class="lede">알리바이는 22시부터 23시 30분까지. 조사한 단서만 제시할 수 있습니다.</p>
+    <h2><span class="num">INTERROGATION</span> 용의자 1:1 심문</h2>
+    <p class="lede">알리바이는 22시부터 23시 30분까지. 질문을 고르고, 모은 단서를 직접 제시하세요.</p>
     <div class="progressline"><span id="lieProgressText">0 / 4 모순</span><span class="bar"><i id="lieBar" style="width:0%"></i></span></div>
     <div id="suspectList"></div>
   </section>
@@ -544,7 +658,11 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     key:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="12" r="5.5"/><path d="M15 16l9 9"/><path d="M20 21l3-3M23 24l3-3"/><circle cx="11" cy="12" r="1.6"/></svg>',
     phone:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="4.5" width="14" height="23" rx="3.2"/><path d="M13.5 7.5h5"/><path d="M14 24.2h4"/><path d="M11.5 19.5c2.8 1.2 6.2 1.2 9 0" opacity=".55"/></svg>',
     cctv:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 21 8l2.5 7L7 19.5z"/><path d="M9 19.5 10 27M7 27h6"/><path d="M23.5 15l4 1.5"/><circle cx="12" cy="13.5" r="1.3"/></svg>',
-    glass:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 6h11l-1.3 18.2a2 2 0 0 1-2 1.8h-4.4a2 2 0 0 1-2-1.8z"/><path d="M11.4 13h9.2" opacity=".7"/><path d="M13 9.5c1.8-1.4 4.2-1.4 6 0" opacity=".5"/><circle cx="22" cy="7" r="2.4"/></svg>'
+    glass:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 6h11l-1.3 18.2a2 2 0 0 1-2 1.8h-4.4a2 2 0 0 1-2-1.8z"/><path d="M11.4 13h9.2" opacity=".7"/><path d="M13 9.5c1.8-1.4 4.2-1.4 6 0" opacity=".5"/><circle cx="22" cy="7" r="2.4"/></svg>',
+    fire:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 28c5 0 8-3.4 8-7.6 0-4.6-4.2-7-4.2-11.4-2.4 1.6-3.4 4-3.4 6-1.2-1-2-2.4-2-4.6C12 13 8 15 8 20.4 8 24.6 11 28 16 28z"/><path d="M16 24c1.8 0 3-1.4 3-3 0-1.8-1.6-2.8-1.6-4.6-1 1-3.4 2-3.4 4.6 0 1.6 1 3 2 3z" opacity=".6"/></svg>',
+    water:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4c4 5.4 7 9 7 13a7 7 0 1 1-14 0c0-4 3-7.6 7-13z"/><path d="M12.5 18.5c0 2 1.6 3.5 3.5 3.5" opacity=".6"/></svg>',
+    door:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 27V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v20"/><path d="M25 27H5"/><circle cx="17.5" cy="17" r="1.2"/><path d="M11 5v22" opacity=".4"/></svg>',
+    safe:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="7" width="22" height="18" rx="2.4"/><circle cx="14" cy="16" r="4"/><path d="M18 16h3M21 10v3M21 19v3M8 7v18" opacity=".5"/></svg>'
   };
 
   /* ── 초상 (내장 SVG) ───────────────────── */
@@ -553,6 +671,72 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     jian:'<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg-jian" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43394f"/><stop offset="1" stop-color="#241f2c"/></linearGradient></defs><rect width="64" height="64" fill="url(#bg-jian)"/><path d="M32 46c10 0 15 6 16 11v7H16v-7c1-5 6-11 16-11z" fill="#6a5a72"/><path d="M32 14c7 0 11.6 5 11.6 12.2 0 4-1.2 6.8-1.8 9.4H22.2c-.6-2.6-1.8-5.4-1.8-9.4C20.4 19 25 14 32 14z" fill="#e6cfad"/><path d="M18.6 44c-1.4-10-1.8-18.4 1.4-24 2.4-4.2 7-6.4 12-6.4s9.6 2.2 12 6.4c3.2 5.6 2.8 14 1.4 24-1.2-.6-2-2-2.2-4 .2-9-2.4-13.4-2.4-13.4-1.6 2.4-5.2 3.6-8.8 3.6s-7.2-1.2-8.8-3.6c0 0-2.6 4.4-2.4 13.4-.2 2-1 3.4-2.2 4z" fill="#2a2028"/><path d="M26 33c1.1-.7 2.2-.7 3.3 0M34.7 33c1.1-.7 2.2-.7 3.3 0" stroke="#5e4a36" stroke-width="1.2" stroke-linecap="round" fill="none"/><path d="M29.6 39c1.5.7 3.3.7 4.8 0" stroke="#a06a67" stroke-width="1.3" stroke-linecap="round" fill="none"/><path d="M32 42.5v4" stroke="#d7bb98" stroke-width="1.1" stroke-linecap="round"/><path d="M48 50c2-5 1-10-1-13" stroke="#2a2028" stroke-width="4" stroke-linecap="round" fill="none"/></svg>',
     tae:'<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg-tae" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3d35"/><stop offset="1" stop-color="#182520"/></linearGradient></defs><rect width="64" height="64" fill="url(#bg-tae)"/><path d="M32 46c10 0 16 6 17 11v7H15v-7c1-5 7-11 17-11z" fill="#4f6357"/><path d="M32 17c7 0 11.4 4.8 11.4 11.6 0 3.8-1.2 6.4-1.8 8.8H22.4c-.6-2.4-1.8-5-1.8-8.8C20.6 21.8 25 17 32 17z" fill="#d9b992"/><path d="M20 30c0-8 5.2-12.8 12-12.8S44 22 44 30c0 1.2-.2 2.2-.4 3-1-6.6-5.4-8.8-11.6-8.8S21.4 26.4 20.4 33c-.2-.8-.4-1.8-.4-3z" fill="#3a2b20"/><path d="M19.5 24.5c1.6-6.4 6.4-10 12.5-10s10.9 3.6 12.5 10z" fill="#7d6a45"/><path d="M18.6 25.2h26.8v3.6H18.6z" fill="#6a5a3b" rx="1"/><path d="M26 33.5c1.1-.7 2.2-.7 3.3 0M34.7 33.5c1.1-.7 2.2-.7 3.3 0" stroke="#5b4430" stroke-width="1.2" stroke-linecap="round" fill="none"/><path d="M28.8 39.4c1.8.6 4.6.6 6.4 0" stroke="#8f5f4f" stroke-width="1.3" stroke-linecap="round" fill="none"/><path d="M32 42.5v4" stroke="#caa77f" stroke-width="1.1" stroke-linecap="round"/><path d="M25 50c4 2 10 2 14 0" stroke="#3c4a40" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
     gyeong:'<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg-gyeong" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d3a33"/><stop offset="1" stop-color="#232019"/></linearGradient></defs><rect width="64" height="64" fill="url(#bg-gyeong)"/><path d="M32 46c10 0 16 6 17 11v7H15v-7c1-5 7-11 17-11z" fill="#5c5546"/><path d="M32 15c7 0 11.4 4.8 11.4 11.8 0 3.8-1.2 6.4-1.8 8.8H22.4c-.6-2.4-1.8-5-1.8-8.8C20.6 19.8 25 15 32 15z" fill="#dcc1a0"/><path d="M20 29.5c0-8 5.2-12.5 12-12.5s12 4.5 12 12.5c0 .8-.1 1.6-.2 2.3-1.6-6-5.6-8.3-11.8-8.3s-10.2 2.3-11.8 8.3c-.1-.7-.2-1.5-.2-2.3z" fill="#8d8b84"/><path d="M23 23c1.6-4.4 5-6.8 9-6.8s7.4 2.4 9 6.8c-2.4-2.6-5.4-3.8-9-3.8s-6.6 1.2-9 3.8z" fill="#a6a49c"/><g fill="none" stroke="#3b3428" stroke-width="1.3"><rect x="22.6" y="31" width="8.4" height="6.2" rx="1.6"/><rect x="33" y="31" width="8.4" height="6.2" rx="1.6"/><path d="M31 33.6h2"/></g><path d="M29.5 41.2c1.6.5 3.4.5 5 0" stroke="#8f5f4f" stroke-width="1.2" stroke-linecap="round" fill="none"/><path d="M32 43.2v3.4" stroke="#c7a580" stroke-width="1.1" stroke-linecap="round"/><path d="M24 51c3 1.6 5.6 2 8 2s5-.4 8-2" stroke="#464033" stroke-width="2" stroke-linecap="round" fill="none"/></svg>'
+  };
+
+  /* ── 페르소나 ────────────────────────── */
+  var PERSONAS = [
+    { id:"investigator", name:"외부 수사관", sub:"전직 광역수사대 · 산장 주인의 초대객",
+      desc:"폭설로 본청 지원이 막힌 밤, 초대받은 손님으로 가장 먼저 사건을 마주했다. 사람의 말버릇과 방의 구조를 읽는 데 익숙하다.",
+      perk:"관리인에게 CCTV 기록을 미리 받아 두었다.", bonus:"cctv",
+      secret:"카메라 각도상 서재 문은 화분에 가려진다. 찍히는 건 계단참과 부엌 입구다. 서재로 들어가는 사람은 안 찍혀도, 나오는 사람은 찍힌다.",
+      addr:"수사관님", q:"그 밤, 이 복도에서 누구와 마주쳤습니까?" },
+    { id:"lawyer", name:"고문 변호사", sub:"피해자의 고문 변호사 · 계약 담당",
+      desc:"청운출판의 계약서를 검토해 온 변호사. 이 집의 문서가 어디에 있고, 어떤 문장이 사람을 죽이는지 안다.",
+      perk:"금고와 서류함을 확인할 권한을 갖고 있다.", bonus:"safe",
+      secret:"서지안의 계약서 6조. 원고의 권리는 출판사에 귀속된다. 다음 주 원고는 다른 이름으로 나간다 — 그 사실을 내가 검토했다.",
+      addr:"변호사님", q:"피해자와 남은 계약이나 약속이 있습니까?" },
+    { id:"doctor", name:"주치의", sub:"피해자의 주치의 · 초대객",
+      desc:"2년째 피해자의 심장과 술잔을 관리해 온 의사. 그이가 어떤 습관으로 저녁을 보내는지 매일 보았다.",
+      perk:"환자의 음주와 약 기록, 잔버릇을 꿰고 있다.", bonus:"glass",
+      secret:"피해자는 위스키를 하루 두 잔으로 제한했다. 잔 가장자리의 자주색 립스틱은 피해자의 것이 아니다. 손님 하나가 이 방에서 마시고 나갔다.",
+      addr:"선생님", q:"그 밤, 몸 상태나 약에 대해 들은 것이 있습니까?" },
+    { id:"secretary", name:"수석 비서", sub:"피해자의 수석 비서 · 산장 실무",
+      desc:"선생님의 일정과 통신 요금, 산장의 심부름까지 맡아 온 비서. 누가 언제 어디로 갔는지를 장부처럼 기억한다.",
+      perk:"선생님 명의 휴대폰의 통화 내역을 열람할 수 있다.", bonus:"phone",
+      secret:"선생님은 22시 무렵 편집자와 통화했다. ‘다음 주에 다른 이름으로 넘깁니다.’ 그 말이 서재 밖으로 새어 나갔다면, 이번 밤의 사건은 그 한 줄에서 시작된 것이다.",
+      addr:"비서님", q:"그날 저녁, 어떤 심부름을 했습니까?" }
+  ];
+
+  /* ── 장소와 핫스팟 ──────────────────── */
+  var LOCATIONS = [
+    { id:"outside", name:"산장 외관", sub:"진입로 · 테라스", img:"assets/lodge_exterior.jpg",
+      alt:"눈보라 치는 밤, 눈에 덮인 목조 산장 외관과 현관으로 이어지는 눈 위 발자국" },
+    { id:"lobby", name:"1층 로비", sub:"계단 · 복도 · 열쇠함", img:"assets/lobby_hall.jpg",
+      alt:"따뜻한 조명의 산장 로비, 2층으로 오르는 큰 계단과 복도, 천장 모서리의 카메라" },
+    { id:"study", name:"서재 현장", sub:"벽난로 · 세면대", img:"assets/study_crime_scene.jpg",
+      alt:"어두운 서재, 식은 벽난로와 큰 원목 책상, 테라스로 통하는 서리 낀 유리문" },
+    { id:"desk", name:"책상·금고", sub:"서류 · 유리잔 · 시계", img:"assets/evidence_desk.jpg",
+      alt:"서재 책상 위 단서 클로즈업, 반쯤 열린 금고와 봉투, 유리잔, 놀어진 탁상시계" }
+  ];
+  var HOTSPOTS = [
+    { clue:"snow", loc:"outside", x:50, y:84, label:"눈 위 발자국" },
+    { clue:"key", loc:"lobby", x:79.5, y:42, label:"열쇠함" },
+    { clue:"cctv", loc:"lobby", x:84.5, y:11.5, label:"복도 카메라" },
+    { clue:"fireplace", loc:"study", x:21.5, y:59, label:"벽난로 · 부지깽이" },
+    { clue:"sink", loc:"study", x:92.5, y:44, label:"작은 세면대" },
+    { clue:"terrace", loc:"study", x:8, y:52, label:"테라스 유리문" },
+    { clue:"safe", loc:"desk", x:57, y:24, label:"열린 금고" },
+    { clue:"clock", loc:"desk", x:88, y:82, label:"탁상시계" },
+    { clue:"glass", loc:"desk", x:83, y:62, label:"유리잔 두 개" },
+    { clue:"phone", loc:"desk", x:35, y:88, label:"휴대폰" }
+  ];
+  var DEFLECT_EXTRA = {
+    sera:{ fireplace:"벽난로요? 저는 그 방에 불을 지핀 적도 없어요.",
+           sink:"세면대는… 거기서 손 씻는 사람이 한둘이 아니에요.",
+           terrace:"테라스 문은 늘 잠기지 않았어요. 저는 나가지 않았지만요.",
+           safe:"금고는 삼촌만 열어요. 저는 번호도 몰라요." },
+    tae:{ fireplace:"벽난로는 제가 21시에 불을 지폈습니다. 부지깽이는… 늘 거기 있었는데요.",
+          sink:"세면대 물은 제가 잠깠습니다. 확인은 안 해봤고요.",
+          terrace:"그 문은 원래 안 잠깁니다. 제가 손본 것도 그쪽입니다.",
+          safe:"금고는 제가 손댈 수 있는 물건이 아닙니다." },
+    gyeong:{ fireplace:"벽난로에 불이 있었나요? 저는 거실에 있었습니다.",
+             sink:"세면대요? 저는 그 방 화장실을 써 본 적도 없습니다.",
+             terrace:"테라스에는 나가지 않았습니다. 눈이 쏟아지는데요.",
+             safe:"금고 이야기는 처음 듣습니다. 저는 돈을 빌리러 간 사람입니다." },
+    jian:{ fireplace:"벽난로요? …그 방에 불이 있었는지도 기억나지 않아요.",
+           sink:"세면대는… 저는 쓴 적 없어요.",
+           terrace:"테라스로는 나가지 않았어요. 그 문은 열지도 않았고요.",
+           safe:"금고요? 저는 계약서밖에 몰라요." }
   };
 
   /* ── 사건 데이터 ──────────────────────── */
@@ -575,7 +759,8 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
         "발자국 가장자리가 무디고 안쪽에 새 눈이 4cm쯤 쌓였다. 밤 10시 50분 눈이 그치기 전에 찍힌 흔적이다.",
         "벽난로 옆 장작 세 개가 눈에 젖은 채 쌓여 있다. 주인의 구두와 발자국 크기가 같다.",
         "테라스 문턱 안쪽에 눈이 녹은 물기나 젖은 흔적이 없다. 문 손잡이는 마르고 차갑다.",
-        "테라스 난간과 서재 창틀 사이에는 발을 디딘 흔적이 없다. 눈을 쓸어낸 자국도 없다."
+        "테라스 난간과 서재 창틀 사이에는 발을 디딘 흔적이 없다. 눈을 쓸어낸 자국도 없다.",
+        "산장으로 오르는 진입로는 눈에 묻혀 있다. 22시 이후 차바퀴가 지나간 자국은 없다 — 차로 내려갈 길이 없다."
       ],
       memo:"발자국은 21시 5분 장작을 가져온 주인의 것. 눈이 그친 뒤 테라스를 오간 사람은 없다." },
 
@@ -593,7 +778,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     { id:"phone", no:"04", name:"통화기록", tag:"피해자의 휴대폰", icon:"phone",
       lead:"22시 27분의 문자, 22시 41분의 0초 발신.",
       facts:[
-        "피해자의 휴대폰이 책상 아래에서 발견됐다. 통신사 기록은 자동 시각으로 정확하다.",
+        "피해자의 휴대폰. 책상 아래에 떨어져 있던 것을 책상 위에 올려 두었다. 통신사 기록은 자동 시각으로 정확하다.",
         "21:58 발신 — 백지훈(청운출판 편집자), 1분 04초.",
         "22:27 수신 문자 — <b>서지안: “지금 서재로 내려갈게요. 원고 이야기 마저 해요.”</b>",
         "22:36 수신 — 백지훈, 3분 12초. 편집자의 진술로 확인된 통화 내용: “다음 주에 다른 이름으로 넘깁니다. 계약서 6조대로 권리는 출판사에 있으니 문제없습니다.”",
@@ -621,11 +806,78 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
         "서지안의 가방 옆 쓰레기통에서 같은 브랜드의 레몬 탄산수 캔 하나. 캔 가장자리에 같은 자주색이 묻어 있다.",
         "거실 문경수 옆 보온병에는 보리차 티백이, 서재 탁자 아래에도 보리차 티백 하나가 말라 있다."
       ],
-      memo:"서지안은 22시 30분 이후 서재에서 탄산수를 마셨다. 문경수도 서재에 다녀갔다." }
+      memo:"서지안은 22시 30분 이후 서재에서 탄산수를 마셨다. 문경수도 서재에 다녀갔다." },
+
+    { id:"fireplace", no:"07", name:"벽난로와 부지깽이", tag:"서재 · 벽난로", icon:"fire",
+      lead:"식은 재, 비어 있는 도구걸이, 그리고 책장 뒤.",
+      facts:[
+        "벽난로에는 잉걸불과 재만 남아 있다. 발견 당시 서재는 이미 식어 있었다.",
+        "쇠 도구걸이에 재삽이 꽂혀 있는데, <b>부지깽이 자리만 비어 있다.</b> 걸이에 남은 자국은 새것처럼 반들반들하다.",
+        "벽난로 앞 돌바닥에 검은 재가 반원으로 지워져 있고, 그 앞에 누군가 잠시 무릎을 댄 자국이 있다.",
+        "책장 맨 아래칸 뒤쪽에서 쇠 부지깽이가 나온다. 손잡이는 젖은 천으로 닦은 듯 반들반들하고, 끝부분에 검붉은 자국이 남아 있다.",
+        "장작 걸이 옆 벽면에 쇠로 긁힌 듯한 짧은 선이 있다. 지워진 재가 그 선을 따라 흘러내렸다."
+      ],
+      memo:"부지깽이는 사라지지 않았다. 닦아서 책장 뒤에 밀어넣어져 있었다 — 사건 직후 누군가 이 방에서 무언가를 치웠다." },
+
+    { id:"sink", no:"08", name:"세면대와 젖은 수건", tag:"서재 · 오른쪽 벽", icon:"water",
+      lead:"아직 마르지 않은 물기, 그리고 붉은 물때.",
+      facts:[
+        "서재 오른쪽 벽에 작은 세면대가 있다. 수도꼭지에 물방울이 맺혀 있고, 아직 마르지 않았다.",
+        "배수구 안쪽에 붉은 물때가 남아 있다. 마른 자리가 아니라, 오늘 밤에 생긴 것이다.",
+        "세면대 옆 수건은 두 겹으로 접힌 채 젖어 있고, 접힌 모서리에 붉은 얼룩이 번져 있다.",
+        "휴지통에는 물에 젖은 종이 타월 두 장이 구겨져 버려져 있다.",
+        "세면대 위에는 비누만 있고 손을 닦을 다른 수건은 없다. 장식장 위에 개어 둔 손님용 수건은 마른 채였다."
+      ],
+      memo:"누군가 사건 직후 이 세면대에서 손을 씻었다. 피해자의 손에는 상처가 없다 — 씻은 손은 다른 사람의 것이다." },
+
+    { id:"terrace", no:"09", name:"테라스 유리문", tag:"서재 · 서쪽 유리문", icon:"door",
+      lead:"서리가 앉은 유리문. 문턱 안쪽은 마르고 차갑다.",
+      facts:[
+        "서재에서 테라스로 나가는 유리문. 잠금장치는 걸려 있지 않다. 문틈으로 찬 바람이 새어 들어온다.",
+        "문턱 안쪽 마루는 마르고 차갑다. 눈을 밟고 들어온 사람의 발자국이나 물기, 흙 묻은 자국이 없다.",
+        "바깥 손잡이에 성에가 앉아 있고, 오늘 저녁 이후 누가 문을 잡은 손자국은 없다.",
+        "문 밖 데크의 눈은 밤새 쌓인 그대로다. 발자국도, 눈을 쓸어낸 자국도 없다.",
+        "유리문 안쪽 창틀에는 최근에 조인 공구 자국과 새 스프링 부품이 남아 있다. 손본 직후 그대로다."
+      ],
+      memo:"테라스를 오간 사람은 없다. 범인도 이 문으로 나가지 않았다 — 문이 잠기지 않은 것은 밀실과 상관이 없다." },
+
+    { id:"safe", no:"10", name:"열린 금고와 계약서", tag:"서재 책상 · 오른쪽 아래", icon:"safe",
+      lead:"열린 금고. 돈은 그대로, 만년필은 돌려 놓았다.",
+      facts:[
+        "책상 오른쪽 아래에 놓인 소형 금고. 문이 반쯤 열려 있고, 잠금장치는 파손되지 않았다.",
+        "금고 안에 현금 500만 원과 통장, 인감이 그대로 있다. 도난의 흔적이 없다.",
+        "금고 안 서류칸에 있던 청운출판 계약서 사본 한 부가 책상 위에 펼쳐져 있다. 제6조에 만년필로 밑줄이 그어져 있다: <b>“원고의 저작권 및 2차적 저작물 작성권은 출판사에 귀속된다.”</b>",
+        "금고 손잡이와 문걸이에 서로 다른 사람의 손때가 겹쳐 있지 않다. 누군가 뒤진 흔적이 없다.",
+        "책상 위 약병은 피해자의 심장약이다. 뚜껑이 닫혀 있고, 수첩에는 21시 40분 복용 기록이 있다.",
+        "차 열쇠는 금고 앞 서류 위에 놓여 있다. 밖으로 나갈 생각이 있었던 사람은 차 키를 책상에 두지 않는다."
+      ],
+      memo:"금고는 비어 있지 않았다. 없어진 것은 돈이 아니라 원고다. 사건의 동기는 계약서 6조 한 줄에 있다." }
   ];
 
   var SUSPECTS = [
     { id:"sera", name:"윤세라", age:32, role:"조카 · 유일한 상속인", avatar:"sera",
+      voice:{
+        investigator:"…수사관님이 직접 오셨어요? 저, 저는 정말 아무것도 못 봤어요.",
+        lawyer:"변호사님이 계시면… 유언 이야기부터 꺼내실 건가요. 전 상속이고 싶지 않았어요.",
+        doctor:"선생님, 삼촌 심장약은 제가 챙겨 드렸어요. 그건 꼭 말씀드리고 싶어요.",
+        secretary:"비서님은 삼촌 일정을 다 아시잖아요. 저한테 뭘 물으시는 거죠."
+      },
+      claimBy:{
+        investigator:"22시부터 23시 30분까지 제 방에 있었어요. 원고를 읽고 있었고… 수사관님이 오셨으니 숨기지 않을게요. 한 번도 안 내려갔어요.",
+        lawyer:"22시부터 23시 30분까지 제 방에 있었습니다. 유언 이야기가 나올까 봐 조심스럽지만, 저는 내려가지 않았어요.",
+        doctor:"22시부터 23시 30분까지 제 방에 있었어요. 원고를 읽고 있었고, 한 번도 내려가지 않았습니다.",
+        secretary:"비서님이 제 일정을 아시잖아요. 22시부터 23시 30분까지 방에 있었어요. 내려가지 않았습니다."
+      },
+      asks:[
+        { q:"피해자와 어떤 사이였습니까?", a:"삼촌이었어요. 부모님이 돌아가신 뒤로 삼촌이 저를 키웠어요. …유일한 상속인이라는 말, 저도 싫어요." },
+        { q:"그 밤, 무엇을 보거나 들었습니까?", a:"제 방에서 원고를 읽고 있었어요. 벽난로 타는 소리, 바람 소리… 그 이상은 잘 기억이 안 나요." }
+      ],
+      pa:{
+        investigator:"…아무도요. 그 시간엔 제 방에 있었으니까요.",
+        lawyer:"유언은 아직 없어요. 삼촌이 계속 미루고 계셨거든요. 그 말이 제일 무서워요.",
+        doctor:"심장약은 제가 챙겼어요. 술은 두 잔까지만요. 그게 다예요.",
+        secretary:"저한테는 아무것도 안 물으셨어요. 비서님께 다 맡기셨으니까요."
+      },
       claim:"저는 22시부터 23시 30분까지 2층 제 방에 있었어요. 원고를 읽고 있었고, 한 번도 내려가지 않았습니다. 삼촌이 그런 일을 당하다니… 저는 아무것도 몰라요.",
       breakClue:"cctv", breakTitle:"두 번 내려갔다",
       truth:"…맞아요. 내려갔어요. 22시 36분에 꿀차를 타러 부엌에 갔고, 22시 52분에 물을 가지러 또 내려갔어요. 부엌에서 서재 쪽으로 여자 목소리가 들렸어요. ‘돌려주세요’라고, 두 번. 그리고 22시 38분에 올라가서 22시 40분쯤에 ‘쿵’ 소리를 들었어요. 22시 50분에 내려가다가 계단참에서 서지안 씨를 마주쳤어요. 올라가는 중이었고, 얼굴이 새하얗고 오른쪽 소매가 젖어 있었어요. 무서워서 말 못 했어요. 제가 유일한 상속인이니까, 괜히 의심받을까 봐.",
@@ -640,6 +892,22 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
       } },
 
     { id:"tae", name:"강태오", age:44, role:"산장 관리인 · 시설과 문고리", avatar:"tae",
+      voice:{
+        investigator:"수사관님, 이 집 문들은 제가 다 압니다. 아는 대로 말씀드리죠.",
+        lawyer:"변호사님이 그 문 이야기를 왜 물으시는지, 저는 모르겠습니다만.",
+        doctor:"의사 선생님이 손님으로 오셨죠. 저는 창고에서 제설기를 손보고 있었습니다.",
+        secretary:"비서님이 시키신 일은 다 했습니다. 열쇠함도 제자리에 있었고요."
+      },
+      asks:[
+        { q:"피해자와 어떤 사이였습니까?", a:"20년째 이 집 관리인입니다. 주인님은 문고리 하나까지 제게 맡기셨어요." },
+        { q:"그 밤, 무엇을 보거나 들었습니까?", a:"창고에서 제설기를 손봤습니다. 그 기계를 돌리면 귀가 먹습니다. 밖에서 무슨 소리가 났는지 못 들었어요." }
+      ],
+      pa:{
+        investigator:"닫히면 잠깁니다. 손잡이를 돌려야 열리죠. …그게 왜 문제입니까?",
+        lawyer:"열쇠함에 비상열쇠가 있습니다. 서재 것도요. 오늘은 안 건드렸습니다.",
+        doctor:"요즘 어깨가 안 좋으시다고 하셨습니다. 계단에서 한 번 휘청하셨고요.",
+        secretary:"진입로는 막혔습니다. 제설기로도 오늘 밤엔 못 뚫어요. 차로 나갈 생각은 못 하죠."
+      },
       claim:"22시부터 23시 20분까지 창고에서 제설기 손봤습니다. 열쇠함은 오늘 건드린 적 없고, 서재 문은 안에서 잠그지 않으면 안 잠깁니다. 그 집은 문이 무거워서요.",
       breakClue:"key", breakTitle:"비상열쇠를 쓴 건 맞다",
       truth:"…비상열쇠를 쓴 건 맞습니다. 21시 20분에 주인님이 부르셔서요. 서재 테라스 쪽 창문 걸쇠가 얼어서 헐거워졌다고 손 좀 봐 달라고 하셨습니다. 21시 40분에 제자리에 돌려놨습니다. 그런데 서재 문은 안에서 잠그는 문이 아니에요. 닫히면 자동으로 잠깁니다. 손잡이를 돌려야 열리죠. 그러니까 문이 잠겨 있던 건 아무 뜻도 없어요. 그리고… 주인님은 서재 탁상시계를 30분 빠르게 맞춰 두셨습니다. 밤 11시에 일을 접으시려고요. 제겐 늘 10시 30분이 주인님의 11시였어요.",
@@ -654,6 +922,22 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
       } },
 
     { id:"gyeong", name:"문경수", age:61, role:"주인의 30년 지기 · 사업 실패", avatar:"gyeong",
+      voice:{
+        investigator:"수사관님, 저는 돈 때문에 온 사람입니다. 그렇게 보실 거잖아요.",
+        lawyer:"변호사님은 내 사정을 아실 텐데… 빌린 돈 이야기는 빼 주십시오.",
+        doctor:"의사 선생님, 제 혈압약도 좀 봐 주시겠습니까. 그보다 이 일은…",
+        secretary:"비서님, 나는 이 집 사람이 아니야. 30년 친구일 뿐이야."
+      },
+      asks:[
+        { q:"피해자와 어떤 사이였습니까?", a:"30년 지기입니다. 그이가 출판사를 세울 때 제가 땅을 팔아 댔습니다. 지금은… 제가 도울 사람이 없습니다." },
+        { q:"그 밤, 무엇을 보거나 들었습니까?", a:"거실에서 책을 보고 있었습니다. 서재 쪽은 어두웠고, 소리는 잘 기억나지 않습니다." }
+      ],
+      pa:{
+        investigator:"돈을 빌리러 왔습니다. 창피하지만 사실입니다. 그래서 더 말 못 했습니다.",
+        lawyer:"3천만 원을 빌려 달라고 했습니다. 거절당했습니다. …그게 제가 숨긴 전부입니다.",
+        doctor:"혈압약 먹습니다. 요즘 잠을 못 자고요. 그이가 죽은 걸 제가 어떻게…",
+        secretary:"출판 이야기가 나왔습니다. 원고, 계약… 저는 끼어들지 않았습니다."
+      },
       claim:"저녁을 먹고 나서는 거실에서 책을 봤습니다. 23시까지 서재 근처에는 가지도 않았어요. 돈 때문에 온 건 맞지만, 사람을 죽일 만큼은 아니었습니다.",
       breakClue:"glass", breakTitle:"보리차 한 잔",
       truth:"…들켰군요. 22시 16분에 서재로 갔습니다. 3천만 원을 빌려 달라고 했어요. 한 시간만 쓰면 된다고. 거절당했고, 22시 30분에 나왔습니다. 나올 때 서지안 씨가 계단을 내려오는 걸 봤어요. 원고 봉투를 들고 있었고, 표정이 굳어 있었습니다. 제가 나올 때 주인은 멀쩡했어요. 그 뒤로는 정말 거실에 있었습니다. 22시 40분쯤 서재 쪽에서 쿵, 소리가 났어요.",
@@ -668,6 +952,28 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
       } },
 
     { id:"jian", name:"서지안", age:29, role:"소설가 지망생 · 원고 계약자", avatar:"jian",
+      voice:{
+        investigator:"수사관님, 원고를 돌려받으려고 이 산장에 온 사람이 저뿐이라서요. 그렇게 보시겠죠.",
+        lawyer:"변호사님은 6조를 아시잖아요. 제가 무슨 말을 더 해야 하죠.",
+        doctor:"선생님, 저는 그냥 올라갔어요. 계약 이야기만 하고요.",
+        secretary:"비서님도 그 계약서 보셨죠. 그럼 제 마음을 아실 텐데요."
+      },
+      claimBy:{
+        investigator:"22시 5분에 인사하고 올라갔습니다. 그 뒤로는 방에서 원고를 고쳤습니다. 선생님은 그때까지 멀쩡하셨어요. 계약 이야기로 조금 다퉜지만, 그게 무슨…",
+        lawyer:"22시 5분에 댁에 인사드리고 올라갔습니다. 계약서 6조는 변호사님이 더 잘 아시겠죠. 원고는 제 것이었어요. 그 뒤로 방에 있었습니다.",
+        doctor:"22시 5분에 인사하고 올라갔어요. 그 뒤로 방에서 원고만 고쳤습니다. 선생님 상태는 제가 마지막으로 봤을 때 평소와 같았어요.",
+        secretary:"22시 5분에 올라갔습니다. 비서님도 아시잖아요, 제가 그 방에 부를 일이 없었다는 걸. 그 뒤로는 방에 있었어요."
+      },
+      asks:[
+        { q:"피해자와 어떤 사이였습니까?", a:"3년 전 청운출판과 계약한 소설가 지망생입니다. 선생님은 제 원고의 편집자였고, 계약서에 서명한 사람이었습니다." },
+        { q:"그 밤, 무엇을 보거나 들었습니까?", a:"방에서 원고를 고쳤습니다. 밖에서는 아무 소리도 못 들었어요." }
+      ],
+      pa:{
+        investigator:"22시 5분에 인사하고 나왔습니다. 그게 마지막입니다.",
+        lawyer:"계약할 때 읽었습니다. 3년 동안 그 한 줄이 제 목을 조여 왔어요.",
+        doctor:"저녁 식탁에서 봤습니다. 평소와 같았어요. 술도 두 잔만 마셨어요.",
+        secretary:"저는 그 말을 못 들었어요. 그건 편집자한테 하신 말씀이잖아요."
+      },
       claim:"22시 5분에 선생님께 인사하고 바로 올라갔어요. 그 뒤로는 방에서 원고를 고쳤습니다. 선생님은 그때까지 멀쩡하셨어요. 계약 이야기로 조금 다퉜지만, 그게 무슨…",
       breakClue:"phone", breakTitle:"22시 27분의 문자",
       truth:"…문자요. 네, 내려갔어요. 22시 27분에 서재로 내려가서 22시 45분에 올라왔습니다. 원고를 돌려 달라고 했더니 계약서 6조를 읽어 주시더군요. ‘권리는 출판사에 있다. 다음 주에 다른 이름으로 나간다.’ 3년 쓴 원고였어요. 저는 그냥 나왔습니다. 나올 때 선생님은 살아 계셨어요.",
@@ -706,9 +1012,10 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
   var openSid = null;
   var lastDeflect = null;
   var picks = { culprit:null, tricks:[] };
+  var pendingPersona = null;
 
   function defaultState(){
-    return { v:1, clues:{}, breaks:{}, asked:{}, notes:[], attempts:0, solved:false, grade:null, hints:[], tab:"brief" };
+    return { v:1, persona:null, loc:"outside", clues:{}, breaks:{}, asked:{}, askedQ:{}, notes:[], attempts:0, solved:false, grade:null, hints:[], tab:"brief" };
   }
   function loadState(){
     try{
@@ -720,6 +1027,8 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
       for(var k in d){ if(!(k in s)) s[k] = d[k]; }
       if(!s.notes) s.notes = [];
       if(!s.asked) s.asked = {};
+      if(!s.askedQ) s.askedQ = {};
+      if(!s.loc) s.loc = "outside";
       return s;
     }catch(e){ return defaultState(); }
   }
@@ -747,11 +1056,88 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     return true;
   }
 
+  /* ── 역할(페르소나) ───────────────────── */
+  function renderGate(){
+    var box = $("#pcards"); box.innerHTML = "";
+    PERSONAS.forEach(function(p, i){
+      var b = el('<button type="button" class="pcard" data-p="' + p.id + '" aria-pressed="false">' +
+        '<span class="mark"></span>' +
+        '<span class="ptop"><span class="pno">0' + (i + 1) + '</span><span class="pn">' + p.name + '<span>' + p.sub + '</span></span></span>' +
+        '<span class="pd">' + p.desc + '</span>' +
+        '<span class="pk"><b>특전</b><span>' + p.perk + '</span></span>' +
+      '</button>');
+      b.addEventListener("click", function(){
+        pendingPersona = p.id;
+        $$(".pcard", box).forEach(function(n){ n.classList.remove("sel"); n.setAttribute("aria-pressed", "false"); });
+        b.classList.add("sel"); b.setAttribute("aria-pressed", "true");
+        var g = $("#gateStart");
+        g.disabled = false;
+        g.textContent = p.name + " 역할로 수사 시작";
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function openGate(){
+    renderGate();
+    pendingPersona = state.persona;
+    var g = $("#gateStart");
+    if(pendingPersona){
+      var b = $('.pcard[data-p="' + pendingPersona + '"]');
+      if(b){ b.classList.add("sel"); b.setAttribute("aria-pressed", "true"); }
+      var pp = curP();
+      g.disabled = false;
+      g.textContent = (pp ? pp.name + " 역할을 바꿔 시작" : "수사 시작");
+    } else {
+      g.disabled = true;
+      g.textContent = "역할을 먼저 선택하세요";
+    }
+    $("#gate").classList.add("on");
+    document.body.style.overflow = "hidden";
+    $("#gate").scrollTop = 0;
+  }
+
+  function applyPersona(id){
+    var p = PERSONAS.filter(function(x){ return x.id === id; })[0];
+    if(!p) return;
+    var isNew = (state.persona !== id);
+    state.persona = id;
+    if(!state.clues[p.bonus]){
+      state.clues[p.bonus] = true;
+      var c = clueById(p.bonus);
+      if(c) addNote("clue-" + c.id, "clue", c.name + " · 특전 단서", c.memo);
+    }
+    addNote("secret-" + p.id, "secret", "비밀 메모 · " + p.name, p.secret);
+    save(); updateHud(); renderAll();
+    $("#gate").classList.remove("on");
+    document.body.style.overflow = "";
+    if(state.tab === "brief" || !state.tab) setTab("brief");
+    toast("역할 · " + p.name + (isNew ? " · 특전 단서 1개 확보" : ""));
+  }
+
+  function renderRoleBox(){
+    var box = $("#roleBox"); if(!box) return;
+    var p = curP();
+    if(!p){ box.innerHTML = ""; return; }
+    box.innerHTML =
+      '<div class="rolebar"><div>' +
+        '<div class="rk">YOUR ROLE</div>' +
+        '<div class="rn">' + p.name + '</div>' +
+        '<div class="rs">' + p.sub + ' · 특전 단서: ' + clueName(p.bonus) + '</div>' +
+      '</div><button class="rbtn" type="button" id="roleChange">역할 바꾸기</button></div>' +
+      '<div class="secretcard"><div class="sl">SECRET MEMO · ' + p.name + '</div><p>' + p.secret + '</p></div>';
+    var b = $("#roleChange");
+    if(b) b.addEventListener("click", openGate);
+  }
+
   /* ── HUD & 탭 ─────────────────────────── */
   function updateHud(){
     $("#hudClues").textContent = clueCount();
     $("#hudLies").textContent = brokenCount();
     $("#noteCount").textContent = noteCount();
+    var rp = curP();
+    var hr = $("#hudRole");
+    if(hr) hr.innerHTML = "역할 <b>" + (rp ? rp.name : "—") + "</b>";
     var tabs = { clues: clueCount()>0, suspects: brokenCount()>0, final: state.solved };
     $$(".tab").forEach(function(b){
       var k = b.getAttribute("data-tab");
@@ -759,6 +1145,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     });
   }
   function setTab(name, opts){
+    if(!state.persona && name !== "brief"){ openGate(); return; }
     state.tab = name; save();
     $$(".tab").forEach(function(b){
       var on = b.getAttribute("data-tab") === name;
@@ -769,10 +1156,10 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
       p.classList.toggle("on", on);
       if(on) p.removeAttribute("hidden"); else p.setAttribute("hidden","");
     });
-    if(name === "clues") renderClues();
+    if(name === "clues") renderScene();
     if(name === "suspects") renderSuspects();
     if(name === "final") renderFinal();
-    if(name === "brief") renderResume();
+    if(name === "brief"){ renderResume(); renderRoleBox(); }
     if(!opts || !opts.noScroll){
       var y = $(".tabs").getBoundingClientRect().top + window.pageYOffset;
       if(window.pageYOffset > y + 4) window.scrollTo({ top:y, behavior:"smooth" });
@@ -799,42 +1186,79 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
       return;
     }
     box.innerHTML =
-      '<div class="resume"><span>진행 중인 수첩이 있습니다 · 단서 <b>' + clueCount() + '/6</b> · 모순 <b>' + brokenCount() + '/4</b></span>' +
+      '<div class="resume"><span>진행 중인 수첩이 있습니다 · 단서 <b>' + clueCount() + '/' + CLUES.length + '</b> · 모순 <b>' + brokenCount() + '/4</b></span>' +
       '<button class="btn ghost sm" type="button" id="resumeGo">이어하기</button></div>';
     var go = $("#resumeGo");
     if(go) go.addEventListener("click", function(){ setTab("clues"); });
   }
 
-  /* ── 현장 단서 ────────────────────────── */
-  function renderClues(){
-    var grid = $("#clueGrid"); grid.innerHTML = "";
-    CLUES.forEach(function(c){
-      var done = !!state.clues[c.id];
-      var card = el(
-        '<button type="button" class="clue' + (done ? ' done' : '') + '" data-clue="' + c.id + '" aria-label="' + c.name + ' 조사">' +
-          '<span class="cno">' + c.no + '</span>' +
-          '<span class="ico">' + ICONS[c.icon] + '</span>' +
-          '<span class="cname">' + c.name + '</span>' +
-          '<span class="ctag">' + c.tag + '</span>' +
-          '<span class="lead">' + c.lead + '</span>' +
-          '<span class="state"><span class="sq"></span>' + (done ? "조사 완료" : "미조사") + '</span>' +
-        '</button>'
-      );
-      card.addEventListener("click", function(){ openClue(c.id); });
-      grid.appendChild(card);
+  /* ── 현장 사진 수색 ────────────────────── */
+  function clueById(id){ return CLUES.filter(function(c){ return c.id === id; })[0]; }
+  function clueName(id){ var c = clueById(id); return c ? c.name : ""; }
+  function curP(){ return PERSONAS.filter(function(p){ return p.id === state.persona; })[0] || null; }
+
+  function renderScene(){
+    var locId = state.loc || "outside";
+    var tabsBox = $("#locTabs"); tabsBox.innerHTML = "";
+    LOCATIONS.forEach(function(l){
+      var sp = HOTSPOTS.filter(function(h){ return h.loc === l.id; });
+      var got = sp.filter(function(h){ return !!state.clues[h.clue]; }).length;
+      var sel = (l.id === locId);
+      var b = el('<button type="button" class="loctab" role="tab" aria-selected="' + (sel ? "true" : "false") + '" data-loc="' + l.id + '">' +
+        '<b>' + l.name + '</b><span class="lc">' + got + '/' + sp.length + '</span></button>');
+      b.addEventListener("click", function(){ state.loc = l.id; save(); renderScene(); });
+      tabsBox.appendChild(b);
     });
-    var pct = Math.round(clueCount() / CLUES.length * 100);
-    $("#clueProgressText").textContent = clueCount() + " / " + CLUES.length + " 조사";
-    $("#clueBar").style.width = pct + "%";
+
+    var loc = LOCATIONS.filter(function(x){ return x.id === locId; })[0] || LOCATIONS[0];
+    var spots = HOTSPOTS.filter(function(h){ return h.loc === loc.id; });
+    var got = spots.filter(function(h){ return !!state.clues[h.clue]; }).length;
+
+    var img = $("#sceneImg");
+    if(img.getAttribute("src") !== loc.img){
+      img.setAttribute("src", loc.img);
+      img.setAttribute("alt", loc.alt);
+    }
+    $("#sceneCap").innerHTML = '<span><b>' + loc.name + '</b> · ' + loc.sub + '</span>' +
+      '<span class="sp">이 장소 ' + got + '/' + spots.length + '</span>';
+
+    var hs = $("#hotspots"); hs.innerHTML = "";
+    HOTSPOTS.forEach(function(h, i){
+      if(h.loc !== loc.id) return;
+      var done = !!state.clues[h.clue];
+      var b = el('<button type="button" class="hotspot' + (done ? " done" : "") + '" style="left:' + h.x + "%;top:" + h.y + '%" data-spot="' + h.clue + '" aria-label="' + h.label + ' 단서">' +
+        '<span>' + (i + 1) + '</span><span class="hlabel">' + h.label + '</span></button>');
+      b.addEventListener("click", function(){ openClue(h.clue); });
+      hs.appendChild(b);
+    });
+
+    var total = clueCount();
+    $("#clueProgressText").textContent = total + " / " + CLUES.length + " 수색";
+    $("#clueBar").style.width = Math.round(total / CLUES.length * 100) + "%";
+
+    var bar = $("#foundBar");
+    var found = CLUES.filter(function(c){ return !!state.clues[c.id]; });
+    var h = '<div class="fh">FOUND · ' + total + '/' + CLUES.length + '</div>';
+    if(!found.length){
+      h += '<p class="fnone">아직 찾은 단서가 없습니다. 사진 위의 표식을 누르면 단서 카드가 열립니다.</p>';
+    } else {
+      h += '<div class="foundchips">' + found.map(function(c){
+        return '<button type="button" class="fchip" data-fc="' + c.id + '"><span class="fno">' + c.no + '</span>' + c.name + '</button>';
+      }).join("") + '</div>';
+    }
+    bar.innerHTML = h;
+    $$("[data-fc]", bar).forEach(function(b){
+      b.addEventListener("click", function(){ openClue(b.getAttribute("data-fc")); });
+    });
   }
 
   function openClue(id){
-    var c = CLUES.filter(function(x){ return x.id === id; })[0];
+    var c = clueById(id);
     if(!c) return;
     var isNew = !state.clues[id];
     state.clues[id] = true;
     var added = addNote("clue-" + id, "clue", c.name, c.memo);
-    save(); updateHud(); renderClues();
+    save(); updateHud(); renderScene();
     var facts = c.facts.map(function(f){ return '<p class="fact">' + f + '</p>'; }).join("");
     openSheet(
       '<div class="sheethead">' +
@@ -849,16 +1273,22 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
       '<div class="foot"><span class="saved">' + (added ? "수첩에 기록되었습니다" : "이미 수첩에 있습니다") + '</span>' +
         '<button class="btn" type="button" data-close>확인</button></div>'
     );
-    if(isNew) updateHud();
+    if(isNew){
+      updateHud();
+      toast("단서 " + clueCount() + "/" + CLUES.length + " · " + c.name);
+    }
   }
 
   /* ── 심문 ─────────────────────────────── */
   function renderSuspects(){
+    var p = curP();
     var box = $("#suspectList"); box.innerHTML = "";
     SUSPECTS.forEach(function(s){
       var br = state.breaks[s.id] || 0;
       var asked = !!state.asked[s.id];
       var open = openSid === s.id;
+      var voice = (p && s.voice && s.voice[p.id]) ? s.voice[p.id] : "";
+      var claim = br > 0 ? s.after : ((s.claimBy && p && s.claimBy[p.id]) || s.claim);
       var card = el(
         '<article class="suspect' + (open ? ' open' : '') + '" data-sid="' + s.id + '">' +
           '<button class="shead" type="button" aria-expanded="' + (open ? "true" : "false") + '" data-toggle="' + s.id + '">' +
@@ -871,12 +1301,17 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
           '<div class="sbody">' +
             (asked
               ? '<div class="quote"><div class="qlabel">알리바이 · 22:00 – 23:30</div>' +
-                (br > 0 ? s.after + '<span class="after">진술이 갱신되었습니다.</span>' : s.claim) +
+                (voice ? '<div class="voice">' + voice + '</div>' : '') +
+                claim +
+                (br > 0 ? '<span class="after">진술이 갱신되었습니다.</span>' : '') +
                 '</div>' +
+                '<div class="preslabel">질문</div>' +
+                '<div class="qbtns" data-q="' + s.id + '"></div>' +
                 '<div class="preslabel">단서 제시</div>' +
                 '<div class="chips" data-chips="' + s.id + '"></div>' +
                 '<div class="answer" data-answer="' + s.id + '" aria-live="polite"></div>'
               : '<div class="askbox"><p>“22시부터 23시 30분까지, 어디에 있었습니까?”<br>알리바이를 먼저 물어보세요.</p>' +
+                (voice ? '<p style="color:#c9a45c;font-family:var(--serif);font-size:13px">' + voice + '</p>' : '') +
                 '<button class="btn" type="button" data-ask="' + s.id + '">알리바이 묻기</button></div>') +
           '</div>' +
         '</article>'
@@ -893,12 +1328,37 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
         var card = $('.suspect[data-sid="' + s.id + '"]');
         if(card && card.scrollIntoView) setTimeout(function(){ card.scrollIntoView({behavior:"smooth",block:"nearest"}); }, 40);
       });
+
+      var qb = $('[data-q="' + s.id + '"]');
+      if(qb){
+        var list = (s.asks || []).slice();
+        if(p) list.push({ q: p.q, a: (s.pa && s.pa[p.id]) || "…그건 말씀드리기 어렵습니다.", persona: true });
+        list.forEach(function(item, i){
+          var qid = item.persona ? "pa" : ("q" + i);
+          var on = !!(state.askedQ[s.id] && state.askedQ[s.id][qid]);
+          var b = el('<button type="button" class="qbtn" aria-expanded="' + (on ? "true" : "false") + '" data-qid="' + qid + '">' +
+            '<span class="qi">' + (item.persona ? p.name : "Q" + (i + 1)) + '</span>' +
+            '<span class="qq">' + item.q + '</span>' +
+            (on ? '' : '<span class="qx">듣기</span>') +
+          '</button>');
+          b.addEventListener("click", function(){
+            state.askedQ[s.id] = state.askedQ[s.id] || {};
+            state.askedQ[s.id][qid] = !state.askedQ[s.id][qid];
+            save(); renderSuspects();
+            var card = $('.suspect[data-sid="' + s.id + '"]');
+            if(card && card.scrollIntoView) setTimeout(function(){ card.scrollIntoView({behavior:"smooth",block:"nearest"}); }, 40);
+          });
+          qb.appendChild(b);
+          if(on) qb.appendChild(el('<div class="qa">“' + item.a + '”</div>'));
+        });
+      }
+
       var chips = $('[data-chips="' + s.id + '"]');
       if(!chips) return;
       CLUES.forEach(function(c){
         var locked = !state.clues[c.id];
         var b = el('<button type="button" class="chip"' + (locked ? ' disabled aria-disabled="true"' : '') + ' data-present="' + s.id + '" data-clue="' + c.id + '">' +
-          '<span class="cidot"></span>' + c.name + (locked ? '<span class="lock">· 조사 전</span>' : '') + '</button>');
+          '<span class="cidot"></span>' + c.name + (locked ? '<span class="lock">· 미수색</span>' : '') + '</button>');
         if(!locked){
           b.addEventListener("click", function(){ present(s.id, c.id); });
         }
@@ -975,7 +1435,8 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
       return;
     }
 
-    var text = (s.deflects && s.deflects[clueId]) ? s.deflects[clueId] : "그건 제 이야기와 상관없습니다.";
+    var text = (s.deflects && s.deflects[clueId]) ? s.deflects[clueId] :
+      ((DEFLECT_EXTRA[sid] && DEFLECT_EXTRA[sid][clueId]) ? DEFLECT_EXTRA[sid][clueId] : "그건 제 이야기와 상관없습니다.");
     if(br > 0 && s.breakClue === clueId) text = "그건 이미 말씀드렸잖아요. 더 할 말이 없습니다.";
     lastDeflect = { sid:sid, clueId:clueId, text:text };
     renderAnswer(sid);
@@ -986,12 +1447,13 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
   /* ── 수첩 ─────────────────────────────── */
   function openNotebook(){
     var groups = [
+      { key:"secret", label:"비밀 메모 · 역할" },
       { key:"clue", label:"현장 기록" },
       { key:"testimony", label:"심문 기록" }
     ];
     var html = '<div class="sheethead">' +
       '<span class="ico">' + ICONS.clock + '</span>' +
-      '<div class="st"><div class="sk">DETECTIVE NOTE</div><h3 id="sheetTitle">수첩</h3><div class="stag">단서 ' + clueCount() + '/6 · 모순 ' + brokenCount() + '/4</div></div>' +
+      '<div class="st"><div class="sk">DETECTIVE NOTE</div><h3 id="sheetTitle">수첩</h3><div class="stag">단서 ' + clueCount() + '/' + CLUES.length + ' · 모순 ' + brokenCount() + '/4</div></div>' +
       '<button class="closex" type="button" aria-label="닫기" data-close>×</button></div>' +
       '<div class="sheetbody">';
     if(state.notes.length === 0){
@@ -1006,12 +1468,15 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
         });
       });
     }
-    html += '</div><div class="foot" style="padding:12px 18px 0">' +
+    html += '</div><div class="foot" style="padding:12px 18px 0;gap:6px">' +
+      '<button class="btn ghost" type="button" data-role>역할 바꾸기</button>' +
       '<button class="btn ghost" type="button" data-reset>처음부터 다시</button>' +
       '<button class="btn" type="button" data-close>닫기</button></div>';
     openSheet(html);
     var rb = $("[data-reset]");
     if(rb) rb.addEventListener("click", confirmReset);
+    var rl = $("[data-role]");
+    if(rl) rl.addEventListener("click", function(){ closeSheet(); openGate(); });
   }
 
   function confirmReset(){
@@ -1026,7 +1491,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     if(b) b.addEventListener("click", function(){
       try{ localStorage.removeItem(KEY); }catch(e){}
       state = defaultState(); picks = { culprit:null, tricks:[] }; openSid = null; lastDeflect = null;
-      save(); updateHud(); renderAll(); closeSheet(); setTab("brief", { noScroll:true });
+      save(); updateHud(); renderAll(); closeSheet(); openGate();
       toast("수첩을 새로 폈습니다");
     });
   }
@@ -1071,8 +1536,9 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
 
     var h = '<h2><span class="num">DEDUCTION</span> 최종 추리</h2>' +
       '<p class="lede">범인 한 명과, 사건을 푼 결정적 트릭 두 가지를 고르세요.</p>' +
+      '<p class="asrole">당신은 <b>' + (curP() ? curP().name : "—") + '</b>으로 이 사건을 풀고 있습니다</p>' +
       '<div class="checkline">' +
-        '<span class="pill' + (clueCount()===6?" on":"") + '">단서 <b>' + clueCount() + '</b>/6</span>' +
+        '<span class="pill' + (clueCount()===CLUES.length?" on":"") + '">단서 <b>' + clueCount() + '</b>/' + CLUES.length + '</span>' +
         '<span class="pill' + (brokenCount()===4?" on":"") + '">모순 <b>' + brokenCount() + '</b>/4</span>' +
         '<span class="pill">제출 <b>' + state.attempts + '</b>회</span>' +
       '</div>' +
@@ -1172,9 +1638,10 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
 
   function gradeFor(){
     var c = clueCount(), b = brokenCount();
-    if(state.attempts === 1 && c === 6 && b >= 4) return "S";
-    if(state.attempts <= 2 && c >= 5 && b >= 3) return "A";
-    return "B";
+    if(state.attempts === 1 && c >= 9 && b >= 3) return "S";
+    if(state.attempts <= 2 && c >= 7 && b >= 3) return "A";
+    if(state.attempts <= 4 || c >= 6) return "B";
+    return "C";
   }
 
   function renderResult(root){
@@ -1182,21 +1649,23 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     var desc = {
       S:"단서 여섯 개와 네 개의 거짓말을 모두 꿰뚫고, 단번에 진범을 지목했습니다. 탐정의 눈입니다.",
       A:"사건의 구조를 정확히 읽었습니다. 몇 개의 실마리는 끝까지 남겨 두었지만, 진실에는 닿았습니다.",
-      B:"진범과 트릭을 맞혔습니다. 다만 수첩에 남기지 못한 사실이 있습니다. 다시 플레이하면 더 높은 등급이 열립니다."
-    }[g];
+      B:"진범과 트릭을 맞혔습니다. 다만 수첩에 남기지 못한 사실이 있습니다. 다시 플레이하면 더 높은 등급이 열립니다.",
+      C:"끝까지 밀어붙여 사건은 닫았습니다. 단서와 심문을 더 모으면 훨씬 정확한 추리가 됩니다."
+    }[g] || "";
     var h = '<div class="verdict">' +
       '<div class="vlabel">CASE CLOSED</div>' +
       '<div class="grade">' + g + '</div>' +
       '<div class="vtitle">사건 해결 — 서지안, 원고의 이름</div>' +
       '<p class="vdesc">' + desc + '</p>' +
       '<div class="stats">' +
-        '<div class="stat"><b>' + clueCount() + '/6</b><span>현장 단서</span></div>' +
+        '<div class="stat"><b>' + clueCount() + '/' + CLUES.length + '</b><span>현장 단서</span></div>' +
         '<div class="stat"><b>' + brokenCount() + '/4</b><span>깨뜨린 모순</span></div>' +
         '<div class="stat"><b>' + state.attempts + '</b><span>추리 제출</span></div>' +
       '</div>' +
     '</div>';
+    h += '<p class="asrole">당신은 <b>' + (curP() ? curP().name : "—") + '</b>으로 이 사건을 풀었습니다 · 특전 단서 ' + (curP() ? clueName(curP().bonus) : "—") + '</p>';
 
-    h += '<p style="font-size:11.5px;color:var(--muted);margin:0 0 14px;text-align:center">등급 기준 — S: 단서 6개·모순 4개·단번에 지목 / A: 단서 5개 이상·모순 3개 이상·2회 이내 / B: 그 외 정답</p>';
+    h += '<p style="font-size:11.5px;color:var(--muted);margin:0 0 14px;text-align:center">등급 기준 — S: 단서 9개 이상·모순 3개 이상·단번에 지목 / A: 단서 7개 이상·2회 이내 / B: 4회 이내 정답 / C: 그 외 정답</p>';
 
     h += '<details class="rep" open><summary>진실의 타임라인</summary><div class="repbody">' +
       '<ul class="tl">' +
@@ -1241,8 +1710,12 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
 
     h += '<div class="tease"><div class="tno">NEXT CASE</div><h4>2화 · 사라진 7번째 손님</h4><p>3월, 서해의 등대 민박. 방은 여섯 개인데, 아침 식탁에는 일곱 번째 그릇이 놓여 있었다.</p></div>';
 
+    h += '<a class="storecard" href="https://litt.ly/savejeongpick" target="_blank" rel="noopener">' +
+      '<span><b>이 사건이 재미있었다면 — 세픽기획 스토어</b><span>2027 만다라트 · 디지털 템플릿 · 무료 도구 모음</span></span>' +
+      '<span class="arw" aria-hidden="true">→</span></a>';
+
     h += '<div class="result-actions">' +
-      '<button class="btn" type="button" id="shareBtn">결과 복사하기</button>' +
+      '<button class="btn" type="button" id="shareBtn">결과 공유하기</button>' +
       '<button class="btn ghost" type="button" id="noteBtn">수첩 다시 보기</button>' +
     '</div>';
 
@@ -1253,8 +1726,12 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
 
     var sh = $("#shareBtn");
     if(sh) sh.addEventListener("click", function(){
-      var txt = "「눈 내린 청운산장 — 23시 10분의 잠긴 서재」 추리 등급 " + g + " · 단서 " + clueCount() + "/6 · 모순 " + brokenCount() + "/4\n" +
+      var txt = "「눈 내린 청운산장 — 23시 10분의 잠긴 서재」 추리 등급 " + g + " · " + (curP() ? curP().name : "수사") + " · 단서 " + clueCount() + "/" + CLUES.length + " · 모순 " + brokenCount() + "/4\n" +
         "https://savejeongpick-boop.github.io/content-studio/mystery-ep1/";
+      if(navigator.share){
+        navigator.share({ title:"눈 내린 청운산장 — 추리 결과", text: txt }).catch(function(){});
+        return;
+      }
       if(navigator.clipboard && navigator.clipboard.writeText){
         navigator.clipboard.writeText(txt).then(function(){ toast("결과를 복사했습니다"); }, function(){ toast("복사할 수 없습니다"); });
       } else {
@@ -1265,7 +1742,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
 
   /* ── 초기화 ───────────────────────────── */
   function renderAll(){
-    renderPeople(); renderResume(); renderClues(); renderSuspects(); renderFinal(); updateHud();
+    renderPeople(); renderResume(); renderRoleBox(); renderScene(); renderSuspects(); renderFinal(); updateHud();
   }
 
   function initSnow(){
@@ -1290,6 +1767,9 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;colo
     b.addEventListener("click", function(){ setTab(b.getAttribute("data-tab")); });
   });
   $("#notebookBtn").addEventListener("click", openNotebook);
+  $("#gateStart").addEventListener("click", function(){ if(pendingPersona) applyPersona(pendingPersona); });
+  renderGate();
+  if(!state.persona) openGate();
   $("#startBtn").addEventListener("click", function(){ setTab("clues"); });
   var top = $("#topLink");
   if(top) top.addEventListener("click", function(e){ e.preventDefault(); window.scrollTo({top:0,behavior:"smooth"}); });
