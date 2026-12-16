@@ -680,6 +680,7 @@ var STR = {
     shareSave:'카드 이미지 저장', shareGo:'공유하기', shareCopy:'문구 복사', shareCopied:'공유 문구를 복사했어요',
     retry:'다시 도전', toFree:'자유 여행으로',
     shareText:'나 {day}일 만에 88일 세계일주 성공! {cont}개 대륙 · 도장 {n}개 · {score}점 — 세계여행 라이브',
+    scoreBreak:'여행 점수 {base} + 남은 일수 {days} + 대륙 {cont} = {total}점',
     shareTextFail:'88일 세계일주 도전 중 — {day}일째, {cont}/6 대륙. 너도 해볼래? 세계여행 라이브',
     ctaTools:'여행 준비 무료 도구 보기', ctaStore:'세픽기획 스토어', bestLabel:'최고 기록',
     packHintRain:'비 가능', packHintDry:'강수 없음', packHintCold:'한파', packHintMild:'온화', packHintSun:'햇빛', packHintNight:'밤 도착', packHintTz:'시차 {n}h', packHintTzLow:'시차 적음',
@@ -733,6 +734,7 @@ var STR = {
     shareSave:'Save card image', shareGo:'Share', shareCopy:'Copy text', shareCopied:'Share text copied',
     retry:'Try again', toFree:'Free travel',
     shareText:'I made it around the world in {day} days! {cont} continents · {n} stamps · {score} pts — World Trip Live',
+    scoreBreak:'Travel {base} + days left {days} + continents {cont} = {total} pts',
     shareTextFail:'88-day round-the-world attempt — day {day}, {cont}/6 continents. Want a go? World Trip Live',
     ctaTools:'Free trip-prep tools', ctaStore:'Sepik Planning store', bestLabel:'Best run',
     packHintRain:'Rain likely', packHintDry:'Dry', packHintCold:'Cold', packHintMild:'Mild', packHintSun:'Sunny', packHintNight:'Night arrival', packHintTz:'Jet lag {n}h', packHintTzLow:'Little jet lag',
@@ -1892,11 +1894,17 @@ function chEnd(ok, reason){
     ok:!!ok, reason:reason || '', day:ch.day, left:left, conts:conts,
     stamps:Object.keys(S.stamps).length, km:Math.round(ch.km || 0),
     cond:Math.max(0, Math.round(ch.cond)),
+    base:gain,
     score:gain + (ok ? left * 8 + conts * 20 : 0),
     grade:ok ? (ch.day <= 50 ? 'S' : ch.day <= 70 ? 'A' : ch.day <= 88 ? 'B' : 'C') : '',
     at:Date.now()
   };
   ch.result = res;
+  if(ok && !S.stamps.seoul){
+    var sw = S.wx.seoul || {};
+    S.stamps.seoul = { at:Date.now(), temp:sw.temp, code:sw.code, gain:20, jet:0 };
+    S.score += 20;
+  }
   if(ok && (!S.best || !S.best.ok || res.day < S.best.day)) S.best = res;
   pushLog({ t:ok ? 'chdone' : 'chfail', at:Date.now(), day:res.day, reason:res.reason, conts:conts });
   UI.view = 'result';
@@ -1997,6 +2005,10 @@ function viewResult(){
     '<div class="resstat"><div class="k">' + t('chStatCond') + '</div><div class="v">' + r.cond + '</div></div>' +
     '<div class="resstat"><div class="k">' + t('chStatLeft') + '</div><div class="v">' + r.left + t('dayShort') + '</div></div>' +
   '</div>';
+  var baseScore = r.base != null ? r.base : Math.max(0, r.score - r.left * 8 - r.conts * 20);
+  html += '<div class="bestnote" style="margin-top:8px">' + t('scoreBreak', {
+    base:baseScore, days:r.left * 8, cont:r.conts * 20, total:r.score
+  }) + '</div>';
   html += '<div class="share-wrap"><canvas id="shareCv" width="1080" height="1350" aria-label="공유 카드"></canvas></div>';
   html += '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="savecard" type="button">💾 ' + t('shareSave') + '</button>' +
     '<button class="btn primary" data-act="sharecard" type="button">📤 ' + t('shareGo') + '</button></div>';
