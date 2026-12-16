@@ -72,7 +72,7 @@ h1{font-family:var(--serif);font-size:clamp(26px,7.2vw,36px);line-height:1.28;ma
   text-shadow:0 2px 24px rgba(0,0,0,.55)}
 .sub{font-family:var(--serif);font-size:clamp(14px,4vw,18px);color:var(--paper2);margin:8px 0 0}
 .sub .dash{color:var(--brass)}
-.tagline{font-size:11.5px;color:var(--muted);margin:12px 0 0}
+.tagline{font-size:11.5px;color:var(--muted);margin:12px 0 0;word-break:keep-all}
 .hud{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;margin:14px 0 0;font-size:11.5px;color:var(--paper2)}
 .hud-item{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(10,18,32,.6)}
 .hud-item b{color:var(--brass);font-weight:700;font-variant-numeric:tabular-nums}
@@ -247,8 +247,8 @@ h2 .num{font-family:var(--sans);font-size:10.5px;color:var(--brass);letter-spaci
 .memocard{margin:14px 0 4px;background:#141a13;color:#f1e6cf;border-radius:11px;padding:12px 13px;border:1px solid #c9a45c66}
 .memocard .ml{font-size:9.5px;letter-spacing:.2em;color:#d8b977;font-weight:700;margin-bottom:4px}
 .memocard p{margin:0;font-family:var(--serif);font-size:13px;line-height:1.75}
-.sheet .foot{padding:11px 16px 0;display:flex;gap:7px;align-items:center;justify-content:space-between;flex-wrap:wrap;
-  position:sticky;bottom:0;background:linear-gradient(180deg,rgba(232,217,189,0),#e8d9bd 40%)}
+.sheet .foot{padding:11px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:7px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  position:sticky;bottom:0;background:#e8d9bd;border-top:1px solid rgba(90,70,35,.18);box-shadow:0 -6px 14px rgba(90,70,35,.14);z-index:2}
 .sheet .saved{font-size:10.5px;color:#7c6a4c}
 .sheet .btn{width:auto;padding:9px 13px;font-size:12px;border-radius:9px}
 .noteitem{border-bottom:1px solid rgba(90,70,35,.12);padding:9px 0}
@@ -514,6 +514,8 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding:20px 0 38px;colo
     background:linear-gradient(180deg,rgba(247,238,218,.86),#f7eeda 42%);border-top:1px solid rgba(90,70,35,.22)}
   .sheet .evbar .pinbtn{flex:1;justify-content:center;min-height:44px;font-size:13px;font-weight:700}
   .sheet .evbar .evstat{flex:1 0 100%;text-align:center;order:3;font-size:10.5px;margin-top:2px}
+  /* 모바일에서는 자료 카드의 ‘채택/제외’ 바가 하단 고정을 맡고, 일반 풋터는 흔름에 둔다 */
+  .sheet .foot{position:static;background:none;border-top:0;box-shadow:none;padding-bottom:6px}
   /* 찾은 자료 제시 칩: 한 줄 가로 스크롤 */
   .chips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:2px 0 7px;scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity}
   .chips::-webkit-scrollbar{display:none}
