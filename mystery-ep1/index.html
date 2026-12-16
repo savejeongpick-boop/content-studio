@@ -190,6 +190,7 @@ h2 .num{font-family:var(--sans);font-size:10.5px;color:var(--brass);letter-spaci
   font-size:9px;line-height:1.5;font-weight:600;letter-spacing:.01em;padding:0 5px;
   color:#eef3fb;background:rgba(8,13,22,.62);border:1px solid rgba(233,240,251,.16);border-radius:999px}
 .ntag.wit{background:rgba(10,26,42,.76);border-color:rgba(159,192,228,.46);color:#e5f0fc}
+.ntag.me{background:rgba(201,164,92,.92);border-color:rgba(201,164,92,.92);color:#1a1408}
 .bub.voice{background:#eef4fb;border-color:#33455f;color:#22303f}
 .bub.voice::after{border-top-color:#33455f}
 .witrow{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;margin-bottom:7px;
@@ -2341,11 +2342,11 @@ function buildOverlay(){
     box.appendChild(d);
   });
   chars.forEach(function(c){
-    if(!c.isPlayer){
-      var t=document.createElement("div");
-      t.className="ntag"+(c.kind==="witness"?" wit":""); t.textContent=c.name; t.style.display="none";
-      box.appendChild(t); tagEls[c.id]=t;
-    }
+    var t=document.createElement("div");
+    t.className="ntag"+(c.isPlayer?" me":(c.kind==="witness"?" wit":""));
+    t.textContent=c.isPlayer?(c.name+" · 나"):c.name;
+    t.style.display="none";
+    box.appendChild(t); tagEls[c.id]=t;
     var d=document.createElement("div");
     d.className="bub"; d.style.display="none";
     box.appendChild(d); bubEls[c.id]=d;
@@ -2361,7 +2362,7 @@ function updateBubbles(){
     if(el){
       if(!show){ el.style.display="none"; }
       else {
-        var p=P(c.x,c.y,26);
+        var p=P(c.x,c.y,40);
         el.style.display="block";
         el.style.left=(p.x/MW*100)+"%";
         el.style.top=(p.y/MH*100)+"%";
@@ -2370,13 +2371,10 @@ function updateBubbles(){
       }
     }
     if(tg){
-      if(show){ tg.style.display="none"; }
-      else {
-        var q=P(c.x,c.y,27);
-        tg.style.display="block";
-        tg.style.left=(q.x/MW*100)+"%";
-        tg.style.top=(q.y/MH*100)+"%";
-      }
+      var q=P(c.x,c.y,27);
+      tg.style.display="block";
+      tg.style.left=(q.x/MW*100)+"%";
+      tg.style.top=(q.y/MH*100)+"%";
     }
   });
 }
