@@ -1,0 +1,45 @@
+{
+  "minGapHours": 6,
+  "items": [
+    {
+      "id": "ep06_pudding_v3",
+      "file": "ep06_pudding_v3_clip.mp4",
+      "title": "달콤한 푸딩, 원래는 고기 넣은 소시지였다고?",
+      "description": "영국 푸딩의 어원은 라틴어 '보텔루스(소시지)'. 달콤한 디저트인 줄 알았는데 시작은 완전히 달랐습니다.\n\nBGM: Upbeat loop by mistermender (CC0 1.0, Freesound #512340)\n이미지: Wikimedia Commons CC0/CC/PD",
+      "hashtags": ["#음식유래", "#푸딩", "#아는맛", "#음식이야기", "#짧은지식"],
+      "aiGenerated": true
+    },
+    {
+      "id": "ep07_marshmallow_v3",
+      "file": "ep07_marshmallow_v3_clip.mp4",
+      "title": "말랑한 마시멜로, 원래는 기침에 먹던 약이었다고?",
+      "description": "고대 이집트와 유럽에서 약초 뿌리 수액으로 만들던 목 치료용 사탕이 지금의 마시멜로가 됐습니다.\n\nBGM: Upbeat loop by mistermender (CC0 1.0, Freesound #512340)\n이미지: Wikimedia Commons CC0/CC/PD",
+      "hashtags": ["#음식유래", "#마시멜로", "#아는맛", "#음식이야기", "#짧은지식"],
+      "aiGenerated": true
+    },
+    {
+      "id": "ep08_tonkatsu_v3",
+      "file": "ep08_tonkatsu_v3_clip.mp4",
+      "title": "바삭한 돈까스, 원래는 송아지고기 버터구이였다고?",
+      "description": "1899년 도쿄 긴자 양식당 렌가테이가 송아지 대신 돼지고기를 딥프라잉해 팔며 오늘날 돈까스의 원형이 됐습니다.\n\nBGM: Upbeat loop by mistermender (CC0 1.0, Freesound #512340)\n이미지: Wikimedia Commons CC0/CC/PD",
+      "hashtags": ["#음식유래", "#돈까스", "#아는맛", "#음식이야기", "#짧은지식"],
+      "aiGenerated": true
+    },
+    {
+      "id": "ep09_freshcream_v3",
+      "file": "ep09_freshcream_v3_clip.mp4",
+      "title": "케이크 위 생크림, 집사가 만들었다는 이야기 들어보셨나요?",
+      "description": "17세기 프랑스 샹티이 성의 집사 프랑수아 바텔이 급하게 크림을 거품 내 만든 게 샹티이 크림 이야기의 시작입니다.\n\nBGM: Upbeat loop by mistermender (CC0 1.0, Freesound #512340)\n이미지: Wikimedia Commons CC0/CC/PD",
+      "hashtags": ["#음식유래", "#생크림", "#아는맛", "#음식이야기", "#짧은지식"],
+      "aiGenerated": true
+    },
+    {
+      "id": "ep10_jjajangmyeon_v3",
+      "file": "ep10_jjajangmyeon_v3_clip.mp4",
+      "title": "달콤한 짜장면, 원래는 짠 중국 된장 국수였다고?",
+      "description": "산둥성 자장몐이 인천 차이나타운에 건너와 춘장에 캐러멜이 더해지며 한국식 짜장면으로 바뀌었습니다.\n\nBGM: Upbeat loop by mistermender (CC0 1.0, Freesound #512340)\n이미지: Wikimedia Commons CC0/CC/PD",
+      "hashtags": ["#음식유래", "#짜장면", "#아는맛", "#음식이야기", "#짧은지식"],
+      "aiGenerated": true
+    }
+  ]
+}
