@@ -128,7 +128,7 @@
         "NV_03.png"
       ],
       "expected": {
-        "charsNoSpace": 1040,
+        "charsNoSpace": 1039,
         "quoteCount": 4,
         "imageCount": 3
       }

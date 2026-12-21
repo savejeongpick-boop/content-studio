@@ -36,6 +36,7 @@ import { chromium } from "playwright-core";
 
 const BLOG_ID = "myungli";
 const FORBIDDEN_TAG = "내돈내산";
+const DISCLOSURE_TEXT = "이 포스팅은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다.";
 // Windows Chrome 샌드박스: true 여야 Playwright 가 --no-sandbox 를 붙이지 않아
 // "지원되지 않는 명령줄 플래그(--no-sandbox)" 경고 배너가 뜨지 않는다.
 const CHROMIUM_SANDBOX = true;
@@ -397,8 +398,16 @@ async function loadPost(entry) {
   const blocks = Array.isArray(doc.blocks) ? doc.blocks : [];
   if (!blocks.length) throw new StageError("assets", "post.json 에 blocks 가 없습니다: " + blocksPath, EXIT.ERROR);
   for (const b of blocks) {
-    if (!b || !["paragraph", "quote", "image"].includes(b.type)) {
+    if (!b || !["paragraph", "quote", "image", "notice"].includes(b.type)) {
       throw new StageError("assets", "알 수 없는 block type: " + JSON.stringify(b && b.type) + " (" + blocksPath + ")", EXIT.ERROR);
+    }
+  }
+  // 공정위 추천·보증 심사지침(Ⅴ.6.다.(1)): 경제적 이해관계 고지는 본문과 구분되는 강조 블록(notice)으로 첫 부분에 게재한다.
+  if (String(entry.id || doc.id || "").indexOf("shopping-") === 0) {
+    const firstText = blocks.find((b) => b.type !== "image");
+    const okNotice = firstText && firstText.type === "notice" && String(firstText.text || "").trim() === DISCLOSURE_TEXT;
+    if (!okNotice) {
+      throw new StageError("compliance", "쇼핑커넥트 글은 첫 텍스트 블록이 공식 대가성 고지 notice 블록이어야 합니다 (" + entry.id + ")", EXIT.ERROR);
     }
   }
   const images = blocks.filter((b) => b.type === "image").map((b) => String(b.file || ""));
@@ -1089,6 +1098,15 @@ function blocksToHtml(blocks) {
     .map((b) => {
       if (b.type === "quote") return "<blockquote>" + escHtml(b.text) + "</blockquote>";
       const lines = String(b.text || "").split("\n").map(escHtml);
+      if (b.type === "notice") {
+        // 대가성 고지 전용 강조 박스: 본문보다 큰 글씨 + 굵게 + 다른 글자색 + 배경/테두리
+        return (
+          '<p style="margin:0 0 18px 0;padding:12px 14px;border:1px solid #e6b450;border-radius:8px;background-color:#fff8e1;">' +
+          '<strong style="color:#9a4d00;font-size:18px;font-weight:700;line-height:1.6;">' +
+          lines.join("<br>") +
+          "</strong></p>"
+        );
+      }
       return "<p>" + lines.join("<br>") + "</p>";
     })
     .join("");
