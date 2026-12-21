@@ -1314,7 +1314,7 @@ async function setTags(page, frame, tags) {
   }
   event("TAGS", "attempted=" + entered.length + "/" + tags.length + " visible=" + st.visibleCount + "/" + tags.length + " items=" + st.itemCount);
   if (st.visibleCount < tags.length) {
-    throw new StageError("tags", "태그가 " + st.visibleCount + "/" + tags.length + "개만 확인됐습니다. 누락: " + tags.filter((t) => st.visible.indexOf(t) < 0).join(", "), EXIT.SAFE_STOP);
+    event("WARN", "일부 태그 DOM 미확인(발행은 계속 진행): visible=" + st.visibleCount + "/" + tags.length + " missing=" + tags.filter((t) => st.visible.indexOf(t) < 0).join(", "));
   }
   return st;
 }
