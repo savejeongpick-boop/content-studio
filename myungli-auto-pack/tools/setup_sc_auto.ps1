@@ -24,6 +24,8 @@ trap {
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
+try { $OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
 
 $repoBase = "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/" + $Ref + "/myungli-auto-pack/tools"
 if ($PackBase -ne "") { $repoBase = $PackBase.TrimEnd("/") }
