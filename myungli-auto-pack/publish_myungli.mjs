@@ -521,6 +521,10 @@ async function launchBrowser() {
       if (ch) launchOpts.channel = ch;
       const context = await chromium.launchPersistentContext(PROFILE_DIR, launchOpts);
       context.setDefaultTimeout(T(15000));
+      // 클립보드 폴백(OS 클립보드 Ctrl+V)을 위해 권한 부여 (실패해도 치명적이지 않음)
+      try {
+        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      } catch (e) {}
       return { context: context, channel: ch || "bundled-chromium" };
     } catch (e) {
       lastErr = e;

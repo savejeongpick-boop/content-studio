@@ -2,7 +2,7 @@
 // myungli-publisher pack: copies post.json + images into <pack>/posts/<id>/ and updates <pack>/queue.json.
 //
 //   node tools/append_posts.mjs --pack <packDir> --src <postFolder> --id <post-id> --publish-after 2026-12-29T09:30:00+09:00
-//        [--min-gap 48] [--dry-run]
+//        [--min-gap 48] [--category "비즈니스·경제"] [--dry-run]
 //
 // <postFolder> must contain naver.md (same conventions as the warm-up posts) and the NV_*.png files.
 // Re-running with an existing --id replaces that queue entry in place (keeps published state untouched).
@@ -24,6 +24,7 @@ const srcDir = arg("src", "");
 const id = arg("id", "");
 const publishAfter = arg("publish-after", "");
 const minGap = Number(arg("min-gap", "48"));
+const categoryOverride = arg("category", "");
 
 const problems = [];
 if (!packDir) problems.push("--pack is required");
@@ -69,7 +70,7 @@ const destDir = path.join(packDir, "posts", id);
 const entry = {
   id: id,
   title: meta.title,
-  category: meta.category || "비즈니스·경제",
+  category: categoryOverride || meta.category || "비즈니스·경제",
   tags: meta.tags,
   publishAfter: publishAfter,
   minGapHours: Math.max(24, Math.round(minGap || 48)),
