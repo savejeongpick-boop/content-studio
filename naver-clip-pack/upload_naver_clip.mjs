@@ -201,10 +201,7 @@ async function main() {
     ]);
 
     if (!chooserRes || !chooserRes.chooser) {
-      const chooserP2 = typeof page.waitForFileChooser === "function"
-        ? page.waitForFileChooser().then((c) => ({ chooser: c })).catch((e) => ({ err: String(e) }))
-        : Promise.resolve({ err: "no-waitForFileChooser" });
-
+      // Reuse the existing pending chooserP (calling waitForFileChooser twice throws in ego-browser)
       const triggered = await page.evaluate(() => {
         const fi = document.querySelector('input[type="file"]');
         if (fi) { fi.click(); return "input-file"; }
@@ -218,8 +215,8 @@ async function main() {
 
       if (triggered) {
         chooserRes = await Promise.race([
-          chooserP2,
-          sleep(6000).then(() => ({ timeout: true })),
+          chooserP,
+          sleep(8000).then(() => ({ timeout: true })),
         ]);
       }
     }
