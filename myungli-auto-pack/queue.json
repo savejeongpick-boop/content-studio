@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "blogId": "myungli",
+  "timezone": "Asia/Seoul",
+  "defaults": {
+    "minGapHours": 48,
+    "minGapHardMinHours": 24
+  },
+  "generatedAt": "2026-12-21T01:13:34.978Z",
+  "note": "myungli 전용 자동 발행 큐. publishAfter(KST) 이후이면서 이전 발행 글과 minGapHours(하한 24h) 이상 간격일 때 하루 1편만 발행한다.",
+  "posts": [
+    {
+      "id": "warmup-01-2027-isa",
+      "title": "\"1월 1일 시행\" 2027 생산적금융 ISA, 그런데 아직 가입할 수 없는 이유",
+      "category": "비즈니스·경제",
+      "tags": [
+        "생산적금융ISA",
+        "2027세제개편안",
+        "ISA계좌",
+        "ISA비과세",
+        "청년형ISA",
+        "금융소득비과세",
+        "국내주식투자",
+        "직장인재테크",
+        "세제개편",
+        "비과세계좌"
+      ],
+      "publishAfter": "2026-12-22T09:30:00+09:00",
+      "minGapHours": 48,
+      "dir": "posts\\warmup-01-2027-isa",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1246,
+        "quoteCount": 4,
+        "imageCount": 3
+      }
+    },
+    {
+      "id": "warmup-02-minimum-wage",
+      "title": "\"월급 2,236,300원\" 2027년 최저임금 시간급 10,700원, 올해보다 380원 인상",
+      "category": "비즈니스·경제",
+      "tags": [
+        "2027최저임금",
+        "최저임금",
+        "최저시급",
+        "최저임금월환산액",
+        "209시간",
+        "주휴수당",
+        "최저임금계산",
+        "고용노동부고시",
+        "직장인월급",
+        "생활경제"
+      ],
+      "publishAfter": "2026-12-24T09:30:00+09:00",
+      "minGapHours": 48,
+      "dir": "posts\\warmup-02-minimum-wage",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1068,
+        "quoteCount": 4,
+        "imageCount": 3
+      }
+    },
+    {
+      "id": "warmup-03-freelancer-withholding",
+      "title": "\"3.3%에서 2.2%로\" 프리랜서 원천징수, 2027년 1월 지급분부터 달라져요",
+      "category": "비즈니스·경제",
+      "tags": [
+        "프리랜서원천징수",
+        "인적용역사업소득",
+        "원천징수세율",
+        "2.2퍼센트",
+        "3.3퍼센트",
+        "소득세법개정",
+        "부업세금",
+        "N잡",
+        "종합소득세",
+        "직장인부업"
+      ],
+      "publishAfter": "2026-12-26T09:30:00+09:00",
+      "minGapHours": 48,
+      "dir": "posts\\warmup-03-freelancer-withholding",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1092,
+        "quoteCount": 4,
+        "imageCount": 3
+      }
+    }
+  ]
+}

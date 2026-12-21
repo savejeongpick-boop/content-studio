@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /myungli-auto-pack/
 
 Sitemap: https://savejeongpick-boop.github.io/content-studio/sitemap.xml
