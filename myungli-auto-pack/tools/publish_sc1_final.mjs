@@ -584,11 +584,89 @@ function toBlocks(text) {
     .map((t) => ({ type: "paragraph", text: t }));
 }
 
+const STYLED_HEADINGS = new Set([
+  "지금 가격이 괜찮은 이유",
+  "크기와 처리 성능, 딱 이것만 보세요",
+  "밤에 돌려도 거슬릴까?",
+  "사기 전에 꼭 확인할 세 가지",
+]);
+
+function highlightNums(html) {
+  return html.replace(
+    /(\d{1,3}(?:,\d{3})+원|\d+(?:\.\d+)?(?:%|L|kg|mm|W|dB|g|점|개)|무료배송|1시간 40분|3~4개월)/g,
+    '<strong style="color:#1b365d;font-weight:700;">$1</strong>'
+  );
+}
+
+const SPEC_TABLE_HTML =
+  '<table style="width:100%;border-collapse:collapse;margin:14px 0 18px 0;font-size:15px;">' +
+  '<tbody>' +
+  '<tr><th colspan="2" style="background:#1b365d;color:#ffffff;padding:10px 12px;text-align:left;font-size:15px;border:1px solid #1b365d;">📋 한눈에 보는 쿠쿠 CFD-DNL301DCW 핵심 스펙</th></tr>' +
+  '<tr><td style="background:#f5f7fa;font-weight:700;padding:9px 12px;width:36%;border:1px solid #dce2ea;color:#1f2937;">가격 / 배송</td><td style="padding:9px 12px;border:1px solid #dce2ea;color:#1f2937;">정가 949,000원 → <strong style="color:#b45309;">599,000원 (36%↓)</strong> · 무료배송</td></tr>' +
+  '<tr><td style="background:#f5f7fa;font-weight:700;padding:9px 12px;border:1px solid #dce2ea;color:#1f2937;">용량 / 1회 최대</td><td style="padding:9px 12px;border:1px solid #dce2ea;color:#1f2937;">2.6L / 1.3kg (2~3인 가정 기준)</td></tr>' +
+  '<tr><td style="background:#f5f7fa;font-weight:700;padding:9px 12px;border:1px solid #dce2ea;color:#1f2937;">크기 / 무게</td><td style="padding:9px 12px;border:1px solid #dce2ea;color:#1f2937;">277 × 444 × 380mm / 약 14kg</td></tr>' +
+  '<tr><td style="background:#f5f7fa;font-weight:700;padding:9px 12px;border:1px solid #dce2ea;color:#1f2937;">공정 / 전력 / 소음</td><td style="padding:9px 12px;border:1px solid #dce2ea;color:#1f2937;">약 1시간 40분 · 720W · 평균 23.3dB</td></tr>' +
+  '<tr><td style="background:#f5f7fa;font-weight:700;padding:9px 12px;border:1px solid #dce2ea;color:#1f2937;">탈취 / 필터</td><td style="padding:9px 12px;border:1px solid #dce2ea;color:#1f2937;">활성탄 1,250g 4단계 · 3~4개월 교체 안내(소모품)</td></tr>' +
+  '</tbody></table>';
+
 function blocksToHtml(blocks) {
   return blocks
     .map((b) => {
-      const lines = String(b.text || "").split("\n").map(escHtml);
-      return "<p>" + lines.join("<br>") + "</p>";
+      const raw = String(b.text || "").trim();
+      // 1) 최상단 공식 대가성 고지 강조 박스 (공정위 예규 제499호 가시성 강조)
+      if (raw.startsWith("이 포스팅은 네이버 쇼핑 커넥트 활동의 일환으로")) {
+        return (
+          '<blockquote style="margin:0 0 18px 0;padding:13px 15px;background:#fff8e1;border-left:4px solid #e6b450;color:#9a4d00;font-size:15px;font-weight:700;line-height:1.6;">' +
+          escHtml(raw) +
+          "</blockquote>"
+        );
+      }
+      // 2) 소제목 인용구 헤더 (돈이 되는 노트 딥네이비 톤)
+      if (STYLED_HEADINGS.has(raw)) {
+        const prefix = raw === "크기와 처리 성능, 딱 이것만 보세요" ? SPEC_TABLE_HTML : "";
+        return (
+          prefix +
+          '<blockquote style="margin:26px 0 12px 0;padding:11px 14px;background:#eef3f9;border-left:4px solid #1b365d;color:#1b365d;font-size:18px;font-weight:700;line-height:1.45;">' +
+          escHtml(raw) +
+          "</blockquote>"
+        );
+      }
+      // 3) 공식 링크 강조 버튼 스타일 문단
+      if (raw.includes("→ https://naver.me/")) {
+        return (
+          '<p style="margin:22px 0;padding:12px 14px;background:#f0f6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:15px;font-weight:700;color:#1b365d;line-height:1.6;">' +
+          escHtml(raw) +
+          "</p>"
+        );
+      }
+      // 4) 기준과 출처 차분한 박스
+      if (raw.startsWith("■ 이 글의 기준과 출처")) {
+        const lines = raw.split("\n").map(escHtml);
+        return (
+          '<blockquote style="margin:24px 0 8px 0;padding:12px 14px;background:#f6f7f9;border-left:3px solid #9ca3af;color:#6b7280;font-size:13px;line-height:1.65;">' +
+          lines.join("<br>") +
+          "</blockquote>"
+        );
+      }
+      // 5) 체크 포인트 문단 (첫째/둘째/셋째)
+      if (/^(첫째|둘째|셋째),/.test(raw)) {
+        const styled = highlightNums(escHtml(raw)).replace(
+          /^(첫째,|둘째,|셋째,)/,
+          '<strong style="color:#b45309;font-weight:700;">$1</strong>'
+        );
+        return (
+          '<p style="margin:0 0 12px 0;padding:10px 12px;background:#fafbfc;border-left:3px solid #d97706;font-size:16px;line-height:1.85;color:#222222;">' +
+          styled +
+          "</p>"
+        );
+      }
+      // 6) 일반 본문 (핵심 숫자 굵게 + 넉넉한 행간)
+      const lines = raw.split("\n").map((ln) => highlightNums(escHtml(ln)));
+      return (
+        '<p style="margin:0 0 15px 0;font-size:16px;line-height:1.85;color:#222222;">' +
+        lines.join("<br>") +
+        "</p>"
+      );
     })
     .join("");
 }
