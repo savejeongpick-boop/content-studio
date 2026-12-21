@@ -944,38 +944,109 @@ async function imageCount(frame) {
   }
 }
 
-async function lastBodyInfo(frame) {
-  const sels = [
-    ".se-main-container .se-component.se-text .se-module.se-module-text .se-text-paragraph",
-    ".se-main-container .se-module.se-module-text .se-text-paragraph",
-    ".se-main-container .se-text-paragraph",
-    ".se-main-container .se-module.se-module-text",
-  ];
-  for (const sel of sels) {
-    try {
-      const loc = frame.locator(sel);
-      const n = await loc.count();
-      if (n > 0) {
-        const lastLoc = loc.nth(n - 1);
-        const text = await lastLoc.innerText().catch(() => "");
-        return { loc: lastLoc, selector: sel, text: text == null ? "" : String(text) };
+// 본문 셀렉터(2026-12-21 실 Windows SmartEditor ONE 수리):
+// 실제 Windows Chrome(sandbox=on)에서는 .se-main-container 가 본문 노드를 감싸지 않는 경우가 있어
+// 기존 .se-main-container 경로만으로는 lastBodyInfo() 가 null 을 돌려줬다(제목 입력 뒤 stage=body exit=1).
+// → .se-main-container 경로를 먼저 보고, 없으면 S.bodyModule 전체를 .se-documentTitle(제목) 밖에서 찾는다.
+const BODY_EXACT_SELECTORS = [
+  ".se-main-container .se-component.se-text .se-module.se-module-text .se-text-paragraph",
+  ".se-main-container .se-module.se-module-text .se-text-paragraph",
+  ".se-main-container .se-text-paragraph",
+  ".se-main-container .se-module.se-module-text",
+];
+// S.bodyModule 의 [data-a11y-title='본문']·.se-module-text 는 래퍼(컴포넌트/모듈)일 수 있으므로
+// 문단(.se-text-paragraph)을 먼저 보고, 래퍼·.se-content·placeholder 순으로 폴백한다.
+const BODY_FALLBACK_SELECTORS = (() => {
+  const out = [];
+  const add = (s) => {
+    if (s && out.indexOf(s) < 0) out.push(s);
+  };
+  for (const s of S.bodyModule) if (s !== "[data-a11y-title='본문']") add(s);
+  add(".se-content .se-text-paragraph");
+  add("[data-a11y-title='본문']");
+  add(".se-component.se-text .se-placeholder");
+  add(".se-module.se-module-text .se-placeholder");
+  add(".se-placeholder.__se_placeholder");
+  add("[contenteditable='true']");
+  return out;
+})();
+const BODY_CARET_SELECTORS = BODY_EXACT_SELECTORS.concat(BODY_FALLBACK_SELECTORS);
+
+// 후보 선택자 순서대로 '제목(.se-documentTitle / data-a11y-title=제목) 밖의 마지막 보이는 요소'를 찾는다.
+// 제목 문단은 절대 본문으로 고르지 않는다.
+async function findLastBodyElement(frame, selectors) {
+  try {
+    return await frame.evaluate((sels) => {
+      const inTitle = (el) => !!(el && el.closest && (el.closest(".se-documentTitle") || el.closest("[data-a11y-title='제목']")));
+      const vis = (el) => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+      };
+      for (const sel of sels) {
+        let els = [];
+        try {
+          els = Array.from(document.querySelectorAll(sel));
+        } catch (e) {
+          continue;
+        }
+        for (let i = els.length - 1; i >= 0; i--) {
+          const el = els[i];
+          if (inTitle(el) || !vis(el)) continue;
+          return { selector: sel, index: i, count: els.length, text: String(el.innerText || "").trim() };
+        }
       }
-    } catch (e) {}
+      return null;
+    }, selectors);
+  } catch (e) {
+    return null;
   }
-  return null;
+}
+
+async function lastBodyInfo(frame) {
+  let hit = await findLastBodyElement(frame, BODY_EXACT_SELECTORS);
+  if (!hit) hit = await findLastBodyElement(frame, BODY_FALLBACK_SELECTORS);
+  if (!hit) return null;
+  try {
+    const loc = frame.locator(hit.selector).nth(hit.index);
+    return { loc: loc, selector: hit.selector, text: hit.text };
+  } catch (e) {
+    return null;
+  }
 }
 
 async function placeCaretAtEndOfLastParagraph(frame) {
   try {
-    return await frame.evaluate(() => {
-      const sels = [".se-main-container .se-text-paragraph", ".se-main-container .se-module.se-module-text", ".se-main-container"];
+    return await frame.evaluate((sels) => {
+      const inTitle = (el) => !!(el && el.closest && (el.closest(".se-documentTitle") || el.closest("[data-a11y-title='제목']")));
+      const vis = (el) => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+      };
       let el = null;
       for (const s of sels) {
-        const els = document.querySelectorAll(s);
-        if (els.length) el = els[els.length - 1];
+        let els = [];
+        try {
+          els = Array.from(document.querySelectorAll(s));
+        } catch (e) {
+          continue;
+        }
+        for (let i = els.length - 1; i >= 0; i--) {
+          if (inTitle(els[i]) || !vis(els[i])) continue;
+          el = els[i];
+          break;
+        }
         if (el) break;
       }
       if (!el) return false;
+      // pasteViaEvent 는 document.activeElement 로 이벤트를 보내므로 편집 영역에 포커스를 먼저 준다.
+      const editable = (el.closest && el.closest("[contenteditable='true']")) || (el.isContentEditable ? el : null);
+      try {
+        if (editable && editable.focus) editable.focus({ preventScroll: true });
+      } catch (e) {}
       el.scrollIntoView({ block: "center" });
       const range = document.createRange();
       range.selectNodeContents(el);
@@ -984,7 +1055,7 @@ async function placeCaretAtEndOfLastParagraph(frame) {
       sel.removeAllRanges();
       sel.addRange(range);
       return true;
-    });
+    }, BODY_CARET_SELECTORS);
   } catch (e) {
     return false;
   }
@@ -1210,7 +1281,11 @@ async function fillBodyAndImages(page, frame, post) {
   const ops = buildOps(post.blocks);
   const expectedImages = post.images.length;
   const first = await lastBodyInfo(frame);
-  if (!first) throw new StageError("body", "본문 입력 영역을 찾지 못했습니다.", EXIT.ERROR);
+  if (!first) {
+    event("BODY", "matched=none tried=" + BODY_CARET_SELECTORS.join(" | "));
+    throw new StageError("body", "본문 입력 영역을 찾지 못했습니다.", EXIT.ERROR);
+  }
+  event("BODY", "matched=" + first.selector + " textLen=" + first.text.length);
   await clickLoc(first.loc);
   await sleep(350);
   let imgDone = 0;
