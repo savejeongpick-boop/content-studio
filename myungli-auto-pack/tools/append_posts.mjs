@@ -2,7 +2,8 @@
 // myungli-publisher pack: copies post.json + images into <pack>/posts/<id>/ and updates <pack>/queue.json.
 //
 //   node tools/append_posts.mjs --pack <packDir> --src <postFolder> --id <post-id> --publish-after 2026-12-29T09:30:00+09:00
-//        [--min-gap 48] [--category "비즈니스·경제"] [--dry-run]
+//        [--min-gap 7] [--category "비즈니스·경제"] [--dry-run]
+//   (--min-gap 을 생략하면 queue.json defaults.minGapHours 를 쓰고, 하한 defaults.minGapHardMinHours(기본 6h) 이상으로 맞춘다)
 //
 // <postFolder> must contain naver.md (same conventions as the warm-up posts) and the NV_*.png files.
 // Re-running with an existing --id replaces that queue entry in place (keeps published state untouched).
@@ -23,7 +24,7 @@ const packDir = arg("pack", "");
 const srcDir = arg("src", "");
 const id = arg("id", "");
 const publishAfter = arg("publish-after", "");
-const minGap = Number(arg("min-gap", "48"));
+const minGapRaw = arg("min-gap", "");
 const categoryOverride = arg("category", "");
 
 const problems = [];
@@ -42,6 +43,12 @@ if (!fs.existsSync(queuePath)) {
   console.error("ERROR: queue.json not found in " + packDir);
   process.exit(1);
 }
+const queue = JSON.parse(fs.readFileSync(queuePath, "utf8").replace(/^\uFEFF/, ""));
+if (!Array.isArray(queue.posts)) queue.posts = [];
+const hardFloor = Math.max(1, Math.round(Number(queue.defaults && queue.defaults.minGapHardMinHours != null ? queue.defaults.minGapHardMinHours : 6)) || 6);
+const defaultGap = Number(queue.defaults && queue.defaults.minGapHours != null ? queue.defaults.minGapHours : 7);
+const minGapNum = minGapRaw === "" ? defaultGap : Number(minGapRaw);
+const minGap = Math.max(hardFloor, Math.min(24 * 30, Math.round(Number.isFinite(minGapNum) ? minGapNum : defaultGap)));
 const mdPath = path.join(srcDir, "naver.md");
 if (!fs.existsSync(mdPath)) {
   console.error("ERROR: naver.md not found in " + srcDir);
@@ -73,7 +80,7 @@ const entry = {
   category: categoryOverride || meta.category || "비즈니스·경제",
   tags: meta.tags,
   publishAfter: publishAfter,
-  minGapHours: Math.max(24, Math.round(minGap || 48)),
+  minGapHours: minGap,
   dir: "posts\\" + id,
   blocksFile: "post.json",
   images: stats.imageFiles,
@@ -90,8 +97,6 @@ fs.mkdirSync(destDir, { recursive: true });
 for (const f of stats.imageFiles) fs.copyFileSync(path.join(srcDir, f), path.join(destDir, f));
 fs.writeFileSync(path.join(destDir, "post.json"), JSON.stringify({ id, title: meta.title, category: entry.category, blocks }, null, 2) + "\n", "utf8");
 
-const queue = JSON.parse(fs.readFileSync(queuePath, "utf8").replace(/^\uFEFF/, ""));
-if (!Array.isArray(queue.posts)) queue.posts = [];
 const idx = queue.posts.findIndex((p) => p.id === id);
 if (idx >= 0) queue.posts[idx] = entry;
 else queue.posts.push(entry);
@@ -99,5 +104,5 @@ queue.posts.sort((a, b) => Date.parse(a.publishAfter) - Date.parse(b.publishAfte
 queue.generatedAt = new Date().toISOString();
 fs.writeFileSync(queuePath, JSON.stringify(queue, null, 2) + "\n", "utf8");
 console.log(
-  "APPENDED " + id + ": titleLen=" + entry.title.length + " charsNoSpace=" + stats.charsNoSpace + " quotes=" + stats.quoteCount + " images=" + stats.imageCount + " tags=" + entry.tags.length + " publishAfter=" + publishAfter + " | queue posts=" + queue.posts.length
+  "APPENDED " + id + ": titleLen=" + entry.title.length + " charsNoSpace=" + stats.charsNoSpace + " quotes=" + stats.quoteCount + " images=" + stats.imageCount + " tags=" + entry.tags.length + " minGap=" + minGap + "h publishAfter=" + publishAfter + " | queue posts=" + queue.posts.length
 );

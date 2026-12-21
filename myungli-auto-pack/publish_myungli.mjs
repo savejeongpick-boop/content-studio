@@ -36,6 +36,9 @@ import { chromium } from "playwright-core";
 
 const BLOG_ID = "myungli";
 const FORBIDDEN_TAG = "내돈내산";
+// Windows Chrome 샌드박스: true 여야 Playwright 가 --no-sandbox 를 붙이지 않아
+// "지원되지 않는 명령줄 플래그(--no-sandbox)" 경고 배너가 뜨지 않는다.
+const CHROMIUM_SANDBOX = true;
 
 const HOME_DIR = process.env.MYUNGLI_HOME || "C:\\myungli-publisher";
 const PROFILE_DIR = process.env.MYUNGLI_PROFILE || "C:\\myungli-profile";
@@ -272,11 +275,19 @@ async function saveState(state) {
   await writeJsonAtomic(path.join(HOME_DIR, "state.json"), state);
 }
 
-function gapHoursFor(post, queue) {
-  const raw = post && post.minGapHours != null ? post.minGapHours : (queue && queue.defaults && queue.defaults.minGapHours != null ? queue.defaults.minGapHours : 48);
+function hardGapHoursFor(queue) {
+  const raw = queue && queue.defaults && queue.defaults.minGapHardMinHours != null ? queue.defaults.minGapHardMinHours : 6;
   const n = Number(raw);
-  if (!Number.isFinite(n)) return 48;
-  return Math.max(24, Math.min(24 * 30, Math.round(n)));
+  if (!Number.isFinite(n)) return 6;
+  return Math.max(1, Math.min(24 * 30, Math.round(n)));
+}
+
+function gapHoursFor(post, queue) {
+  const hard = hardGapHoursFor(queue);
+  const raw = post && post.minGapHours != null ? post.minGapHours : (queue && queue.defaults && queue.defaults.minGapHours != null ? queue.defaults.minGapHours : 7);
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return Math.max(hard, 7);
+  return Math.max(hard, Math.min(24 * 30, Math.round(n)));
 }
 
 function validateAllQueueEntries(queue) {
@@ -325,17 +336,16 @@ function selectNext(queue, state, nowMs, opts) {
     }
   }
   const minGap = gapHoursFor(cand, queue);
-  const requiredMs = minGap * 3600 * 1000;
+  const hardGap = hardGapHoursFor(queue);
+  const requiredMs = Math.max(minGap, hardGap) * 3600 * 1000;
   let gapOk = true;
   let nextGapMs = 0;
   if (lastPubMs) {
     const elapsed = nowMs - lastPubMs;
-    const dayDiff = kstDayIndex(nowMs) - kstDayIndex(lastPubMs);
-    const minDays = Math.ceil(minGap / 24);
-    const hardMinOk = elapsed >= 24 * 3600 * 1000;
-    // 48h 간격이면 10:00:00 실행 시점과 전날 발행 완료 시각(10:00:40 등) 차이로 몇 분이 모자랄 수 있어
-    // "KST 달력상 일수 차이(2일) + 최소 24시간 이상" 이면 충족으로 본다.
-    gapOk = elapsed >= requiredMs || (dayDiff >= minDays && hardMinOk);
+    // 하루 2회(10:00 / 18:00, 8시간 간격) 스케줄: 달력 일수 규칙 대신
+    // "마지막 발행 시각 이후 minGapHours(하한 minGapHardMinHours) 경과"만 본다.
+    // requiredMs >= hardGap 이므로 하한(6h)도 함께 보장되어 연속 중복 발행을 막는다.
+    gapOk = elapsed >= requiredMs;
     nextGapMs = lastPubMs + requiredMs;
   }
   const afterOk = nowMs >= candMs;
@@ -459,7 +469,8 @@ async function selftest() {
     else if (String(p.title).length > 100) problems.push(tag + ": title too long (" + String(p.title).length + ")");
     if (!Number.isFinite(Date.parse(p.publishAfter))) problems.push(tag + ": bad publishAfter");
     const gh = gapHoursFor(p, queue);
-    if (!(gh >= 24)) problems.push(tag + ": minGapHours < 24");
+    const hardGh = hardGapHoursFor(queue);
+    if (!(gh >= hardGh)) problems.push(tag + ": minGapHours < hard floor (" + hardGh + "h)");
     if (Array.isArray(p.tags)) {
       if (p.tags.length > 30) problems.push(tag + ": too many tags (" + p.tags.length + ")");
       for (const t of p.tags) {
@@ -487,7 +498,12 @@ async function selftest() {
   }
   const sel = selectNext(queue, state, Date.now(), {});
   const nextInfo = sel.post ? sel.post.id + " publishAfter=" + sel.post.publishAfter + (sel.eligible ? " (eligible now)" : "") : "(none)";
-  console.log("SELFTEST OK: posts=" + posts.length + " images=" + imageTotal + " state=" + path.join(HOME_DIR, "state.json") + " next=" + nextInfo);
+  console.log(
+    "SELFTEST OK: posts=" + posts.length + " images=" + imageTotal +
+      " gap=" + gapHoursFor(null, queue) + "h/hard=" + hardGapHoursFor(queue) + "h" +
+      " sandbox=" + (CHROMIUM_SANDBOX ? "on" : "OFF") +
+      " state=" + path.join(HOME_DIR, "state.json") + " next=" + nextInfo
+  );
   await writeLastRun({ mode: "selftest", outcome: "ok", message: "selftest ok" });
   return EXIT.OK;
 }
@@ -511,9 +527,15 @@ async function launchBrowser() {
     viewport: headless ? { width: 1400, height: 900 } : null,
     locale: "ko-KR",
     timezoneId: "Asia/Seoul",
+    // chromiumSandbox: true -> Playwright 가 기본 인자에 --no-sandbox 를 넣지 않는다.
+    chromiumSandbox: CHROMIUM_SANDBOX,
     args: ["--disable-blink-features=AutomationControlled", "--start-maximized", "--no-first-run", "--no-default-browser-check"],
-    ignoreDefaultArgs: ["--enable-automation"],
+    // 만약을 대비해 --no-sandbox 계열 플래그는 기본 인자에서도 명시적으로 제외한다.
+    ignoreDefaultArgs: ["--enable-automation", "--no-sandbox", "--disable-setuid-sandbox"],
   };
+  if (CHROMIUM_SANDBOX && opts.args.some((a) => /^--(no-sandbox|disable-setuid-sandbox)$/.test(a))) {
+    throw new StageError("browser", "SANDBOX_FLAG: --no-sandbox 계열 플래그가 인자에 포함되어 있습니다.", EXIT.BROWSER);
+  }
   let lastErr = null;
   for (const ch of list) {
     try {
@@ -670,7 +692,7 @@ async function doLogin(ctx) {
         await d.dismiss();
       } catch (e) {}
     });
-    event("BROWSER", "launched channel=" + channel + " profile=" + PROFILE_DIR);
+    event("BROWSER", "launched channel=" + channel + " profile=" + PROFILE_DIR + " sandbox=" + (CHROMIUM_SANDBOX ? "on" : "off"));
     await page.goto(URLS.login, { waitUntil: "domcontentloaded", timeout: T(45000) });
     const stay = await ensureStaySignedIn(page);
     event("LOGIN", "체크박스 '로그인 상태 유지' 자동 설정: " + (stay ? "OK" : "실패 — 로그인 화면에서 직접 체크해 주세요"));
@@ -1686,11 +1708,26 @@ async function rehearseTitleBody(page, frame, post) {
 
 async function doDryRun(ctx, page, frame, post, sel, args) {
   const probe = await probeEditorDom(frame);
-  let panel = null;
-  try {
-    panel = await probePublishPanel(page, frame);
-  } catch (e) {
-    panel = { error: shortErr(e) };
+  // SmartEditor ONE 은 제목·본문이 비어 있는 화면에서 발행 버튼을 눌러도 발행 설정 패널(layer_publish)을 열지 않는다.
+  // 그래서 --dry-run 단독 실행에서는 패널 점검을 건너뛰고(panel=skipped(empty-editor)),
+  // --dry-run --rehearse (또는 실제 발행) 에서만 제목·본문 입력 뒤 패널을 점검한다.
+  let panel = { skipped: "empty-editor" };
+  let rehearse = "";
+  if (args.rehearse) {
+    try {
+      await rehearseTitleBody(page, frame, post);
+      rehearse = " | rehearse=TITLE+BODY OK";
+      try {
+        panel = await probePublishPanel(page, frame);
+      } catch (e) {
+        panel = { error: shortErr(e) };
+      }
+    } catch (e) {
+      rehearse = " | rehearse=FAIL(" + shortErr(e) + ")";
+      event("DRY-RUN", "REHEARSE FAIL: " + shortErr(e));
+      await writeLastRun({ mode: "dry-run", outcome: "rehearse-failed", postId: post.entry.id, message: shortErr(e) });
+      return e instanceof StageError ? e.exitCode : EXIT.ERROR;
+    }
   }
   const stamp = fileStamp();
   const dumpDir = path.join(HOME_DIR, "logs", "dom-" + stamp);
@@ -1709,17 +1746,18 @@ async function doDryRun(ctx, page, frame, post, sel, args) {
   } catch (e) {
     event("WARN", "DOM 덤프 저장 중 오류: " + shortErr(e));
   }
-  let rehearse = "";
-  if (args.rehearse) {
-    try {
-      await rehearseTitleBody(page, frame, post);
-      rehearse = " | rehearse=TITLE+BODY OK";
-    } catch (e) {
-      rehearse = " | rehearse=FAIL(" + shortErr(e) + ")";
-      event("DRY-RUN", "REHEARSE FAIL: " + shortErr(e));
-      await writeLastRun({ mode: "dry-run", outcome: "rehearse-failed", postId: post.entry.id, message: shortErr(e) });
-      return e instanceof StageError ? e.exitCode : EXIT.ERROR;
-    }
+  let panelSummary;
+  if (panel && panel.skipped) {
+    panelSummary = " | panel=skipped(" + panel.skipped + ")";
+  } else {
+    panelSummary =
+      " | panel: category=" +
+      (panel && panel.categorySel ? "OK" : "-") +
+      " tag=" +
+      (panel && panel.tagSel ? "OK" : "-") +
+      " finalBtn=" +
+      (panel && panel.confirmSel ? "OK" : "-") +
+      (panel && panel.error ? " err=" + panel.error : "");
   }
   const summary =
     "DRY-RUN OK post=" +
@@ -1733,15 +1771,11 @@ async function doDryRun(ctx, page, frame, post, sel, args) {
     (probe.photoSel ? "OK" : "MISSING") +
     " publishBtn=" +
     (probe.publishSel ? "OK" : "MISSING") +
-    " | panel: category=" +
-    (panel && panel.categorySel ? "OK" : "-") +
-    " tag=" +
-    (panel && panel.tagSel ? "OK" : "-") +
-    " finalBtn=" +
-    (panel && panel.confirmSel ? "OK" : "-") +
-    (panel && panel.error ? " err=" + panel.error : "") +
+    panelSummary +
     " | images=" +
     post.images.length +
+    " | sandbox=" +
+    (CHROMIUM_SANDBOX ? "on" : "off") +
     rehearse +
     " | dump=" +
     dumpDir;
@@ -1981,7 +2015,7 @@ async function run(ctx) {
         else await d.dismiss();
       } catch (e) {}
     });
-    event("BROWSER", "launched channel=" + channel + " profile=" + PROFILE_DIR);
+    event("BROWSER", "launched channel=" + channel + " profile=" + PROFILE_DIR + " sandbox=" + (CHROMIUM_SANDBOX ? "on" : "off"));
     await verifyAccountOrThrow(context, { logoutOnWrong: false });
     event("LOGIN", "OK blogId=" + BLOG_ID);
 

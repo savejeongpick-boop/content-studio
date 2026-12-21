@@ -2,7 +2,8 @@
 #   - Install folder : C:\myungli-publisher  (publish_myungli.mjs, run_myungli.ps1, queue.json, state.json, posts\, logs\)
 #   - Browser profile: C:\myungli-profile    (used ONLY for myungli; never touches the savejeong / ego lite profile)
 #   - Uses system Google Chrome via Playwright channel 'chrome' (no 300MB browser download; Edge fallback if Chrome missing)
-#   - Registers Windows Task Scheduler "MyungliAutoPublish" daily 10:00 (1 hour after savejeong 09:00 tasks)
+#   - Registers Windows Task Scheduler "MyungliAutoPublish" with TWO daily triggers: 10:00 and 18:00 (8h apart)
+#   - Safe to re-run: existing state.json is preserved, and C:\myungli-profile (myungli login) is never touched or deleted
 # Pure ASCII only (Windows PowerShell 5.1 safe). Run from an Administrator PowerShell window.
 
 trap {
@@ -23,11 +24,11 @@ $profileDir = "C:\myungli-profile"
 $taskName = "MyungliAutoPublish"
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-Write-Host "[1/6] Creating folders..." -ForegroundColor Cyan
+Write-Host "[1/6] Creating folders (existing files and browser profile are preserved)..." -ForegroundColor Cyan
 foreach ($d in @($baseDir, $logsDir, $postsDir, $profileDir)) {
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 }
-Write-Host ("  OK: " + $baseDir + " , " + $profileDir)
+Write-Host ("  OK: " + $baseDir + " , " + $profileDir + " (profile kept as-is)")
 
 function Download-PackFile {
     param([string]$RelPath, [string]$DestPath)
@@ -176,22 +177,27 @@ $ErrorActionPreference = $prevPref
 Write-Host ("  " + $selfOut.Trim())
 if ($selfCode -ne 0) { throw "queue selftest failed (see message above)." }
 
-Write-Host "[6/6] Registering Task Scheduler: $taskName (daily 10:00)..." -ForegroundColor Cyan
+Write-Host "[6/6] Registering Task Scheduler: $taskName (daily 10:00 AND 18:00)..." -ForegroundColor Cyan
 $runPs1 = Join-Path $baseDir "run_myungli.ps1"
 $argLine = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $runPs1 + '"'
 try {
     $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $argLine
-    $trigger = New-ScheduledTaskTrigger -Daily -At "10:00"
+    $triggerMorning = New-ScheduledTaskTrigger -Daily -At "10:00"
+    $triggerEvening = New-ScheduledTaskTrigger -Daily -At "18:00"
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
     if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
     }
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Description "myungli blog auto publish daily 10:00 (independent Playwright profile C:\myungli-profile)" | Out-Null
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($triggerMorning, $triggerEvening) -Settings $settings -Description "myungli blog auto publish daily 10:00 and 18:00 (independent Playwright profile C:\myungli-profile)" | Out-Null
 } catch {
     throw ("Could not register Task Scheduler task '" + $taskName + "'. Run this installer from an Administrator PowerShell window and retry. (" + $_.Exception.Message + ")")
 }
+$taskObj = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+$triggerCount = 0
+if ($null -ne $taskObj) { $triggerCount = @($taskObj.Triggers).Count }
+if ($triggerCount -ne 2) { throw ("Task Scheduler task '" + $taskName + "' was registered with " + $triggerCount + " trigger(s); expected 2 (10:00 and 18:00).") }
 $taskInfo = Get-ScheduledTaskInfo -TaskName $taskName
-Write-Host ("  Task registered: " + $taskName + " | next run: " + $taskInfo.NextRunTime) -ForegroundColor Green
+Write-Host ("  Task registered: " + $taskName + " | triggers: " + $triggerCount + " (10:00, 18:00) | next run: " + $taskInfo.NextRunTime) -ForegroundColor Green
 
 # Final validation
 $allOk = $true
@@ -223,8 +229,12 @@ foreach ($p in @($queue.posts)) {
         }
     }
 }
-if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) {
+$regTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+if ($null -eq $regTask) {
     Write-Host "  MISSING task: MyungliAutoPublish" -ForegroundColor Red
+    $allOk = $false
+} elseif (@($regTask.Triggers).Count -ne 2) {
+    Write-Host ("  BAD TRIGGERS: MyungliAutoPublish has " + @($regTask.Triggers).Count + " trigger(s), expected 2 (10:00 and 18:00)") -ForegroundColor Red
     $allOk = $false
 }
 if (-not $allOk) { throw "Validation failed: see the MISSING items above." }
@@ -233,6 +243,10 @@ $firstPost = @($queue.posts)[0]
 Write-Host ""
 Write-Host ("ALL READY - myungli independent publisher installed at " + $baseDir) -ForegroundColor Green
 Write-Host ("  Queue: " + $postCount + " posts | first: " + $firstPost.id + " publishAfter=" + $firstPost.publishAfter)
+Write-Host "  Schedule: 13 posts | 12-22~12-23 1/day warm-up, 12-24~12-28 2/day (10:00 info + 18:00 affiliate), 12-29 10:00 last"
+$stateMsg = "created"
+if (Test-Path $statePath) { $stateMsg = "kept (existing publish history)" }
+Write-Host ("  state.json: " + $stateMsg + " | profile: " + $profileDir + " (kept untouched)")
 Write-Host ("  Profile: " + $profileDir + " (myungli only, savejeong profile untouched)")
 Write-Host ""
 Write-Host "Next steps:" -ForegroundColor Cyan
@@ -240,4 +254,4 @@ Write-Host "  1) Login once (Chrome window opens; log in as myungli + 2FA). 'Sta
 Write-Host "     powershell -ExecutionPolicy Bypass -File C:\myungli-publisher\run_myungli.ps1 -Login"
 Write-Host "  2) Safe pre-check (opens write screen, dumps DOM, does NOT publish):"
 Write-Host "     powershell -ExecutionPolicy Bypass -File C:\myungli-publisher\run_myungli.ps1 -DryRun"
-Write-Host "  3) Daily 10:00 auto publish is registered (Task Scheduler name: MyungliAutoPublish)."
+Write-Host "  3) Daily auto publish at 10:00 AND 18:00 is registered (Task Scheduler name: MyungliAutoPublish, 2 triggers, 8h apart)."
