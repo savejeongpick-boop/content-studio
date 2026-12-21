@@ -6,8 +6,8 @@
     "minGapHours": 6,
     "minGapHardMinHours": 6
   },
-  "generatedAt": "2026-12-21T01:53:56.450Z",
-  "note": "myungli 전용 자동 발행 큐(13편). Task Scheduler MyungliAutoPublish 가 매일 10:00·18:00 두 번 실행된다. publishAfter(KST) 이후이면서 마지막 발행 글과 minGapHours(6h, 하한 6h) 이상 간격일 때 미발행 글 중 가장 이른 1편만 발행한다. 10:00 슬롯은 정보글(링크 0), 18:00 슬롯은 쇼핑커넥트 수익 링크 글.",
+  "generatedAt": "2026-12-21T07:29:02.710Z",
+  "note": "myungli 전용 자동 발행 큐 — 정보글 8편 전용(2026-12-21 쇼핑커넥트 제휴글 5편은 queue.shopping-hold.json 에 원본 보관). Task Scheduler MyungliAutoPublish 가 매일 10:00·18:00 두 번 실행된다. publishAfter(KST) 이후이면서 마지막 발행 글과 minGapHours(6h, 하한 6h) 이상 간격일 때 미발행 글 중 가장 이른 1편만 발행한다. warmup-01-2027-isa 는 2026-12-21 11:18 발행 완료(state.json 기록) → 12-21 18:00 warmup-02 → 12-22 10:00 warmup-03 → 12-22 18:00 remake2027-01 → 12-23 10:00 remake2027-02 → 12-23 18:00 remake2027-03 → 12-24 10:00 remake2027-04 → 12-24 18:00 remake2027-05.",
   "posts": [
     {
       "id": "warmup-01-2027-isa",
@@ -41,37 +41,6 @@
       }
     },
     {
-      "id": "shopping-01-krups-sa4001k0",
-      "title": "\"699,000원 → 504,000원\" 크룹스 초슬림 커피머신, 폭 15cm면 매일 원두 커피 될까?",
-      "category": "비즈니스·경제",
-      "tags": [
-        "크룹스커피머신",
-        "커피크러쉬",
-        "SA4001K0",
-        "전자동커피머신",
-        "초슬림커피머신",
-        "가정용에스프레소",
-        "원두커피",
-        "홈카페",
-        "1인가구가전",
-        "커피머신할인"
-      ],
-      "publishAfter": "2026-12-21T17:30:00+09:00",
-      "minGapHours": 6,
-      "dir": "posts\\shopping-01-krups-sa4001k0",
-      "blocksFile": "post.json",
-      "images": [
-        "NV_01.png",
-        "NV_02.png",
-        "NV_03.png"
-      ],
-      "expected": {
-        "charsNoSpace": 1141,
-        "quoteCount": 4,
-        "imageCount": 3
-      }
-    },
-    {
       "id": "warmup-02-minimum-wage",
       "title": "\"월급 2,236,300원\" 2027년 최저임금 시간급 10,700원, 올해보다 380원 인상",
       "category": "비즈니스·경제",
@@ -87,7 +56,7 @@
         "직장인월급",
         "생활경제"
       ],
-      "publishAfter": "2026-12-22T09:30:00+09:00",
+      "publishAfter": "2026-12-21T17:30:00+09:00",
       "minGapHours": 6,
       "dir": "posts\\warmup-02-minimum-wage",
       "blocksFile": "post.json",
@@ -98,37 +67,6 @@
       ],
       "expected": {
         "charsNoSpace": 1068,
-        "quoteCount": 4,
-        "imageCount": 3
-      }
-    },
-    {
-      "id": "shopping-02-spao-warmtech",
-      "title": "\"1+1 18,060원\" 스파오 웜테크 레깅스·타이즈, 부부가 같이 사면 배송비 0원?",
-      "category": "비즈니스·경제",
-      "tags": [
-        "스파오웜테크",
-        "WARMTECH",
-        "스파오레깅스",
-        "스파오타이즈",
-        "SPYVGAVA05",
-        "SPXVGAVA04",
-        "발열내복",
-        "겨울내복추천",
-        "커플내복",
-        "1+1내복"
-      ],
-      "publishAfter": "2026-12-22T17:30:00+09:00",
-      "minGapHours": 6,
-      "dir": "posts\\shopping-02-spao-warmtech",
-      "blocksFile": "post.json",
-      "images": [
-        "NV_01.png",
-        "NV_02.png",
-        "NV_03.png"
-      ],
-      "expected": {
-        "charsNoSpace": 1039,
         "quoteCount": 4,
         "imageCount": 3
       }
@@ -149,7 +87,7 @@
         "종합소득세",
         "직장인부업"
       ],
-      "publishAfter": "2026-12-23T09:30:00+09:00",
+      "publishAfter": "2026-12-22T09:30:00+09:00",
       "minGapHours": 6,
       "dir": "posts\\warmup-03-freelancer-withholding",
       "blocksFile": "post.json",
@@ -160,37 +98,6 @@
       ],
       "expected": {
         "charsNoSpace": 1092,
-        "quoteCount": 4,
-        "imageCount": 3
-      }
-    },
-    {
-      "id": "shopping-03-cuckoo-cfd-dnl301dcw",
-      "title": "\"949,000원 → 599,000원\" 쿠쿠 음식물처리기, 2.6L면 3인 가정에 맞을까?",
-      "category": "비즈니스·경제",
-      "tags": [
-        "쿠쿠음식물처리기",
-        "CFD-DNL301DCW",
-        "건조분쇄식음식물처리기",
-        "에코웨일",
-        "음식물처리기추천",
-        "주방가전",
-        "음식물쓰레기처리",
-        "2.6L음식물처리기",
-        "쿠쿠가전",
-        "음식물처리기할인"
-      ],
-      "publishAfter": "2026-12-23T17:30:00+09:00",
-      "minGapHours": 6,
-      "dir": "posts\\shopping-03-cuckoo-cfd-dnl301dcw",
-      "blocksFile": "post.json",
-      "images": [
-        "NV_01.png",
-        "NV_02.png",
-        "NV_03.png"
-      ],
-      "expected": {
-        "charsNoSpace": 1149,
         "quoteCount": 4,
         "imageCount": 3
       }
@@ -211,7 +118,7 @@
         "청년주거지원",
         "전세보증금대출"
       ],
-      "publishAfter": "2026-12-24T09:30:00+09:00",
+      "publishAfter": "2026-12-22T17:30:00+09:00",
       "minGapHours": 6,
       "dir": "posts\\remake2027-01-youth-jeonse-loan",
       "blocksFile": "post.json",
@@ -222,37 +129,6 @@
       ],
       "expected": {
         "charsNoSpace": 1291,
-        "quoteCount": 4,
-        "imageCount": 3
-      }
-    },
-    {
-      "id": "shopping-04-olz-nonslip-hanger",
-      "title": "\"10개 13,500원\" 올지 논슬립 옷걸이, 니트 어깨뿔 정말 막아 줄까?",
-      "category": "비즈니스·경제",
-      "tags": [
-        "올지옷걸이",
-        "논슬립옷걸이",
-        "어깨뿔방지옷걸이",
-        "회전고리옷걸이",
-        "라운드옷걸이",
-        "니트옷걸이",
-        "옷장정리",
-        "옷걸이10개",
-        "올지",
-        "겨울옷관리"
-      ],
-      "publishAfter": "2026-12-24T17:30:00+09:00",
-      "minGapHours": 6,
-      "dir": "posts\\shopping-04-olz-nonslip-hanger",
-      "blocksFile": "post.json",
-      "images": [
-        "NV_01.png",
-        "NV_02.png",
-        "NV_03.png"
-      ],
-      "expected": {
-        "charsNoSpace": 1051,
         "quoteCount": 4,
         "imageCount": 3
       }
@@ -273,7 +149,7 @@
         "IPO청약",
         "주식공모주"
       ],
-      "publishAfter": "2026-12-25T09:30:00+09:00",
+      "publishAfter": "2026-12-23T09:30:00+09:00",
       "minGapHours": 6,
       "dir": "posts\\remake2027-02-ipo-subscription",
       "blocksFile": "post.json",
@@ -284,37 +160,6 @@
       ],
       "expected": {
         "charsNoSpace": 1140,
-        "quoteCount": 4,
-        "imageCount": 3
-      }
-    },
-    {
-      "id": "shopping-05-cuckoo-chm-ca10q",
-      "title": "\"439,000원 → 223,000원\" 쿠쿠 DC 카본매트 퀸, 49% 할인 지금 사도 될까?",
-      "category": "비즈니스·경제",
-      "tags": [
-        "쿠쿠카본매트",
-        "CHM-CA10Q",
-        "DC카본매트",
-        "온열매트퀸",
-        "전기카본매트",
-        "좌우분리난방",
-        "겨울침대가전",
-        "카본매트추천",
-        "쿠쿠온열매트",
-        "전기요할인"
-      ],
-      "publishAfter": "2026-12-25T17:30:00+09:00",
-      "minGapHours": 6,
-      "dir": "posts\\shopping-05-cuckoo-chm-ca10q",
-      "blocksFile": "post.json",
-      "images": [
-        "NV_01.png",
-        "NV_02.png",
-        "NV_03.png"
-      ],
-      "expected": {
-        "charsNoSpace": 1089,
         "quoteCount": 4,
         "imageCount": 3
       }
@@ -335,7 +180,7 @@
         "절세계좌",
         "ETF투자"
       ],
-      "publishAfter": "2026-12-26T09:30:00+09:00",
+      "publishAfter": "2026-12-23T17:30:00+09:00",
       "minGapHours": 6,
       "dir": "posts\\remake2027-03-etf-tax",
       "blocksFile": "post.json",
@@ -366,7 +211,7 @@
         "종부세",
         "아파트공시가격"
       ],
-      "publishAfter": "2026-12-26T17:30:00+09:00",
+      "publishAfter": "2026-12-24T09:30:00+09:00",
       "minGapHours": 6,
       "dir": "posts\\remake2027-04-apartment-price",
       "blocksFile": "post.json",
@@ -397,7 +242,7 @@
         "개별공시지가확인서",
         "공시지가열람"
       ],
-      "publishAfter": "2026-12-27T09:30:00+09:00",
+      "publishAfter": "2026-12-24T17:30:00+09:00",
       "minGapHours": 6,
       "dir": "posts\\remake2027-05-land-price",
       "blocksFile": "post.json",
