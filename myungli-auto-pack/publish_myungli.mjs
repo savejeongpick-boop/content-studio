@@ -1093,13 +1093,38 @@ function escHtml(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// ------------------------------------------------------------------ 매거진 서식 HTML 템플릿
+// 2026-12-21 확정 톤 (publish_sc1_final.mjs 1736ee0 / publish_sc_queue.mjs 4242901 와 동일 계열)
+//   1) notice  : 대가성 고지 전용 앰버 박스 (#fff8e1 / #e6b450 / #9a4d00) — 기존 스타일 그대로 유지
+//   2) quote   : 소제목 인용구 — 딥네이비 좌측 바(#1b365d) + 연한 배경(#eef3f9) + 18px 굵게
+//   3) source  : '■ 이 글의 기준과 출처' — 차분한 회색 카드(#f6f7f9 / #6b7280 / 13px)
+//   4) 체크 포인트(첫째,·둘째,·셋째,) — 연한 카드(#fafbfc) + 앰버 좌측 바(#d97706)
+//   5) 본문    : 16px · line-height 1.85 · 아래 여백 15px + 핵심 숫자 딥네이비 굵게
+const HL_NUM = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?";
+const HL_SCALE = "(?:조|억|천|백|십|만)";
+const HL_UNIT = "(?:%p?|원|년|월|일|건|명|세(?!대)|개월|개|시간|호|주(?!택))";
+const HL_RANGE = HL_NUM + " ?[~～–] ?" + HL_NUM + " ?" + HL_UNIT;
+const HL_AMOUNT = HL_NUM + "(?: ?" + HL_SCALE + ")* ?" + HL_UNIT + "|" + HL_NUM + "(?: ?" + HL_SCALE + ")+";
+// 앞이 숫자·쉼표·점·하이픈인 조각(예: 2026-60호, 3.3%의 소수부)은 따로 잡지 않는다.
+const HIGHLIGHT_RE = new RegExp("(?<![\\d,.\\-])(?:" + HL_RANGE + "|" + HL_AMOUNT + ")", "g");
+// URL 조각은 숫자 강조 대상에서 제외한다 — 링크·주소는 절대 훼손하지 않는다.
+const URL_SPLIT_RE = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|(?:[A-Za-z0-9가-힣-]+\.)+(?:com|net|org|co\.kr|go\.kr|or\.kr|ac\.kr|re\.kr|kr|me|io|ai|app|dev)(?:\/[^\s<>"']*)?)/g;
+
+function highlightNums(html) {
+  return String(html)
+    .split(URL_SPLIT_RE)
+    .map((seg, i) => (i % 2 === 1 ? seg : seg.replace(HIGHLIGHT_RE, '<strong style="color:#1b365d;font-weight:700;">$&</strong>')))
+    .join("");
+}
+
 function blocksToHtml(blocks) {
   return blocks
     .map((b) => {
-      if (b.type === "quote") return "<blockquote>" + escHtml(b.text) + "</blockquote>";
-      const lines = String(b.text || "").split("\n").map(escHtml);
+      if (b.type === "image") return "";
+      const raw = String(b.text || "").trim();
+      // 1) 공식 대가성 고지 (FTC notice) — 기존 앰버 강조 박스 스타일 그대로 유지
       if (b.type === "notice") {
-        // 대가성 고지 전용 강조 박스: 본문보다 큰 글씨 + 굵게 + 다른 글자색 + 배경/테두리
+        const lines = raw.split("\n").map(escHtml);
         return (
           '<p style="margin:0 0 18px 0;padding:12px 14px;border:1px solid #e6b450;border-radius:8px;background-color:#fff8e1;">' +
           '<strong style="color:#9a4d00;font-size:18px;font-weight:700;line-height:1.6;">' +
@@ -1107,7 +1132,38 @@ function blocksToHtml(blocks) {
           "</strong></p>"
         );
       }
-      return "<p>" + lines.join("<br>") + "</p>";
+      // 2) 소제목 인용구 헤더 (딥네이비 좌측 바)
+      if (b.type === "quote") {
+        return (
+          '<blockquote style="margin:26px 0 12px 0;padding:11px 14px;background:#eef3f9;border-left:4px solid #1b365d;color:#1b365d;font-size:18px;font-weight:700;line-height:1.45;">' +
+          escHtml(raw) +
+          "</blockquote>"
+        );
+      }
+      // 3) 기준과 출처: 차분한 회색 카드 (숫자 강조 없음)
+      if (raw.startsWith("■ 이 글의 기준과 출처")) {
+        const slines = raw.split("\n").map(escHtml);
+        return (
+          '<blockquote style="margin:24px 0 8px 0;padding:12px 14px;background:#f6f7f9;border-left:3px solid #9ca3af;color:#6b7280;font-size:13px;line-height:1.65;">' +
+          slines.join("<br>") +
+          "</blockquote>"
+        );
+      }
+      // 4) 체크 포인트 문단 (첫째, / 둘째, / 셋째,)
+      if (/^(첫째|둘째|셋째),/.test(raw)) {
+        const styled = highlightNums(escHtml(raw)).replace(
+          /^(첫째,|둘째,|셋째,)/,
+          '<strong style="color:#b45309;font-weight:700;">$1</strong>'
+        );
+        return (
+          '<p style="margin:0 0 12px 0;padding:10px 12px;background:#fafbfc;border-left:3px solid #d97706;font-size:16px;line-height:1.85;color:#222222;">' +
+          styled +
+          "</p>"
+        );
+      }
+      // 5) 일반 본문: 넉넉한 행간 + 핵심 숫자 굵게
+      const plines = raw.split("\n").map((ln) => highlightNums(escHtml(ln)));
+      return '<p style="margin:0 0 15px 0;font-size:16px;line-height:1.85;color:#222222;">' + plines.join("<br>") + "</p>";
     })
     .join("");
 }
