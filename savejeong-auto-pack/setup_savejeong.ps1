@@ -1,7 +1,7 @@
 # setup_savejeong.ps1 - One-click installer for the independent savejeong Naver blog Playwright auto-publisher.
 #   - Install folder : C:\savejeong-publisher  (publish_savejeong.mjs, run_savejeong.ps1, queue.json, state.json, posts\, logs\)
 #   - Browser profile: C:\savejeong-profile    (used ONLY for savejeong blog; NEVER touches myungli profile C:\myungli-profile or C:\naver-publisher)
-#   - Registers Windows Task Scheduler "SavejeongBlogAuto" DAILY 12:00 (1 trigger) - does NOT modify NaverClipAutoUpload / MyungliAutoPublish / MyungliShoppingAuto
+#   - Registers Windows Task Scheduler "SavejeongBlogAuto" DAILY 09:00 (1 trigger) - does NOT modify NaverClipAutoUpload / MyungliAutoPublish / MyungliShoppingAuto
 #   - After install: checks Naver login (opens a visible Chrome login window if the session is gone, waits up to 180s) and publishes today's A1 post immediately (state.json duplicate guard skips if already published today)
 #   - Safe to re-run: existing state.json + C:\savejeong-profile (savejeong login) are preserved. queue.json is backed up to queue.json.bak before refresh.
 # Pure ASCII only (Windows PowerShell 5.1 safe). Run from an Administrator PowerShell window.
@@ -203,18 +203,18 @@ $ErrorActionPreference = $prevPref
 Write-Host ("  --plan exit=" + $planCode + " : " + (($planOut.Trim() -split "`r?`n") -join " "))
 if ($planCode -ne 0) { throw "publish_savejeong.mjs --plan failed." }
 
-Write-Host "[7/9] Registering Task Scheduler: $taskName (daily 12:00, 1 trigger) ..." -ForegroundColor Cyan
+Write-Host "[7/9] Registering Task Scheduler: $taskName (daily 09:00, 1 trigger) ..." -ForegroundColor Cyan
 $runPs1 = Join-Path $baseDir "run_savejeong.ps1"
 $argLine = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $runPs1 + '"'
 $registered = $false
 try {
     $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $argLine
-    $trigger = New-ScheduledTaskTrigger -Daily -At "12:00"
+    $trigger = New-ScheduledTaskTrigger -Daily -At "09:00"
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 5)
     if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
     }
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Description "savejeong blog auto publish daily 12:00 (independent Playwright profile C:\savejeong-profile; never touches clip/myungli tasks)" | Out-Null
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Description "savejeong blog auto publish daily 09:00 (independent Playwright profile C:\savejeong-profile; waits for clip lock; never touches clip/myungli tasks)" | Out-Null
     $registered = $true
 } catch {
     Write-Host ("  Register-ScheduledTask failed (" + $_.Exception.Message + ") - trying schtasks.exe fallback...") -ForegroundColor Yellow
@@ -222,7 +222,7 @@ try {
 if (-not $registered) {
     # No-spaces path (C:\savejeong-publisher\run_savejeong.ps1) so no inner quotes are needed in the /TR string.
     $tr = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ' + $runPs1
-    & schtasks.exe /Create /TN $taskName /TR $tr /SC DAILY /ST 12:00 /F | Out-Null
+    & schtasks.exe /Create /TN $taskName /TR $tr /SC DAILY /ST 09:00 /F | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw ("Could not register Task Scheduler task '" + $taskName + "'. Run this installer from an Administrator PowerShell window and retry.")
     }
@@ -231,7 +231,7 @@ $taskObj = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 if ($null -eq $taskObj) { throw ("Task Scheduler task '" + $taskName + "' was not registered.") }
 $triggerCount = @($taskObj.Triggers).Count
 $taskInfo = Get-ScheduledTaskInfo -TaskName $taskName
-Write-Host ("  Task registered: " + $taskName + " | triggers: " + $triggerCount + " (daily 12:00) | next run: " + $taskInfo.NextRunTime) -ForegroundColor Green
+Write-Host ("  Task registered: " + $taskName + " | triggers: " + $triggerCount + " (daily 09:00) | next run: " + $taskInfo.NextRunTime) -ForegroundColor Green
 
 Write-Host "[7b] Checking existing clip / myungli tasks (READ-ONLY - never modified)..." -ForegroundColor Cyan
 $watch = @("NaverClipAutoUpload", "MyungliAutoPublish", "MyungliShoppingAuto")
@@ -243,9 +243,9 @@ foreach ($tn in $watch) {
         try { if ($tr.StartBoundary) { $times += ([string]$tr.StartBoundary) } } catch {}
     }
     $hit12 = $false
-    foreach ($tb in $times) { if ($tb -match "T12:00") { $hit12 = $true } }
+    foreach ($tb in $times) { if ($tb -match "T09:00") { $hit12 = $true } }
     if ($hit12) {
-        Write-Host ("  WARNING: " + $tn + " has a 12:00 trigger (time overlap with SavejeongBlogAuto): " + ($times -join ", ")) -ForegroundColor Yellow
+        Write-Host ("  INFO: " + $tn + " also runs at 09:00 (safe: wrapper waits up to 120s for clip lock + uses separate C:\savejeong-profile): " + ($times -join ", ")) -ForegroundColor Yellow
     } else {
         Write-Host ("  " + $tn + ": untouched | triggers: " + ($times -join ", ")) -ForegroundColor Gray
     }
@@ -288,7 +288,7 @@ Write-Host ""
 Write-Host ("ALL READY (install) - savejeong independent publisher installed at " + $baseDir) -ForegroundColor Green
 Write-Host ("  Queue: " + $postCount + " posts | first: " + $firstPost.id + " publishAfter=" + $firstPost.publishAfter)
 Write-Host ("  State: " + $statePath + " | Profile: " + $profileDir + " (savejeong only; clip/myungli profiles untouched)")
-Write-Host ("  Schedule: " + $taskName + " daily 12:00 | Log: " + (Join-Path $logsDir "savejeong_run.log"))
+Write-Host ("  Schedule: " + $taskName + " daily 09:00 | Log: " + (Join-Path $logsDir "savejeong_run.log"))
 Write-Host ""
 
 if ($SkipPostInstall) {
@@ -339,7 +339,7 @@ try {
 Write-Host ""
 if ($pubExit -eq 0) {
     Write-Host "ALL DONE - savejeong auto publisher is LIVE." -ForegroundColor Green
-    Write-Host ("  Next auto run: " + $taskName + " daily 12:00 | log: " + (Join-Path $logsDir "savejeong_run.log"))
+    Write-Host ("  Next auto run: " + $taskName + " daily 09:00 | log: " + (Join-Path $logsDir "savejeong_run.log"))
     exit 0
 } elseif ($pubExit -eq 4) {
     Write-Host "PUBLISH STEP STOPPED: PROFILE_BUSY (close the open savejeong Chrome window and re-run -PublishNow)." -ForegroundColor Yellow

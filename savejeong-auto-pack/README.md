@@ -13,7 +13,7 @@ $f="$env:TEMP\setup_savejeong.ps1"; iwr "https://raw.githubusercontent.com/savej
 1. `C:\savejeong-publisher` (스크립트·큐·포스트·이미지·상태·로그) 와 `C:\savejeong-profile` (savejeong 전용 Chrome 프로필) 생성 — 기존 프로필·`state.json`은 절대 지우지 않음
 2. `playwright-core` 설치 (없을 때만)
 3. `node --check` · `--selftest` · `--plan` 검증
-4. `SavejeongBlogAuto` 작업 스케줄러 등록 — **매일 12:00 1트리거** (`NaverClipAutoUpload`·`MyungliAutoPublish`·`MyungliShoppingAuto`는 읽기만 하고 절대 수정하지 않음)
+4. `SavejeongBlogAuto` 작업 스케줄러 등록 — **매일 09:00 1트리거** (`NaverClipAutoUpload`·`MyungliAutoPublish`·`MyungliShoppingAuto`는 읽기만 하고 절대 수정하지 않음)
 5. **지금 로그인 확인** (`-CheckLogin`) — 풀렸으면 눈에 보이는 Chrome 창에 네이버 로그인/QR 화면을 열어 최대 180초 대기, 로그인 확인되면 프로필에 저장하고 계속 진행
 6. **오늘 A1(버거킹) 1편 즉시 발행** (`-PublishNow`) — 오늘 이미 발행했으면 `state.json` 중복 방지 가드로 안전하게 SKIP
 
@@ -30,7 +30,7 @@ $f="$env:TEMP\setup_savejeong.ps1"; iwr "https://raw.githubusercontent.com/savej
 ## 안전장치
 
 - **프로필 분리**: `C:\savejeong-profile` 만 사용. `C:\myungli-profile`, `C:\naver-publisher`(클립 `ego-browser`)와 100% 별개.
-- **실행 시각 분리**: `SavejeongBlogAuto` 매일 **12:00** (클립 09:00·15:00·21:00, myungli 10:00·18:00과 겹치지 않음). 래퍼는 `NaverClipAutoUpload`가 `Running`이면 최대 120초 대기 후 그래도 실행 중이면 exit 0으로 안전 종료.
+- **실행 시각**: `SavejeongBlogAuto` 매일 **09:00** (클립 `09:00`과 같은 시각이지만 전용 프로필 `C:\savejeong-profile`로 완전 분리). 래퍼는 `NaverClipAutoUpload`가 `Running`이면 최대 120초 대기 후 그래도 실행 중이면 exit 0으로 안전 종료.
 - **PROFILE_BUSY**: Windows에서 `C:\savejeong-profile`을 쥔 chrome.exe command line 사전 점검 + Playwright `ProcessSingleton` 오류 감지 → exit 4 + `logs\profile_busy-*.png` 스크린샷.
 - **로그인 풀림**: exit 2로 튕기지 않고 headed 로그인 창을 열어 최대 180초 대기, 실패 시 `logs\login-timeout-*.png` 저장 후 exit 2.
 - **중복 방지**: `state.json` 발행 이력 + 하루 1편(`dailyLimit: 1`) 가드 — `--publish-now`도 오늘 이미 발행했으면 SKIP.
