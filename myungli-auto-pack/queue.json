@@ -6,7 +6,7 @@
     "minGapHours": 48,
     "minGapHardMinHours": 24
   },
-  "generatedAt": "2026-12-21T01:13:34.978Z",
+  "generatedAt": "2026-12-21T01:31:46.696Z",
   "note": "myungli 전용 자동 발행 큐. publishAfter(KST) 이후이면서 이전 발행 글과 minGapHours(하한 24h) 이상 간격일 때 하루 1편만 발행한다.",
   "posts": [
     {
@@ -98,6 +98,161 @@
       ],
       "expected": {
         "charsNoSpace": 1092,
+        "quoteCount": 4,
+        "imageCount": 3
+      }
+    },
+    {
+      "id": "shopping-01-krups-sa4001k0",
+      "title": "\"699,000원 → 504,000원\" 크룹스 초슬림 커피머신, 폭 15cm면 매일 원두 커피 될까?",
+      "category": "비즈니스·경제",
+      "tags": [
+        "크룹스커피머신",
+        "커피크러쉬",
+        "SA4001K0",
+        "전자동커피머신",
+        "초슬림커피머신",
+        "가정용에스프레소",
+        "원두커피",
+        "홈카페",
+        "1인가구가전",
+        "커피머신할인"
+      ],
+      "publishAfter": "2026-12-29T09:30:00+09:00",
+      "minGapHours": 48,
+      "dir": "posts\\shopping-01-krups-sa4001k0",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1141,
+        "quoteCount": 4,
+        "imageCount": 3
+      }
+    },
+    {
+      "id": "shopping-02-spao-warmtech",
+      "title": "\"1+1 18,060원\" 스파오 웜테크 레깅스·타이즈, 부부가 같이 사면 배송비 0원?",
+      "category": "비즈니스·경제",
+      "tags": [
+        "스파오웜테크",
+        "WARMTECH",
+        "스파오레깅스",
+        "스파오타이즈",
+        "SPYVGAVA05",
+        "SPXVGAVA04",
+        "발열내복",
+        "겨울내복추천",
+        "커플내복",
+        "1+1내복"
+      ],
+      "publishAfter": "2026-12-31T09:30:00+09:00",
+      "minGapHours": 48,
+      "dir": "posts\\shopping-02-spao-warmtech",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1040,
+        "quoteCount": 4,
+        "imageCount": 3
+      }
+    },
+    {
+      "id": "shopping-03-cuckoo-cfd-dnl301dcw",
+      "title": "\"949,000원 → 599,000원\" 쿠쿠 음식물처리기, 2.6L면 3인 가정에 맞을까?",
+      "category": "비즈니스·경제",
+      "tags": [
+        "쿠쿠음식물처리기",
+        "CFD-DNL301DCW",
+        "건조분쇄식음식물처리기",
+        "에코웨일",
+        "음식물처리기추천",
+        "주방가전",
+        "음식물쓰레기처리",
+        "2.6L음식물처리기",
+        "쿠쿠가전",
+        "음식물처리기할인"
+      ],
+      "publishAfter": "2027-01-02T09:30:00+09:00",
+      "minGapHours": 48,
+      "dir": "posts\\shopping-03-cuckoo-cfd-dnl301dcw",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1149,
+        "quoteCount": 4,
+        "imageCount": 3
+      }
+    },
+    {
+      "id": "shopping-04-olz-nonslip-hanger",
+      "title": "\"10개 13,500원\" 올지 논슬립 옷걸이, 니트 어깨뿔 정말 막아 줄까?",
+      "category": "비즈니스·경제",
+      "tags": [
+        "올지옷걸이",
+        "논슬립옷걸이",
+        "어깨뿔방지옷걸이",
+        "회전고리옷걸이",
+        "라운드옷걸이",
+        "니트옷걸이",
+        "옷장정리",
+        "옷걸이10개",
+        "올지",
+        "겨울옷관리"
+      ],
+      "publishAfter": "2027-01-04T09:30:00+09:00",
+      "minGapHours": 48,
+      "dir": "posts\\shopping-04-olz-nonslip-hanger",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1051,
+        "quoteCount": 4,
+        "imageCount": 3
+      }
+    },
+    {
+      "id": "shopping-05-cuckoo-chm-ca10q",
+      "title": "\"439,000원 → 223,000원\" 쿠쿠 DC 카본매트 퀸, 49% 할인 지금 사도 될까?",
+      "category": "비즈니스·경제",
+      "tags": [
+        "쿠쿠카본매트",
+        "CHM-CA10Q",
+        "DC카본매트",
+        "온열매트퀸",
+        "전기카본매트",
+        "좌우분리난방",
+        "겨울침대가전",
+        "카본매트추천",
+        "쿠쿠온열매트",
+        "전기요할인"
+      ],
+      "publishAfter": "2027-01-06T09:30:00+09:00",
+      "minGapHours": 48,
+      "dir": "posts\\shopping-05-cuckoo-chm-ca10q",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1089,
         "quoteCount": 4,
         "imageCount": 3
       }
