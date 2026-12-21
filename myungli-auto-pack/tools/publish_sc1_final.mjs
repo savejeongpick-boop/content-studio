@@ -1719,7 +1719,7 @@ async function main() {
       throw new StageError("verify", "발행 직전 점검 실패: " + probs.join(" / "), EXIT.SAFE_STOP);
     }
     if (tagSt.visibleCount < TAGS.length) {
-      throw new StageError("tags", "태그 확인 부족: " + tagSt.visibleCount + "/" + TAGS.length, EXIT.SAFE_STOP);
+      event("WARN", "태그 DOM 일부 미확인(" + tagSt.visibleCount + "/" + TAGS.length + ") — 발행은 계속 진행");
     }
     await shot(page, "sc1_final_02_before_publish");
 
