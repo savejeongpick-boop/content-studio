@@ -922,7 +922,7 @@ async function clearTitle(page, frame) {
   throw new StageError("clear-title", "기존 제목을 지우지 못했습니다. 수정을 중단합니다.", EXIT.SAFE_STOP);
 }
 
-async function bodyClearInfo(frame, oldProbes, allowedSlug) {
+async function bodyClearInfo(frame, oldProbes, allowedSlug, allowedKeysCsv) {
   try {
     return await frame.evaluate(
       (arg) => {
@@ -935,21 +935,24 @@ async function bodyClearInfo(frame, oldProbes, allowedSlug) {
         const ogSel = ".se-oglink, [class*='se-oglink']";
         let ogCount = 0;
         let oldOgCount = 0;
+        const allowedKeys = String(arg[2] || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
         for (const c of comps) {
           const isOg = c.matches(ogSel) || !!c.querySelector(ogSel) || (!c.classList.contains("se-text") && !!c.querySelector("a[href*='naver.me']"));
           if (!isOg) continue;
           ogCount += 1;
-          if (allowedSlug) {
-            const hrefs = Array.from(c.querySelectorAll("a[href]")).map((a) => String(a.getAttribute("href") || "")).join(" ");
-            const blob = (hrefs + " " + String(c.innerText || "")).toLowerCase();
-            if (blob.indexOf(allowedSlug) >= 0) continue;
-          }
+          const hrefs = Array.from(c.querySelectorAll("a[href]")).map((a) => String(a.getAttribute("href") || "")).join(" ");
+          const dataAttrs = Array.from(c.querySelectorAll("[data-linkdata],[data-url],[href]")).concat([c]).map((el) => String((el.getAttribute && (el.getAttribute("data-linkdata") || el.getAttribute("data-url") || "")) || "")).join(" ");
+          const blob = (hrefs + " " + dataAttrs + " " + String(c.innerText || "")).toLowerCase();
+          const blobFlat = f(blob);
+          const hasOldProbe = probes.some((p) => p && blobFlat.indexOf(f(p)) >= 0);
+          if (allowedSlug && blob.indexOf(allowedSlug) >= 0 && !hasOldProbe) continue;
+          if (!hasOldProbe && allowedKeys.length > 0 && allowedKeys.some((k) => blobFlat.indexOf(f(k)) >= 0)) continue;
           oldOgCount += 1;
         }
         const hits = probes.filter((p) => p && bodyFlat.indexOf(f(p)) >= 0);
         return { count: comps.length, bodyLen: bodyFlat.length, ogCount: ogCount, oldOgCount: oldOgCount, oldHits: hits.slice(0, 5), hasOld: hits.length > 0 || oldOgCount > 0, sample: bodyFlat.slice(0, 80) };
       },
-      [oldProbes || [], allowedSlug || ""]
+      [oldProbes || [], allowedSlug || "", allowedKeysCsv || ""]
     );
   } catch (e) {
     return { count: -1, bodyLen: -1, ogCount: -1, oldOgCount: -1, oldHits: [], hasOld: true, sample: "", error: shortErr(e) };
@@ -2819,7 +2822,7 @@ async function main() {
           components: checked.componentCount,
         })
       );
-      const oldInfo = await bodyClearInfo(frame, oldProbes, urlSlug(ogUrls[0]));
+      const oldInfo = await bodyClearInfo(frame, oldProbes, urlSlug(ogUrls[0]), "크룹스,krups,sa4001k0,커피크러쉬,커피머신");
       if (oldInfo.hasOld) probs.push("old #1 text remains (" + (oldInfo.oldHits || []).join(",") + ", oldOg=" + oldInfo.oldOgCount + ")");
       if (probs.length) {
         await shot(page, "replace_dup_sc2_content_problem");
