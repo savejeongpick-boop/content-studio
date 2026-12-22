@@ -1,0 +1,101 @@
+# social-ai-video-pack — AI 제작 영상 전용 인스타 릴스 · 스레드 · X 자동 업로더
+
+AI 로 만든 세로 영상(`media/drawing-60s-bgm-only.mp4`, 60초 · 720×1280 · 24fps)을
+**인스타그램 릴스(`@savejeong.pick`) · 스레드(`@savejeong.pick`) · X(`@Savejeong3`)** 에
+각각 업로드하는 PC 스크립트입니다. (Playwright + Chrome, 전용 프로필 `C:\social-ai-profile`)
+
+## 설치 (원영님 PC · 관리자 PowerShell · 복붙 1줄)
+
+**A. 지금 바로 설치 + 업로드** (`--now --platform all`)
+
+```powershell
+$f="$env:TEMP\setup_social_ai.ps1"; iwr "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/social-ai-video-pack/setup_social_ai.ps1" -UseBasicParsing -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
+```
+
+이 1줄이 하는 일:
+1. `C:\social-ai-publisher` (스크립트·큐·상태·로그·영상)와 `C:\social-ai-profile` (이 팩 전용 Chrome 프로필) 생성 — 기존 `C:\myungli-profile`·`C:\savejeong-profile`·`C:\naver-publisher` 는 건드리지 않음
+2. `publish_social_ai.mjs`·`run_social_ai.ps1`·`queue.json`·`README.md`·`media\*.mp4` 다운로드, `state.json` 은 없을 때만 생성(기존 발행 이력 보존)
+3. `playwright-core` 설치(이미 있으면 재사용, 브라우저는 PC의 Chrome 사용)
+4. `node --check` · `--selftest` · `--plan` 검증 출력
+5. **지금 3곳 업로드** — 로그인 안 된 플랫폼이 있으면 눈에 보이는 Chrome 창이 자동으로 열리고, 직접 로그인할 때까지 최대 **180초** 기다립니다(로그인되면 쿠키가 프로필에 저장돼 다음부터 자동 로그인).
+   - 인스타그램은 `@savejeong.pick` 로그인
+   - 스레드는 같은 창에서 `Instagram으로 계속` 버튼을 자동 클릭해 인스타 세션으로 연결
+   - X 는 `@Savejeong3` 로그인
+
+> ⚠ `--now` 는 `publishAfter`(기본 15:00)를 건너뛰고 **즉시** 올립니다. 인스타 기존 캐러셀(10:30·19:30)과 4~6시간 간격을 지키려면 **15:00 이후**에 실행하거나 아래 B 예약을 쓰세요.
+
+**B. 매일 15:00 예약 자동화로 설치** (오늘 15:00 에 첫 업로드, 지금은 로그인 확인만)
+
+```powershell
+$f="$env:TEMP\setup_social_ai.ps1"; iwr "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/social-ai-video-pack/setup_social_ai.ps1" -UseBasicParsing -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f -Schedule
+```
+
+- `SocialAiVideoAuto` 작업 스케줄러 등록(매일 15:00 1트리거, `StartWhenAvailable`) + 지금 3곳 로그인 확인(`-LoginOnly`)
+- **지금 바로 업로드까지** 하려면 `-Schedule -RunNow`
+- 설치만 하고 실행은 나중에: `-SkipRun`
+
+## 파일
+
+| 파일 | 설명 |
+|---|---|
+| `publish_social_ai.mjs` | 업로더 (`--platform ig\|threads\|x\|all`, `--now`, `--login-only`, `--dry-run`, `--plan`, `--selftest`, `--post <id>`, `--force`) |
+| `run_social_ai.ps1` | PowerShell 래퍼 (로그 `logs\social_ai_run.log`, 프로필 락 사전 점검 → `PROFILE_BUSY` exit 4 + 스크린샷) |
+| `setup_social_ai.ps1` | 원클릭 설치/실행기 (기본 즉시 실행, `-Schedule` 매일 15:00 등록) |
+| `queue.json` | 업로드 큐 — 항목 1건 `drawing-60s-bgm-only` (publishAfter `2026-12-22T15:00:00+09:00`) + 플랫폼별 캡션 |
+| `state.json` | 플랫폼별 `status`·`url`·`publishedAt` 개별 기록 (초기 빈 상태) |
+| `media/drawing-60s-bgm-only.mp4` | 원본 영상 (60.000초, 720×1280, 24fps, H.264/AAC, 15,794,604 bytes) |
+
+## state.json 구조 (플랫폼별 개별 기록 · 중복 방지)
+
+```json
+{
+  "items": {
+    "drawing-60s-bgm-only": {
+      "ig":      { "status": "published", "url": "https://www.instagram.com/reel/…", "publishedAt": "…", "aiLabel": "on", "threadsShare": "off" },
+      "threads": { "status": "published", "url": "https://www.threads.com/@savejeong.pick/post/…", "publishedAt": "…" },
+      "x":       { "status": "failed",    "error": "…", "attempts": 1, "screenshot": "logs/err_x_….png" }
+    }
+  }
+}
+```
+
+- `status: "published"` 인 플랫폼은 다시 실행해도 **절대 재업로드하지 않습니다**.
+- 한 플랫폼이 실패하면 그 플랫폼만 `failed`(또는 `unconfirmed`)로 기록하고, **다른 성공 플랫폼 기록은 그대로 보존**한 채 중단합니다. 다음 실행은 실패한 플랫폼만 다시 시도합니다.
+- `unconfirmed`(공유 클릭까지 갔지만 완료 확인 못 함)는 중복 게시를 막기 위해 자동 재시도하지 않습니다. 앱에서 게시 여부를 확인한 뒤 `state.json` 을 정리하거나 `--force` 로만 재시도하세요.
+
+## 자주 쓰는 명령 (설치 후)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\social-ai-publisher\run_social_ai.ps1 -Plan        # 지금 선택될 항목/예약 시각만 확인
+powershell -ExecutionPolicy Bypass -File C:\social-ai-publisher\run_social_ai.ps1 -LoginOnly   # 3곳 로그인 상태 확인(필요 시 창 열림)
+powershell -ExecutionPolicy Bypass -File C:\social-ai-publisher\run_social_ai.ps1 -Now         # 지금 바로 업로드(미발행 플랫폼만)
+powershell -ExecutionPolicy Bypass -File C:\social-ai-publisher\run_social_ai.ps1 -DryRun      # 업로드 없이 화면/로그인/셀렉터 점검 + DOM 덤프
+powershell -ExecutionPolicy Bypass -File C:\social-ai-publisher\run_social_ai.ps1 -SelfTest    # 큐·영상·캡션 검사
+powershell -ExecutionPolicy Bypass -File C:\social-ai-publisher\run_social_ai.ps1 -Now -Platform ig   # 한 곳만
+```
+
+## 향후 AI 영상 추가 방법
+
+1. 새 mp4 를 `C:\social-ai-publisher\media\` 에 넣고 (리포지토리에는 `social-ai-video-pack/media/` 에 커밋)
+2. `queue.json` 의 `items` 배열에 항목을 덧붙입니다 (`id`, `title`, `file`, `publishAfter`, `platforms`, `captions.{ig,threads,x}`, `expected.{bytes,sha256}`)
+3. `--selftest` 로 검사(캡션에 `AI` 표기 필수, 금지 문구·글자수 검사) 후 예약 실행
+
+## 안전장치
+
+- **프로필 분리**: `C:\social-ai-profile` 전용. `C:\myungli-profile` / `C:\savejeong-profile` / 클립 프로필과 무관.
+- **로그인**: 비밀번호 하드코딩 없음 · 자동 캡차 우회 없음. 로그인이 필요하면 눈에 보이는 창을 띄워 직접 로그인만 기다립니다(180초). 보안 확인(`/challenge`, CAPTCHA 문구 등)이 감지되면 즉시 중단(exit 6).
+- **계정 확인**: 화면에서 로그인 핸들을 읽어 기대 계정(`@savejeong.pick` / `@Savejeong3`)과 다르면 업로드하지 않고 중단(exit 3).
+- **실패 시**: 실패한 플랫폼에 대해 `logs\err_<platform>_<시각>.png` 스크린샷 + `logs\diag_<platform>_<시각>.json` (URL·화면 문구·버튼 목록) 저장 후 안전 종료.
+- **인스타 옵션(가능할 때 자동)**: `AI로 생성된 콘텐츠 라벨` 스위치 ON 시도, `Threads에 공유` 스위치 OFF 시도. UI 에서 못 찾으면 경고 로그를 남기고 캡션의 AI 표기(`* AI 생성 영상 + 자체 합성 BGM`)를 그대로 유지합니다.
+- **간격**: 인스타 기존 캐러셀(10:30·19:30)을 피해 기본 예약 시각 **15:00** · 큐 `minGapHours` 4시간(하한 4시간) · 하루 1건(`dailyLimit: 1`).
+
+## 종료 코드
+
+`0` 정상(발행/SKIP/dry-run/selftest/login OK) · `1` 일반 오류 · `2` 로그인 필요(180초 초과) · `3` 다른 계정 로그인 · `4` 브라우저 실패/PROFILE_BUSY · `5` 결과 미확인(중복 방지 잠금) · `6` CAPTCHA/보안 확인
+
+## 솔직한 한계
+
+- 인스타그램·스레드·X 의 **PC 웹 UI 는 예고 없이 바뀔 수 있습니다.** 셀렉터는 2025~2026년 공개된 웹 UI 구조(만들기 버튼, `input[type=file]`, 캡션 입력란, 게시/공유 버튼, 프로필의 최신글 링크)를 여러 후보로 두고 찾도록 작성했지만, UI가 크게 바뀌면 업로드가 실패할 수 있습니다. 이때는 `--dry-run` + `logs\err_<platform>_*.png` · `diag_*.json` 으로 어디서 멈췄는지 확인하고 셀렉터를 갱신해야 합니다.
+- **첫 1회는 플랫폼별 수동 로그인**이 필요합니다(창이 자동으로 열림, 180초). 로그인·2단계 인증·캡차는 원영님이 직접 처리해야 하며 스크립트는 대신하지 않습니다.
+- 인스타 `AI 생성 라벨` ON / `Threads 공유` OFF 자동 토글은 **화면에 해당 스위치가 있을 때만** 동작합니다(없거나 위치가 바뀌면 경고 후 캡션 표기로 대체). 업로드 후 앱에서 한 번 확인하는 것이 안전합니다.
+- 영상 업로드 후 처리·게시 확인에는 회선/기기 속도에 따라 수십 초가 걸릴 수 있습니다.
