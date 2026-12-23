@@ -4,6 +4,8 @@
 //   - 설치 폴더     : C:\social-ai-publisher  (queue.json / state.json / media\ / logs\)
 //   - 브라우저 프로필: C:\social-ai-profile    (전용 — C:\myungli-profile, C:\savejeong-profile 과 100% 분리)
 //   - 기존 정상 패턴(savejeong-auto-pack / naver-clip-pack)의 프로필 락 점검·로그인 대기·state.json 중복 방지·스크린샷 저장 방식을 재사용한다.
+//   - 2026-12-23 UI 대응: 인스타 좌측 '새로 만들기' 그룹(게시물/라이브 방송/광고 — <a href="#"><svg aria-label="게시물"> 링크) → '새 게시물 만들기' 다이얼로그의 숨김 input[type=file],
+//     filechooser('컴퓨터에서 선택') 폴백, 스레드 '새로운 스레드' 다이얼로그('미디어 첨부' svg title), X /compose/post 다이얼로그(tweetButton) 우선을 반영.
 //
 // 사용법 (보통은 run_social_ai.ps1 래퍼로 실행):
 //   node publish_social_ai.mjs                       예약 큐에서 지금 올릴 1건을 선택해 미발행 플랫폼만 업로드
@@ -708,7 +710,7 @@ async function detectLogin(context, page, platform) {
       if (p === "ig") {
         const loginForm = has('input[name="username"]') || has('input[name="password"]');
         out.loggedOutHint = loginForm || /\/accounts\/login|\/accounts\/emailsignup|\/challenge|\/accounts\/suspended/i.test(location.pathname);
-        out.loggedInHint = has('[aria-label="새 게시물 만들기"], [aria-label="Create"], a[href="/create/select/"], a[href^="/direct/"], a[href^="/explore/"]');
+        out.loggedInHint = has('[aria-label="새 게시물 만들기"], [aria-label="Create"], a[href="/create/select/"], a[href^="/direct/"], a[href^="/explore/"], a[href^="/reels/"], svg[aria-label="홈"], div[role="group"] svg[aria-label="게시물"]');
         if (!out.loggedOutHint && !loginForm && /Instagram에 로그인|Log in to Instagram|Create new account/i.test(txt) && txt.length < 2500) out.loggedOutHint = true;
       } else if (p === "threads") {
         const loginCta = Array.from(document.querySelectorAll("button, a, div[role='button'], [role='button']")).some((el) => /Instagram으로 계속|Continue with Instagram|Log in with Instagram/i.test((el.innerText || "") + " " + (el.getAttribute("aria-label") || "")));
@@ -758,6 +760,17 @@ async function detectHandle(page, platform) {
         for (const a of labeled) {
           const h = igHandle(a.getAttribute("href"));
           if (h) return h;
+        }
+        // 신버전 좌측 레일: <nav> 밖에 있고 <a href="/username/"><img alt="username님의 프로필 사진"></a> 구조.
+        // 메인 피드의 글쓴이/스토리 링크는 제외하고 좌측 레일(x<220, main 밖)만 본다.
+        for (const img of Array.from(document.querySelectorAll("a[href] img[alt]"))) {
+          const a2 = img.closest ? img.closest("a[href]") : null;
+          if (!a2) continue;
+          const r = a2.getBoundingClientRect();
+          if (r.left > 220 || r.width < 1 || r.height < 1) continue;
+          if (a2.closest("main")) continue;
+          const m = String(img.getAttribute("alt") || "").match(/^@?([A-Za-z0-9._]{2,30})(님의 프로필 사진|'s profile picture|의 프로필 사진)/);
+          if (m) return m[1];
         }
         for (const a of Array.from(document.querySelectorAll("nav a[href]"))) {
           const t = ((a.innerText || a.textContent || "") + " " + (a.getAttribute("aria-label") || "")).replace(/\s+/g, " ").trim();
@@ -936,12 +949,14 @@ async function newPlatformPage(context) {
 }
 
 // 텍스트/aria-label 이 패턴과 일치하는 보이는 버튼을 눌러준다. (정확 일치 기본, contains:true 면 부분 일치)
+// opts.scopeSelector: 예) '[role="dialog"]' — 먼저 그 범위 안에서만 찾는다(피드의 같은 이름 버튼 오클릭 방지).
+// opts.scopeFallback: 범위 안에 못 찾으면 문서 전체로 폴백(true). 기본 false.
 async function clickLabels(page, patternSources, opts) {
   const o = opts || {};
   const selectors = o.selectors || ["button", '[role="button"]', "a", '[role="link"]', "span", "div", "li"];
   const res = await page
     .evaluate(
-      ({ patternSources, selectors, contains, maxTextLen }) => {
+      ({ patternSources, selectors, contains, maxTextLen, scopeSelector, scopeFallback }) => {
         const res = [];
         for (const src of patternSources) {
           try {
@@ -955,37 +970,43 @@ async function clickLabels(page, patternSources, opts) {
           const cs = getComputedStyle(el);
           return cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
         };
-        const seen = new Set();
-        const cands = [];
-        for (const sel of selectors) {
-          let els = [];
-          try {
-            els = Array.from(document.querySelectorAll(sel));
-          } catch (e) {
-            continue;
-          }
-          for (const el of els) {
-            if (seen.has(el)) continue;
-            seen.add(el);
-            if (!vis(el)) continue;
-            if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") continue;
-            if (el.disabled || el.getAttribute("aria-disabled") === "true") continue;
-            if (el.closest && el.closest('[aria-disabled="true"], button[disabled]')) continue;
-            let t = norm(el.innerText || el.textContent);
-            if (!t) t = norm(el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("placeholder") || "");
-            if (!t || t.length > maxTextLen) continue;
-            let hit = false;
-            for (const r of res) {
-              if (contains ? r.part.test(t) : r.full.test(t)) {
-                hit = true;
-                break;
-              }
+        const scan = (root) => {
+          const seen = new Set();
+          const cands = [];
+          for (const sel of selectors) {
+            let els = [];
+            try {
+              els = Array.from(root.querySelectorAll(sel));
+            } catch (e) {
+              continue;
             }
-            if (!hit) continue;
-            const rect = el.getBoundingClientRect();
-            cands.push({ el, t, area: rect.width * rect.height });
+            for (const el of els) {
+              if (seen.has(el)) continue;
+              seen.add(el);
+              if (!vis(el)) continue;
+              if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") continue;
+              if (el.disabled || el.getAttribute("aria-disabled") === "true") continue;
+              if (el.closest && el.closest('[aria-disabled="true"], button[disabled]')) continue;
+              let t = norm(el.innerText || el.textContent);
+              if (!t) t = norm(el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("placeholder") || "");
+              if (!t || t.length > maxTextLen) continue;
+              let hit = false;
+              for (const r of res) {
+                if (contains ? r.part.test(t) : r.full.test(t)) {
+                  hit = true;
+                  break;
+                }
+              }
+              if (!hit) continue;
+              const rect = el.getBoundingClientRect();
+              cands.push({ el, t, area: rect.width * rect.height });
+            }
           }
-        }
+          return cands;
+        };
+        const scopeRoot = scopeSelector ? document.querySelector(scopeSelector) : null;
+        let cands = scopeRoot ? scan(scopeRoot) : scan(document);
+        if (!cands.length && scopeRoot && scopeFallback) cands = scan(document);
         if (!cands.length) return { clicked: false };
         cands.sort((a, b) => a.area - b.area);
         const c = cands[0];
@@ -995,81 +1016,385 @@ async function clickLabels(page, patternSources, opts) {
         try {
           c.el.click();
         } catch (e) {}
-        return { clicked: true, text: c.t.slice(0, 60), count: cands.length };
+        return { clicked: true, text: c.t.slice(0, 60), count: cands.length, scoped: !!(scopeRoot && scopeRoot.contains(c.el)) };
       },
-      { patternSources, selectors, contains: !!o.contains, maxTextLen: o.maxTextLen || 80 }
+      { patternSources, selectors, contains: !!o.contains, maxTextLen: o.maxTextLen || 80, scopeSelector: o.scopeSelector || "", scopeFallback: !!o.scopeFallback }
     )
     .catch(() => null);
   return res || { clicked: false };
 }
 
+// input[type=file] 중 영상 업로드에 쓸 수 있는 것을 고른다.
+//  - 다이얼로그([role=dialog]) 안의 input 우선, accept 에 video 가 있는 것 우선, 이미지 전용(accept=image/...) input 은 제외(프로필 사진 등)
 async function findFileInputHandle(page, opts) {
   const o = opts || {};
   const handles = await page.$$("input[type=file]").catch(() => []);
   let best = null;
+  let bestScore = -1;
   for (const h of handles) {
     const info = await h
-      .evaluate((el) => ({
-        accept: String(el.getAttribute("accept") || ""),
-        testid: String(el.getAttribute("data-testid") || ""),
-        disabled: !!el.disabled,
-      }))
+      .evaluate((el) => {
+        const dlg = el.closest ? el.closest('[role="dialog"]') : null;
+        let dlgVis = false;
+        if (dlg) {
+          const r = dlg.getBoundingClientRect();
+          const cs = getComputedStyle(dlg);
+          dlgVis = r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden";
+        }
+        return {
+          accept: String(el.getAttribute("accept") || ""),
+          testid: String(el.getAttribute("data-testid") || ""),
+          disabled: !!el.disabled,
+          inDialog: !!dlg && dlgVis,
+          multiple: !!el.multiple,
+        };
+      })
       .catch(() => null);
     if (!info || info.disabled) continue;
     const acc = info.accept.toLowerCase();
-    const acceptOk = !acc || acc.indexOf("video") >= 0 || acc.indexOf("*/*") >= 0 || acc.indexOf("*") >= 0 || acc.indexOf("image") >= 0;
-    if (o.preferTestId && info.testid === o.preferTestId) return h;
-    if (!best && acceptOk) best = h;
+    const hasVideo = acc.indexOf("video") >= 0;
+    const generic = !acc || acc.indexOf("*") >= 0;
+    const imageOnly = !hasVideo && !generic && acc.indexOf("image") >= 0;
+    if (imageOnly && o.allowImageOnly !== true) continue; // 프로필 사진/이미지 전용 input 제외
+    let score = 0;
+    if (info.inDialog) score += 4;
+    if (hasVideo) score += 3;
+    if (generic) score += 1;
+    if (info.multiple) score += 1;
+    if (o.preferTestId && info.testid === o.preferTestId) score += 10;
+    if (score > bestScore) {
+      bestScore = score;
+      best = h;
+    }
   }
   return best;
 }
 
 // 플랫폼별 입력란을 찾아 data-sai-fld 속성을 붙이고 셀렉터를 돌려준다.
-async function findField(page, platform) {
+// opts.preferDialog !== false 이면 보이는 [role=dialog] 안을 먼저 본다(뒤에 깔린 인라인 컴포저보다 모달 우선).
+async function findField(page, platform, opts) {
+  const preferDialog = !(opts && opts.preferDialog === false);
   const res = await page
-    .evaluate((p) => {
-      const isVis = (el) => {
+    .evaluate(
+      ({ p, preferDialog }) => {
+        const isVis = (el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width < 4 || r.height < 8) return false;
+          const cs = getComputedStyle(el);
+          return cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+        };
+        let list = [];
+        if (p === "ig") {
+          list = [
+            "textarea[aria-label*='캡션']",
+            "textarea[placeholder*='문구']",
+            "textarea[aria-label*='caption' i]",
+            "textarea[placeholder*='caption' i]",
+            "[contenteditable='true'][aria-label*='캡션']",
+            "[contenteditable='true'][aria-label*='caption' i]",
+            "div[role='textbox'][contenteditable='true']",
+            "textarea",
+          ];
+        } else if (p === "threads") {
+          list = ["div[role='dialog'] [contenteditable='true'][role='textbox']", "div[role='dialog'] [contenteditable='true']", "[contenteditable='true'][role='textbox']", "div[role='textbox'][contenteditable='true']", "textarea", "[contenteditable='true']"];
+        } else {
+          list = ["div[data-testid='tweetTextarea_0'][contenteditable='true']", "div[data-testid^='tweetTextarea_'][contenteditable='true']", "div[role='textbox'][contenteditable='true']", "textarea"];
+        }
+        const scopes = [];
+        if (preferDialog) {
+          for (const dlg of Array.from(document.querySelectorAll('[role="dialog"]'))) {
+            if (isVis(dlg)) scopes.push(dlg);
+          }
+        }
+        scopes.push(document);
+        document.querySelectorAll("[data-sai-fld]").forEach((e) => e.removeAttribute("data-sai-fld"));
+        for (const root of scopes) {
+          for (const sel of list) {
+            let els = [];
+            try {
+              els = Array.from(root.querySelectorAll(sel));
+            } catch (e) {
+              continue;
+            }
+            for (const el of els) {
+              if (!isVis(el)) continue;
+              if (el.disabled) continue;
+              el.setAttribute("data-sai-fld", "1");
+              return {
+                found: true,
+                sel: sel,
+                tag: el.tagName,
+                inDialog: root !== document,
+                label: el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("data-placeholder") || el.getAttribute("data-testid") || "",
+              };
+            }
+          }
+        }
+        return { found: false };
+      },
+      { p: platform, preferDialog: preferDialog }
+    )
+    .catch(() => ({ found: false }));
+  return res && res.found ? { selector: "[data-sai-fld='1']", info: res } : null;
+}
+
+// ------------------------------------------------------------------ 업로드 UI 공통 헬퍼 (신버전 다이얼로그/파일선택 대응)
+
+// filechooser 이벤트를 기다리며 '컴퓨터에서 선택' 같은 버튼을 눌러 영상 파일을 고른다. (input[type=file] 이 없을 때의 폴백)
+async function pickVideoViaChooser(page, videoPath, opts) {
+  const o = opts || {};
+  const patterns = o.patterns || ["컴퓨터에서 선택", "Select from computer", "파일 선택", "Choose file", "파일 업로드", "Upload from computer"];
+  const chooserPromise = page.waitForEvent("filechooser", { timeout: T(o.timeoutMs || 8000) }).catch(() => null);
+  const c = await clickLabels(page, patterns, {
+    selectors: o.selectors || ["button", 'div[role="button"]', '[role="button"]', "label", "span", "div", "a"],
+    contains: true,
+    maxTextLen: o.maxTextLen || 40,
+    scopeSelector: o.scopeSelector || "",
+    scopeFallback: true,
+  });
+  if (!c.clicked) {
+    chooserPromise.catch(() => {});
+    return { ok: false, clicked: false, how: "chooser" };
+  }
+  const chooser = await chooserPromise;
+  if (!chooser) return { ok: false, clicked: true, how: "chooser" };
+  await chooser.setFiles(videoPath);
+  return { ok: true, clicked: true, how: "chooser", text: c.text || "" };
+}
+
+// svg title / aria-label / img alt 로만 이름이 붙은 아이콘 버튼(예: Threads '미디어 첨부')을 누른다.
+async function clickIconButton(page, nameReSource, scopeSelector) {
+  const res = await page
+    .evaluate(
+      ({ nameReSource, scopeSelector }) => {
+        const re = new RegExp(nameReSource, "i");
+        const root = (scopeSelector && document.querySelector(scopeSelector)) || document;
+        const vis = (el) => {
+          if (!el) return false;
+          const r = el.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1) return false;
+          const cs = getComputedStyle(el);
+          return cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+        };
+        for (const s of Array.from(root.querySelectorAll("svg[aria-label], svg, img[alt], [role='img']"))) {
+          let nm = s.getAttribute("aria-label") || s.getAttribute("alt") || "";
+          if (!nm && s.querySelector) {
+            const t = s.querySelector("title");
+            if (t) nm = t.textContent || "";
+          }
+          nm = String(nm || "").replace(/\s+/g, " ").trim();
+          if (!nm || !re.test(nm)) continue;
+          const b = s.closest ? s.closest("button, [role='button'], [role='link'], a") : null;
+          if (!b || !vis(b)) continue;
+          try {
+            b.scrollIntoView({ block: "center" });
+          } catch (e) {}
+          try {
+            b.click();
+          } catch (e) {}
+          return { clicked: true, name: nm.slice(0, 40) };
+        }
+        return { clicked: false };
+      },
+      { nameReSource, scopeSelector: scopeSelector || "" }
+    )
+    .catch(() => null);
+  return res || { clicked: false };
+}
+
+// 영상 파일 첨부: input[type=file] 직접 우선 → 아이콘 버튼 + filechooser → '컴퓨터에서 선택' 버튼 + filechooser → 늦게 생기는 input.
+async function attachVideoFile(page, videoPath, opts) {
+  const o = opts || {};
+  const inputOpts = { preferTestId: o.preferTestId || "", allowImageOnly: false };
+  let fileInput = await findFileInputHandle(page, inputOpts);
+  if (fileInput) {
+    await fileInput.setInputFiles(videoPath);
+    return { ok: true, how: "input" };
+  }
+  if (o.iconRe) {
+    const chooserPromise = page.waitForEvent("filechooser", { timeout: T(o.chooserTimeoutMs || 6000) }).catch(() => null);
+    const ic = await clickIconButton(page, o.iconRe, o.scopeSelector || '[role="dialog"]');
+    if (ic.clicked) {
+      const chooser = await chooserPromise;
+      if (chooser) {
+        await chooser.setFiles(videoPath);
+        return { ok: true, how: "chooser-icon", text: ic.name };
+      }
+    } else {
+      chooserPromise.catch(() => {});
+    }
+  }
+  const ch = await pickVideoViaChooser(page, videoPath, { patterns: o.choosePatterns, scopeSelector: o.scopeSelector || '[role="dialog"]', timeoutMs: o.chooserTimeoutMs });
+  if (ch.ok) return { ok: true, how: "chooser-button", text: ch.text };
+  // 클릭 뒤에야 input[type=file] 이 생기는 UI 도 대비
+  for (let i = 0; i < 5; i++) {
+    fileInput = await findFileInputHandle(page, inputOpts);
+    if (fileInput) {
+      await fileInput.setInputFiles(videoPath);
+      return { ok: true, how: "input-late" };
+    }
+    await sleep(T(500));
+  }
+  return { ok: false, how: "none", clicked: !!ch.clicked };
+}
+
+// 인스타그램 '새 게시물 만들기' 다이얼로그가 떠 있는지 (신버전: aria-label='새 게시물 만들기' + '사진과 동영상을 여기에 끌어다 놓으세요'/'컴퓨터에서 선택')
+async function instagramCreateDialogOpen(page) {
+  return await page
+    .evaluate(() => {
+      for (const d of Array.from(document.querySelectorAll('[role="dialog"]'))) {
+        const r = d.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) continue;
+        const cs = getComputedStyle(d);
+        if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
+        const t = (d.innerText || "").replace(/\s+/g, " ");
+        const isCreate =
+          /새 게시물 만들기|게시물 만들기|사진과 동영상을|Create new post|Drag photos and videos|Select from computer|컴퓨터에서 선택/i.test(t) ||
+          !!d.querySelector('input[type="file"]');
+        if (isCreate) return true;
+      }
+      return false;
+    })
+    .catch(() => false);
+}
+
+// 인스타그램 생성 진입점 클릭: 구버전 '만들기' 버튼 → 신버전 좌측 '새로 만들기' 그룹(게시물/라이브 방송/광고)의 '게시물' 링크.
+// 신버전 링크는 <a href="#" role="link"><svg aria-label="게시물"><title>게시물</title></svg></a> 라서 innerText/aria-label 이 비어 있다 → svg title/aria-label 로 이름을 읽는다.
+async function clickInstagramCreateEntry(page) {
+  const res = await page
+    .evaluate(() => {
+      const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+      const vis = (el) => {
+        if (!el) return false;
         const r = el.getBoundingClientRect();
-        if (r.width < 4 || r.height < 8) return false;
+        if (r.width < 1 || r.height < 1) return false;
         const cs = getComputedStyle(el);
         return cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
       };
-      let list = [];
-      if (p === "ig") {
-        list = [
-          "textarea[aria-label*='캡션']",
-          "textarea[placeholder*='문구']",
-          "textarea[aria-label*='caption' i]",
-          "textarea[placeholder*='caption' i]",
-          "[contenteditable='true'][aria-label*='캡션']",
-          "[contenteditable='true'][aria-label*='caption' i]",
-          "div[role='textbox'][contenteditable='true']",
-          "textarea",
-        ];
-      } else if (p === "threads") {
-        list = ["div[role='dialog'] [contenteditable='true'][role='textbox']", "div[role='dialog'] [contenteditable='true']", "[contenteditable='true'][role='textbox']", "div[role='textbox'][contenteditable='true']", "textarea", "[contenteditable='true']"];
-      } else {
-        list = ["div[data-testid='tweetTextarea_0'][contenteditable='true']", "div[data-testid^='tweetTextarea_'][contenteditable='true']", "div[role='textbox'][contenteditable='true']", "textarea"];
-      }
-      document.querySelectorAll("[data-sai-fld]").forEach((e) => e.removeAttribute("data-sai-fld"));
-      for (const sel of list) {
-        let els = [];
+      const clickEl = (el) => {
         try {
-          els = Array.from(document.querySelectorAll(sel));
-        } catch (e) {
-          continue;
+          el.scrollIntoView({ block: "center" });
+        } catch (e) {}
+        try {
+          el.click();
+        } catch (e) {}
+      };
+      const names = (el) => {
+        const out = [];
+        const al = el.getAttribute && (el.getAttribute("aria-label") || "");
+        if (al) out.push(al);
+        const tx = norm(el.innerText || el.textContent);
+        if (tx) out.push(tx);
+        for (const s of el.querySelectorAll ? Array.from(el.querySelectorAll("svg[aria-label], img[alt], title")) : []) {
+          const v = s.getAttribute("aria-label") || s.getAttribute("alt") || s.getAttribute("title") || s.textContent || "";
+          if (v) out.push(v);
         }
-        for (const el of els) {
-          if (!isVis(el)) continue;
-          if (el.disabled) continue;
-          el.setAttribute("data-sai-fld", "1");
-          return { found: true, sel: sel, tag: el.tagName, label: el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("data-testid") || "" };
+        return norm(out.join(" "));
+      };
+      // 1) 구버전: /create 링크
+      for (const sel of ['a[href="/create/select/"]', 'a[href="/create/"]', 'a[href*="/create"]']) {
+        for (const el of Array.from(document.querySelectorAll(sel))) {
+          if (!vis(el)) continue;
+          clickEl(el);
+          return { clicked: true, how: "href", name: names(el).slice(0, 40) };
         }
       }
-      return { found: false };
-    }, platform)
-    .catch(() => ({ found: false }));
-  return res && res.found ? { selector: "[data-sai-fld='1']", info: res } : null;
+      // 2) aria-label 이 '새 게시물 만들기 / 만들기 / Create' 인 요소 (구버전·모의 테스트 포함)
+      const ariaRe = /^(새 게시물 만들기|게시물 만들기|만들기|새로 만들기|Create|Create new post|New post)$/i;
+      for (const el of Array.from(document.querySelectorAll("[aria-label], button, [role='button']"))) {
+        if (!vis(el)) continue;
+        const al = norm(el.getAttribute("aria-label") || "");
+        if (al && ariaRe.test(al)) {
+          clickEl(el);
+          return { clicked: true, how: "aria", name: al };
+        }
+      }
+      // 3) 신버전 좌측 메뉴: role=group('새로 만들기'/'Create') 안의 '게시물' 링크
+      const groupLabel = (g) => {
+        let t = g.getAttribute("aria-label") || "";
+        for (const id of String(g.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean)) {
+          const n = document.getElementById(id);
+          if (n) t += " " + (n.innerText || n.textContent || "");
+        }
+        t += " " + norm(g.innerText || "");
+        return norm(t);
+      };
+      const postRe = /^(게시물|게시물 만들기|Post|Create|Create post|New post)$/i;
+      for (const g of Array.from(document.querySelectorAll("[role='group']"))) {
+        const gl = groupLabel(g);
+        if (!/새로 만들기|만들기|Create/i.test(gl)) continue;
+        // 3a) 그룹 안의 '게시물/Post' 아이콘(svg title/aria-label)을 품은 링크 — 실제 신버전 구조
+        for (const s of Array.from(g.querySelectorAll("svg[aria-label], svg title"))) {
+          const al = norm(s.getAttribute("aria-label") ? s.getAttribute("aria-label") : s.textContent);
+          if (!/^(게시물|게시물 만들기|Post|Create post)$/i.test(al)) continue;
+          const a = s.closest ? s.closest("a, [role='link'], button, [role='button']") : null;
+          if (a && vis(a) && g.contains(a)) {
+            clickEl(a);
+            return { clicked: true, how: "group-svg", name: al };
+          }
+        }
+        // 3b) 그룹 안 링크 중 이름이 정확히 '게시물/Post' 인 것 (텍스트 링크인 변형)
+        for (const a of Array.from(g.querySelectorAll("a, button, [role='button']"))) {
+          if (!vis(a)) continue;
+          const nm = names(a);
+          if (nm.length <= 20 && postRe.test(nm)) {
+            clickEl(a);
+            return { clicked: true, how: "group", name: nm };
+          }
+        }
+      }
+      // 4) 문서 어디든 보이는 '게시물' 아이콘을 품은 링크(좌측 레일)
+      for (const s of Array.from(document.querySelectorAll("svg[aria-label]"))) {
+        const al = norm(s.getAttribute("aria-label"));
+        if (!/^(게시물|게시물 만들기|Post|Create post)$/i.test(al)) continue;
+        const a = s.closest ? s.closest("a, [role='link'], button, [role='button']") : null;
+        if (a && vis(a)) {
+          clickEl(a);
+          return { clicked: true, how: "svg", name: al };
+        }
+      }
+      return { clicked: false };
+    })
+    .catch(() => null);
+  return res || { clicked: false };
+}
+
+// 인스타그램 만들기 다이얼로그 열기. 실패해도 예외를 던지지 않고 {opened} 반환.
+async function openInstagramCreate(page, log) {
+  const L = log || (() => {});
+  if (await instagramCreateDialogOpen(page)) return { opened: true, how: "already-open" };
+  let c = await clickInstagramCreateEntry(page);
+  if (c.clicked) {
+    L("만들기 진입 클릭: " + c.how + (c.name ? " (" + c.name + ")" : ""));
+  } else {
+    // hover/클릭으로 펼쳐지는 '만들기' 버튼 변형
+    const nav = await clickLabels(page, ["새로 만들기", "만들기", "Create"], { selectors: ["[aria-label]", "button", 'div[role="button"]', "a"], maxTextLen: 20 });
+    if (nav.clicked) {
+      L("만들기 버튼 클릭: " + nav.text);
+      await sleep(T(800));
+      c = await clickInstagramCreateEntry(page);
+      if (c.clicked) L("만들기 진입 클릭(2차): " + c.how + (c.name ? " (" + c.name + ")" : ""));
+    }
+  }
+  // 다이얼로그 대기. DOM click 으로 안 열리면 Playwright 네이티브 클릭으로 한 번 더 시도한다.
+  let nativeTried = false;
+  for (let i = 0; i < 16; i++) {
+    await sleep(T(600));
+    if (await instagramCreateDialogOpen(page)) return { opened: true, how: c.how || "clicked" };
+    const fi = await findFileInputHandle(page, { preferDialog: true });
+    if (fi) return { opened: true, how: c.how || "file-input" };
+    if (!nativeTried && i >= 3) {
+      nativeTried = true;
+      try {
+        const loc = page.locator('div[role="group"] a:has(svg[aria-label="게시물"]), a:has(svg[aria-label="게시물"]), svg[aria-label="게시물"]').first();
+        if (await loc.count().catch(() => 0)) {
+          L("만들기 링크 네이티브 클릭 재시도");
+          await loc.click({ timeout: T(3000) }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+  }
+  return { opened: await instagramCreateDialogOpen(page), how: c.clicked ? c.how : "none" };
 }
 
 // 입력란에 줄바꿈 포함 텍스트를 입력한다. (키보드 입력 우선, 실패 시 입력 이벤트 폴백)
@@ -1256,36 +1581,45 @@ async function latestUrlFromProfile(context, platform) {
 
 async function publishInstagram(context, page, item, caption, videoPath) {
   const log = (m) => event("IG", m);
+  const DLG = '[role="dialog"]';
   await gotoPlatformHome(page, "ig");
   const cap0 = await detectCaptcha(page, "ig");
   if (cap0) throw new StageError("captcha", "CAPTCHA_DETECTED: 인스타그램 보안 확인 화면이 감지되어 중단했습니다(" + cap0 + "). PC에서 직접 확인해 주세요.", EXIT.CAPTCHA);
 
-  let fileInput = await findFileInputHandle(page, {});
+  // 1) 만들기 화면 열기 — input[type=file] 이 이미 있으면 바로, 없으면 좌측 메뉴 '만들기 → 게시물'(신버전: '새로 만들기' 그룹) 클릭
+  let fileInput = await findFileInputHandle(page, { preferDialog: true });
   if (!fileInput) {
-    const c = await clickLabels(page, ["새 게시물 만들기", "Create", "만들기", "New post", "게시물 만들기"], { selectors: ["a", "button", 'div[role="button"]', "[aria-label]"] });
-    if (!c.clicked) {
-      const direct = await page.$('a[href*="/create"]').catch(() => null);
-      if (direct) await direct.click().catch(() => {});
-    }
-    await sleep(T(1500));
-    await clickLabels(page, ["^릴스$", "^Reel$", "^Reels$"], { selectors: ["button", 'div[role="button"]', '[role="tab"]', "span", "div"] }).catch(() => {});
+    const opened = await openInstagramCreate(page, log);
+    if (!opened.opened) log("만들기 화면이 열리지 않음 (how=" + opened.how + ")");
+    // 구버전 다이얼로그의 '릴스' 탭(있을 때만, 다이얼로그 안에서)
+    await clickLabels(page, ["^릴스$", "^Reel$", "^Reels$"], { selectors: ["button", 'div[role="button"]', '[role="tab"]', "span", "div"], scopeSelector: DLG }).catch(() => {});
     await sleep(T(800));
     for (let i = 0; i < 12 && !fileInput; i++) {
-      fileInput = await findFileInputHandle(page, {});
+      fileInput = await findFileInputHandle(page, { preferDialog: true });
       if (!fileInput) await sleep(T(1000));
     }
   }
-  if (!fileInput) throw new StageError("ig", "인스타그램 만들기 화면에서 파일 선택 입력(input[type=file])을 찾지 못했습니다. 웹 UI가 바뀌었을 수 있습니다.", EXIT.ERROR);
-  await fileInput.setInputFiles(videoPath);
-  log("영상 선택됨: " + path.basename(videoPath));
+  // 2) 영상 선택 — 숨김 input[type=file] 에 직접 넣거나, 없으면 filechooser('컴퓨터에서 선택' 버튼) 로 폴백
+  let attached = { ok: false, how: "none" };
+  if (fileInput) {
+    await fileInput.setInputFiles(videoPath);
+    attached = { ok: true, how: "input" };
+  } else {
+    attached = await attachVideoFile(page, videoPath, {
+      scopeSelector: DLG,
+      choosePatterns: ["컴퓨터에서 선택", "Select from computer", "파일 선택", "Choose file", "파일 업로드", "Upload from computer"],
+    });
+  }
+  if (!attached.ok) throw new StageError("ig", "인스타그램 만들기 화면에서 파일 선택 입력(input[type=file])을 찾지 못했습니다. 웹 UI가 바뀌었을 수 있습니다.", EXIT.ERROR);
+  log("영상 선택됨(" + attached.how + "): " + path.basename(videoPath));
   await sleep(T(2500));
 
-  // 다음/확인 반복 → 캡션 화면까지 (영상 처리 대기 포함, 최대 약 30단계)
+  // 다음/확인 반복 → 캡션 화면까지 (영상 처리 대기 포함, 최대 약 30단계). 다이얼로그 안의 버튼만 누른다(피드의 '다음' 오클릭 방지).
   let field = null;
   for (let step = 0; step < 30; step++) {
     field = await findField(page, "ig");
     if (field) break;
-    const next = await clickLabels(page, ["^다음$", "^Next$", "^확인$", "^OK$", "^Continue$"], { selectors: ["button", 'div[role="button"]'] });
+    const next = await clickLabels(page, ["^다음$", "^Next$", "^확인$", "^OK$", "^Continue$"], { selectors: ["button", 'div[role="button"]', '[role="button"]'], scopeSelector: DLG });
     if (next.clicked) {
       log("단계 버튼 클릭: " + next.text);
       await sleep(T(2000));
@@ -1304,7 +1638,7 @@ async function publishInstagram(context, page, item, caption, videoPath) {
   let aiLabel = "not-tried";
   let threadsShare = "not-tried";
   try {
-    const adv = await clickLabels(page, ["고급 설정", "Advanced settings"], { selectors: ["button", 'div[role="button"]', "span", "div"], contains: true, maxTextLen: 40 });
+    const adv = await clickLabels(page, ["고급 설정", "Advanced settings"], { selectors: ["button", 'div[role="button"]', "span", "div"], contains: true, maxTextLen: 40, scopeSelector: DLG, scopeFallback: true });
     if (adv.clicked) await sleep(T(1200));
     aiLabel = await setNearbySwitch(page, "AI\\s*(로\\s*)?(생성|라벨|콘텐츠|정보|표시)|AI-generated|AI generated|AI info|label.{0,6}AI", true);
     threadsShare = await setNearbySwitch(page, "Threads", false);
@@ -1318,19 +1652,19 @@ async function publishInstagram(context, page, item, caption, videoPath) {
     }
     log("고급 설정 결과: AI 라벨=" + aiLabel + " / Threads 공유=" + threadsShare);
     // 고급 설정 화면이면 뒤로
-    await clickLabels(page, ["^뒤로$", "^Back$"], { selectors: ["button", 'div[role="button"]', "span"], maxTextLen: 20 }).catch(() => {});
+    await clickLabels(page, ["^뒤로$", "^Back$"], { selectors: ["button", 'div[role="button"]', "span"], maxTextLen: 20, scopeSelector: DLG, scopeFallback: true }).catch(() => {});
     await sleep(T(500));
   } catch (e) {
     log("고급 설정 처리 중 오류(무시하고 계속): " + shortErr(e));
   }
 
   // 공유 버튼
-  let shared = await clickLabels(page, ["^공유$", "^공유하기$", "^Share$"], { selectors: ["button", 'div[role="button"]'], maxTextLen: 20 });
+  let shared = await clickLabels(page, ["^공유$", "^공유하기$", "^Share$", "^게시$", "^Post$"], { selectors: ["button", 'div[role="button"]'], maxTextLen: 20, scopeSelector: DLG, scopeFallback: true });
   if (!shared.clicked) {
     // 고급 설정이 열려 공유 버튼이 가려졌을 수 있어 한 번 더 시도
-    await clickLabels(page, ["^뒤로$", "^Back$"], { selectors: ["button", 'div[role="button"]', "span"], maxTextLen: 20 }).catch(() => {});
+    await clickLabels(page, ["^뒤로$", "^Back$"], { selectors: ["button", 'div[role="button"]', "span"], maxTextLen: 20, scopeSelector: DLG, scopeFallback: true }).catch(() => {});
     await sleep(T(600));
-    shared = await clickLabels(page, ["^공유$", "^공유하기$", "^Share$"], { selectors: ["button", 'div[role="button"]'], maxTextLen: 20 });
+    shared = await clickLabels(page, ["^공유$", "^공유하기$", "^Share$", "^게시$", "^Post$"], { selectors: ["button", 'div[role="button"]'], maxTextLen: 20, scopeSelector: DLG, scopeFallback: true });
   }
   if (!shared.clicked) throw new StageError("ig", "인스타그램 '공유' 버튼을 찾지 못했습니다.", EXIT.ERROR);
   log("공유 버튼 클릭");
@@ -1392,11 +1726,19 @@ async function publishThreads(context, page, item, caption, videoPath) {
   const cap0 = await detectCaptcha(page, "threads");
   if (cap0) throw new StageError("captcha", "CAPTCHA_DETECTED: 스레드 보안 확인 화면이 감지되어 중단했습니다(" + cap0 + "). PC에서 직접 확인해 주세요.", EXIT.CAPTCHA);
 
-  // 컴포저 열기
+  // 컴포저 열기: 좌측 '새로운 스레드' 버튼(신버전 다이얼로그) → 없으면 인라인 컴포저/'새 스레드 시작' 등
   let field = await findField(page, "threads");
   if (!field) {
-    const opened = await clickLabels(page, ["Start a thread", "새 스레드 시작", "새 스레드", "무슨 일이 일어나고 있나요", "What's new"], { selectors: ["button", 'div[role="button"]', '[role="button"]', '[data-pressable-container="true"]', "span", "div", "a"], contains: true, maxTextLen: 70 });
-    if (!opened.clicked) log("컴포저 버튼 자동 감지 실패 — 입력란 재탐색");
+    const exact = await clickLabels(page, ["새로운 스레드", "새 스레드", "새 스레드 시작", "Create new thread", "New thread", "Start a thread"], {
+      selectors: ["button", 'div[role="button"]', '[role="button"]', '[data-pressable-container="true"]', "a", "span"],
+      maxTextLen: 70,
+    });
+    if (exact.clicked) log("컴포저 열기 클릭: " + exact.text);
+    if (!exact.clicked) {
+      const opened = await clickLabels(page, ["Start a thread", "새 스레드 시작", "새 스레드", "무슨 일이 일어나고 있나요", "What's new", "새로운 소식을 공유해보세요", "텍스트 필드가 비어 있습니다", "새로운 스레드"], { selectors: ["button", 'div[role="button"]', '[role="button"]', '[data-pressable-container="true"]', "span", "div", "a"], contains: true, maxTextLen: 70 });
+      if (!opened.clicked) log("컴포저 버튼 자동 감지 실패 — 입력란 재탐색");
+      else log("컴포저 열기 클릭: " + opened.text);
+    }
     await sleep(T(1500));
     for (let i = 0; i < 10 && !field; i++) {
       field = await findField(page, "threads");
@@ -1410,25 +1752,20 @@ async function publishThreads(context, page, item, caption, videoPath) {
   else log("캡션 입력 완료 (" + filled.len + "자, " + filled.how + ")");
   await sleep(T(500));
 
-  // 영상 첨부
-  let fileInput = await findFileInputHandle(page, {});
-  if (!fileInput) {
-    await clickLabels(page, ["첨부", "Attach", "Add media", "미디어 추가", "사진 또는 동영상", "동영상 추가", "Media"], { selectors: ["button", 'div[role="button"]', '[aria-label]', "span"], contains: true, maxTextLen: 40 });
-    await sleep(T(1200));
-    for (let i = 0; i < 8 && !fileInput; i++) {
-      fileInput = await findFileInputHandle(page, {});
-      if (!fileInput) await sleep(T(800));
-    }
-  }
-  if (!fileInput) throw new StageError("threads", "스레드 첨부 파일 입력(input[type=file])을 찾지 못했습니다. (첨부 버튼을 못 찾았거나 UI 변경)", EXIT.ERROR);
-  await fileInput.setInputFiles(videoPath);
-  log("영상 선택됨: " + path.basename(videoPath));
+  // 영상 첨부 — 다이얼로그 안 input[type=file] 우선, 없으면 '미디어 첨부' 아이콘/버튼 + filechooser
+  const attached = await attachVideoFile(page, videoPath, {
+    scopeSelector: '[role="dialog"]',
+    iconRe: "^(미디어\\s*첨부|Add media|Attach media|Media|사진\\s*또는\\s*동영상|동영상 추가)$",
+    choosePatterns: ["첨부", "Attach", "Add media", "미디어 추가", "사진 또는 동영상", "동영상 추가", "Media"],
+  });
+  if (!attached.ok) throw new StageError("threads", "스레드 첨부 파일 입력(input[type=file])을 찾지 못했습니다. (첨부 버튼을 못 찾았거나 UI 변경)", EXIT.ERROR);
+  log("영상 선택됨(" + attached.how + "): " + path.basename(videoPath));
   await sleep(T(2000));
 
-  // 게시 버튼 활성화까지 대기 (영상 처리 시간)
+  // 게시 버튼 활성화까지 대기 (영상 처리 시간). 다이얼로그 안의 '게시'만 누른다(홈 인라인 컴포저 '게시' 오클릭 방지).
   const clickPost = async () =>
     (
-      await clickLabels(page, ["^게시$", "^게시하기$", "^Post$", "^올리기$"], { selectors: ["button", 'div[role="button"]', '[role="button"]', "span"], maxTextLen: 20 })
+      await clickLabels(page, ["^게시$", "^게시하기$", "^Post$", "^올리기$"], { selectors: ["button", 'div[role="button"]', '[role="button"]', "span"], maxTextLen: 20, scopeSelector: '[role="dialog"]', scopeFallback: true })
     ).clicked;
   let posted = false;
   const deadline = Date.now() + T(120000);
@@ -1493,25 +1830,46 @@ async function publishThreads(context, page, item, caption, videoPath) {
 
 async function publishX(context, page, item, caption, videoPath) {
   const log = (m) => event("X", m);
+  const DLG = '[role="dialog"]';
   await gotoPlatformHome(page, "x");
   const cap0 = await detectCaptcha(page, "x");
   if (cap0) throw new StageError("captcha", "CAPTCHA_DETECTED: X 보안 확인 화면이 감지되어 중단했습니다(" + cap0 + "). PC에서 직접 확인해 주세요.", EXIT.CAPTCHA);
 
-  // 컴포저 열기: 좌측 게시 버튼 클릭 → 없으면 /compose/post 로 이동
-  await clickLabels(page, ["^게시하기$", "^Post$", "^Post a post$", "^새 게시물$"], { selectors: ['a[data-testid="SideNav_NewTweet_Button"]', 'a[href="/compose/post"]', "button", 'div[role="button"]', "a"], maxTextLen: 30 });
-  await sleep(T(1200));
-  let fileInput = await findFileInputHandle(page, { preferTestId: "fileInput" });
-  if (!fileInput) {
+  // 컴포저 열기: 좌측 '게시하기/Post' 버튼 클릭(→ /compose/post 다이얼로그) → 모달이 안 열리면 /compose/post 로 직접 이동.
+  // (홈 타임라인에도 인라인 컴포저(tweetTextarea_0/fileInput)가 있어, 모달이 열렸는지 먼저 확인한다)
+  const composeOpen = async () =>
+    await page
+      .evaluate(() => {
+        for (const d of Array.from(document.querySelectorAll('[role="dialog"]'))) {
+          const r = d.getBoundingClientRect();
+          if (r.width < 2 || r.height < 2) continue;
+          const cs = getComputedStyle(d);
+          if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
+          if (d.querySelector('[data-testid^="tweetTextarea_"]') || d.querySelector('input[data-testid="fileInput"]')) return true;
+        }
+        return false;
+      })
+      .catch(() => false);
+  if (!(await composeOpen())) {
+    const c = await clickLabels(page, ["^게시하기$", "^Post$", "^Post a post$", "^새 게시물$", "^Create post$"], {
+      selectors: ['a[data-testid="SideNav_NewTweet_Button"]', 'a[href="/compose/post"]', "[aria-label='Post']", "[aria-label='게시하기']", "a", "button", 'div[role="button"]'],
+      maxTextLen: 30,
+    });
+    if (c.clicked) log("좌측 게시 버튼 클릭: " + c.text);
+    await sleep(T(1200));
+    for (let i = 0; i < 10 && !(await composeOpen()); i++) await sleep(T(500));
+  }
+  if (!(await composeOpen())) {
     await page.goto(URLS.x.compose, { waitUntil: "domcontentloaded", timeout: T(45000) }).catch(() => {});
     await sleep(T(2000));
-    fileInput = await findFileInputHandle(page, { preferTestId: "fileInput" });
+    for (let i = 0; i < 10 && !(await composeOpen()); i++) await sleep(T(500));
   }
+  let fileInput = await findFileInputHandle(page, { preferTestId: "fileInput" });
   if (!fileInput) {
-    await clickLabels(page, ["미디어", "Media", "Add photos or video", "사진 또는 동영상 추가"], { selectors: ["button", 'div[role="button"]', "[aria-label]", "span"], contains: true, maxTextLen: 40 });
+    await clickLabels(page, ["미디어", "Media", "Add photos or video", "사진 또는 동영상 추가"], { selectors: ["button", 'div[role="button"]', "[aria-label]", "span"], contains: true, maxTextLen: 40, scopeSelector: DLG, scopeFallback: true });
     await sleep(T(1200));
     fileInput = await findFileInputHandle(page, { preferTestId: "fileInput" });
   }
-  if (!fileInput) throw new StageError("x", "X 컴포저에서 파일 입력(input[data-testid=fileInput])을 찾지 못했습니다.", EXIT.ERROR);
 
   let field = await findField(page, "x");
   for (let i = 0; i < 10 && !field; i++) {
@@ -1520,8 +1878,20 @@ async function publishX(context, page, item, caption, videoPath) {
   }
   if (!field) throw new StageError("x", "X 게시물 텍스트 입력란을 찾지 못했습니다.", EXIT.ERROR);
 
-  await fileInput.setInputFiles(videoPath);
-  log("영상 선택됨: " + path.basename(videoPath));
+  let attached = { ok: false, how: "none" };
+  if (fileInput) {
+    await fileInput.setInputFiles(videoPath);
+    attached = { ok: true, how: "input" };
+  } else {
+    attached = await attachVideoFile(page, videoPath, {
+      preferTestId: "fileInput",
+      scopeSelector: DLG,
+      iconRe: "^(Add photos or video|미디어|Media)$",
+      choosePatterns: ["Add photos or video", "사진 또는 동영상 추가", "미디어", "Media"],
+    });
+  }
+  if (!attached.ok) throw new StageError("x", "X 컴포저에서 파일 입력(input[data-testid=fileInput])을 찾지 못했습니다.", EXIT.ERROR);
+  log("영상 선택됨(" + attached.how + "): " + path.basename(videoPath));
   await sleep(T(1000));
 
   const filled = await typeIntoField(page, field.selector, caption);
@@ -1534,7 +1904,12 @@ async function publishX(context, page, item, caption, videoPath) {
   const clickPost = async () =>
     page
       .evaluate(() => {
-        const btns = Array.from(document.querySelectorAll('button[data-testid="tweetButton"], button[data-testid="tweetButtonInline"], [role="button"]'));
+        const dlg = Array.from(document.querySelectorAll('[role="dialog"]')).find((d) => {
+          const r = d.getBoundingClientRect();
+          return r.width > 1 && r.height > 1 && getComputedStyle(d).display !== "none" && getComputedStyle(d).visibility !== "hidden";
+        });
+        const root = dlg || document;
+        const btns = Array.from(root.querySelectorAll('button[data-testid="tweetButton"], button[data-testid="tweetButtonInline"], [role="button"]'));
         for (const b of btns) {
           const t = (b.innerText || "").replace(/\s+/g, " ").trim();
           if (!/^(게시|게시하기|Post|올리기)$/.test(t)) continue;
@@ -1709,8 +2084,8 @@ async function dryRunPlatform(ctx, context, platform) {
     const probe = await page
       .evaluate((p) => {
         const has = (sels) => sels.some((s) => { try { return !!document.querySelector(s); } catch (e) { return false; } });
-        if (p === "ig") return { createBtn: has(['[aria-label="새 게시물 만들기"]', '[aria-label="Create"]', 'a[href="/create/select/"]', 'a[href*="/create"]']), fileInput: has(['input[type="file"]']) };
-        if (p === "threads") return { composer: has(['[aria-label*="새 스레드"]', '[data-pressable-container="true"]', '[contenteditable="true"][role="textbox"]']), fileInput: has(['input[type="file"]']) };
+        if (p === "ig") return { createBtn: has(['[aria-label="새 게시물 만들기"]', '[aria-label="Create"]', 'a[href="/create/select/"]', 'a[href*="/create"]', 'div[role="group"] a svg[aria-label="게시물"]', 'svg[aria-label="게시물"]']), createMenu: has(['div[role="group"] a svg[aria-label="게시물"]']), fileInput: has(['input[type="file"]']) };
+        if (p === "threads") return { composer: has(['[aria-label*="새 스레드"]', '[aria-label*="새로운 스레드"]', '[data-pressable-container="true"]', '[contenteditable="true"][role="textbox"]']), fileInput: has(['input[type="file"]']) };
         return { composer: has(['a[data-testid="SideNav_NewTweet_Button"]', 'a[href="/compose/post"]', '[data-testid="tweetTextarea_0"]']), fileInput: has(['input[data-testid="fileInput"]', 'input[type="file"]']) };
       }, platform)
       .catch(() => ({}));
