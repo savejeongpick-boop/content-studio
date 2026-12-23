@@ -2092,50 +2092,122 @@ async function publishX(context, page, item, caption, videoPath) {
 
   const beforeHrefs = await countHrefs(page, "\\/status\\/\\d+");
 
-  const clickPost = async () =>
+  // ★ 2026-12-23 타임아웃 원인(원격 브라우저 실측, x.com/compose/post):
+  //   X 컴포저 다이얼로그에는 늘 보이는 [role=progressbar] 두 개가 X 기본 UI 로 박혀 있다.
+  //     (1) 상단 로딩바 <div role="progressbar" aria-valuenow="0"><div data-testid="progressBar-bar" style="width:0%"></div></div> (600×3px)
+  //     (2) 글자수 카운트 링 <div data-testid="countdown-circle"><div role="progressbar">…</div></div> (20×20px)
+  //   예전처럼 "보이는 [role=progressbar] 가 없으면 준비 완료" 로 판정하면 이 둘 때문에 영원히 ready=false → Post 버튼을
+  //   한 번도 누르지 못하고 타임아웃(2026-12-23 14:37 실제 실패). 그래서 준비 여부는 Post 버튼 자체의 disabled/aria-disabled,
+  //   미디어 전용 진행 표시('Preparing media…' 등 — 상단 바·카운트 링 제외), 첨부 영상 존재로 판정한다.
+  //   probeXComposer(false) = 상태 읽기 전용, probeXComposer(true) = 위 조건을 다시 확인한 뒤에만 클릭(원자적).
+  const probeXComposer = async (doClick) =>
     page
-      .evaluate(() => {
-        const dlg = Array.from(document.querySelectorAll('[role="dialog"]')).find((d) => {
-          const r = d.getBoundingClientRect();
-          return r.width > 1 && r.height > 1 && getComputedStyle(d).display !== "none" && getComputedStyle(d).visibility !== "hidden";
-        });
-        const root = dlg || document;
-        const btns = Array.from(root.querySelectorAll('button[data-testid="tweetButton"], button[data-testid="tweetButtonInline"], [role="button"]'));
-        for (const b of btns) {
-          const t = (b.innerText || "").replace(/\s+/g, " ").trim();
-          if (!/^(게시|게시하기|Post|올리기)$/.test(t)) continue;
-          if (b.disabled || b.getAttribute("aria-disabled") === "true") continue;
-          b.click();
-          return true;
-        }
-        return false;
-      })
-      .catch(() => false);
-
-  let posted = false;
-  const deadline = Date.now() + T(120000);
-  while (Date.now() < deadline) {
-    const ready = await page
-      .evaluate(() => {
-        const pbs = Array.from(document.querySelectorAll('[role="progressbar"]'));
-        return !pbs.some((el) => {
+      .evaluate((doClick) => {
+        const isVis = (el) => {
+          if (!el) return false;
           const r = el.getBoundingClientRect();
-          if (r.width < 2 || r.height < 2) return false;
+          if (r.width < 1 || r.height < 1) return false;
           const cs = getComputedStyle(el);
           return cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
-        });
-      })
-      .catch(() => true);
-    if (ready) {
-      const clicked = await clickPost();
-      if (clicked) {
+        };
+        const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+        // 컴포저 다이얼로그: 보이는 [role=dialog] 중 tweetButton/tweetTextarea/fileInput 을 품은 맨 위(문서 순서상 마지막) 것.
+        // (X 는 숨은 role=dialog(height 0)를 앞에 두는 경우가 있어 높이/가시성을 확인하고, 마지막 하나를 고른다)
+        let root = null;
+        const dlgs = Array.from(document.querySelectorAll('[role="dialog"]')).filter(isVis);
+        for (let i = dlgs.length - 1; i >= 0; i--) {
+          const d = dlgs[i];
+          if (d.querySelector('[data-testid="tweetButton"], [data-testid^="tweetTextarea_"], input[data-testid="fileInput"]')) {
+            root = d;
+            break;
+          }
+        }
+        if (!root) {
+          // 폴백: role=dialog 없이 /compose/post 페이지에 컴포저가 바로 있는 단순 DOM(구형 모의 테스트·변형 UI)
+          const direct = document.querySelector('button[data-testid="tweetButton"], [data-testid="tweetButton"]');
+          if (direct && isVis(direct)) root = document;
+        }
+        if (!root) return { dialog: false, btn: null, mediaCount: 0, busy: [], err: "", status: "" };
+        const btn =
+          Array.from(root.querySelectorAll('button[data-testid="tweetButton"], [data-testid="tweetButton"], [data-testid="tweetButtonInline"]')).find(isVis) || null;
+        const btnInfo = btn
+          ? {
+              testid: btn.getAttribute("data-testid") || "",
+              text: norm(btn.innerText || btn.getAttribute("aria-label")).slice(0, 40),
+              disabled: !!btn.disabled || btn.getAttribute("aria-disabled") === "true",
+            }
+          : null;
+        const txt = norm(root.innerText || "");
+        const hasVisibleVideo = Array.from(root.querySelectorAll("video")).some(isVis);
+        const removeBtn = root.querySelector('button[aria-label="Remove media"], button[aria-label="미디어 제거"]');
+        const mediaCount = hasVisibleVideo || (removeBtn && isVis(removeBtn)) || /\.[A-Za-z0-9]{2,5}\s*:\s*Ready/i.test(txt) ? 1 : 0;
+        // 미디어 처리 중 표시만 골라낸다 — X 기본 UI 인 상단 로딩바(progressBar-bar)와 글자수 카운트 링(countdown-circle)은 제외
+        const busy = [];
+        for (const p of Array.from(root.querySelectorAll('[role="progressbar"]'))) {
+          if (!isVis(p)) continue;
+          if (p.querySelector('[data-testid="progressBar-bar"]')) continue;
+          if (p.closest('[data-testid="countdown-circle"]')) continue;
+          const label = norm(p.getAttribute("aria-label") || p.getAttribute("data-testid") || "");
+          if (/preparing media|uploading|processing|업로드|처리 중|준비 중/i.test(label)) busy.push(label || "media");
+          else if (p.getBoundingClientRect().width <= 64) busy.push(label || "media-progress");
+        }
+        const em = txt.match(/(?:Some of your media failed to upload|media failed to upload|could not upload|couldn't upload|could not be uploaded|could not be processed|unsupported media|파일을 업로드하지 못했습니다|미디어[^ ]* 실패)/i);
+        const sm = txt.match(/(?:[^\s]+\.(?:mp4|mov):\s*[A-Za-z가-힣]+|Preparing media\.{0,3}|Uploading|Processing)/);
+        const state = { dialog: true, btn: btnInfo, mediaCount, busy: Array.from(new Set(busy)), err: em ? em[0] : "", status: sm ? sm[0].slice(0, 60) : "" };
+        if (!doClick) return state;
+        if (!btn || !btnInfo) return Object.assign(state, { clicked: false, reason: "button-not-found" });
+        if (!/^(게시|게시하기|Post|올리기)$/.test(btnInfo.text)) return Object.assign(state, { clicked: false, reason: "label:" + btnInfo.text });
+        if (btnInfo.disabled) return Object.assign(state, { clicked: false, reason: "disabled" });
+        try {
+          btn.scrollIntoView({ block: "center" });
+        } catch (e) {}
+        btn.click();
+        return Object.assign(state, { clicked: true });
+      }, !!doClick)
+      .catch(() => null);
+
+  let posted = false;
+  let lastLog = "";
+  let readyNoMedia = 0;
+  const deadline = Date.now() + T(180000);
+  while (Date.now() < deadline) {
+    const st = await probeXComposer(false);
+    if (!st) {
+      await sleep(T(1500));
+      continue;
+    }
+    if (st.err) throw new StageError("x", "X 미디어 업로드 오류: " + st.err, EXIT.ERROR);
+    if (!st.dialog) {
+      await sleep(T(1000));
+      continue;
+    }
+    const desc = st.btn ? (st.btn.disabled ? "Post 버튼 비활성(disabled)" : "Post 버튼 활성") : "Post 버튼 미발견";
+    const line = desc + (st.busy.length ? " · 미디어 처리 중(" + st.busy.join(",") + ")" : "") + (st.status ? " · " + st.status : "") + " · 첨부 미디어 " + st.mediaCount + "개";
+    if (line !== lastLog) {
+      log("대기: " + line);
+      lastLog = line;
+    }
+    if (st.btn && !st.btn.disabled && st.busy.length === 0) {
+      if (st.mediaCount < 1) {
+        // 렌더 타이밍 한 번으로 단정하지 않고 연속 2회 확인되면 중단(영상 없는 텍스트만 게시되는 것 방지)
+        readyNoMedia += 1;
+        if (readyNoMedia >= 2) {
+          throw new StageError("x", "X 컴포저에서 첨부 영상이 사라졌습니다(업로드 실패 가능). 영상 없는 텍스트만 게시되는 것을 막기 위해 중단합니다.", EXIT.ERROR);
+        }
+        await sleep(T(1500));
+        continue;
+      }
+      readyNoMedia = 0;
+      const c = await probeXComposer(true);
+      if (c && c.clicked) {
         posted = true;
         break;
       }
+      if (c && c.reason) log("게시 클릭 보류: " + c.reason);
     }
-    await sleep(T(2000));
+    await sleep(T(1500));
   }
-  if (!posted) throw new StageError("x", "X '게시' 버튼을 누르지 못했습니다(영상 처리 지연 또는 버튼 상태 이상).", EXIT.ERROR);
+  if (!posted) throw new StageError("x", "X '게시' 버튼을 누르지 못했습니다(180초 안에 활성화되지 않음: " + (lastLog || "컴포저 상태 미확인") + ").", EXIT.ERROR);
   log("게시 버튼 클릭");
 
   let confirmed = false;
@@ -2200,10 +2272,30 @@ async function captureFailure(ctx, page, platform, err, extra) {
   try {
     info.dom = await page.evaluate(() => {
       const txt = ((document.body && document.body.innerText) || "").replace(/\s+/g, " ");
+      const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
       const btns = Array.from(document.querySelectorAll("button, [role='button'], a, summary"))
         .map((b) => (b.innerText || b.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim())
         .filter(Boolean);
-      return { title: document.title, textSample: txt.slice(0, 1200), buttons: Array.from(new Set(btns)).slice(0, 60) };
+      // 실패 시점의 버튼 상태·진행바(비활성 사유 추적용) — 상단 로딩바 같은 X 기본 UI 포함해 그대로 기록
+      const disabledBtns = Array.from(document.querySelectorAll("button[disabled], [aria-disabled='true']"))
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.width > 1 && r.height > 1;
+        })
+        .map((b) => ({ testid: b.getAttribute("data-testid") || "", text: norm(b.innerText || b.getAttribute("aria-label")).slice(0, 40), disabledAttr: !!b.disabled, ariaDisabled: b.getAttribute("aria-disabled") || "" }))
+        .slice(0, 25);
+      const progressbars = Array.from(document.querySelectorAll('[role="progressbar"]'))
+        .filter((p) => {
+          const r = p.getBoundingClientRect();
+          const cs = getComputedStyle(p);
+          return r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+        })
+        .map((p) => {
+          const r = p.getBoundingClientRect();
+          return { label: p.getAttribute("aria-label") || "", testid: p.getAttribute("data-testid") || "", valueNow: p.getAttribute("aria-valuenow") || "", w: Math.round(r.width), h: Math.round(r.height), inDialog: !!p.closest('[role="dialog"]'), topBar: !!p.querySelector('[data-testid="progressBar-bar"]'), countRing: !!p.closest('[data-testid="countdown-circle"]') };
+        })
+        .slice(0, 20);
+      return { title: document.title, textSample: txt.slice(0, 1200), buttons: Array.from(new Set(btns)).slice(0, 60), disabledBtns, progressbars };
     });
   } catch (e) {}
   let shot = "";

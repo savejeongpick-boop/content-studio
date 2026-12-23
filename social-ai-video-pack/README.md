@@ -111,11 +111,34 @@ powershell -ExecutionPolicy Bypass -File C:\social-ai-publisher\run_social_ai.ps
 - 단계 전환은 고정 횟수가 아니라 **시간 기준(기본 180초)** 으로 대기하며, 화면이 바뀔 때마다 `[IG] 화면: …` 로그를 남깁니다. 시간 초과 시 오류 메시지에 마지막 화면(예: `upload '새 게시물 만들기' / 버튼=컴퓨터에서 선택`)을 포함합니다.
 - `clickLabels` 에 `scopeVisibleDialog` 옵션 추가: 문서에 `[role=dialog]` 가 여러 개일 때 **문서 순서상 마지막 = 맨 위 보이는 다이얼로그** 안에서만 찾습니다(보이는 다이얼로그가 없으면 아무것도 누르지 않음).
 
+## 2026-12-23 3차 수정 — X '게시(Post)' 버튼 타임아웃(원인: X 기본 UI `role=progressbar` 오인)
+
+증상: IG 릴스·스레드는 공개 성공, X(`@Savejeong3`)만 영상 첨부·캡션 입력(101자)까지 통과한 뒤 120초 뒤 `X '게시' 버튼을 누르지 못했습니다`로 실패.
+
+원격 브라우저로 `x.com/compose/post` 를 직접 실측(영상 첨부만 하고 **Post 클릭은 하지 않음**)한 결과, X 컴포저 다이얼로그에는 **항상 보이는 `[role=progressbar]` 두 개**가 X 기본 UI로 들어 있습니다.
+
+| 요소 | 실제 DOM | 크기 |
+|---|---|---|
+| 상단 로딩바 | `<div role="progressbar" aria-valuenow="0"><div data-testid="progressBar-bar" style="width:0%"></div></div>` | 600×3px, 늘 visible |
+| 글자수 카운트 링 | `<div data-testid="countdown-circle"><div role="progressbar" aria-valuenow="0">…</div></div>` | 20×20px, 늘 visible |
+
+기존 코드는 “보이는 `[role=progressbar]` 가 하나도 없으면 준비 완료”로 판정했기 때문에 이 둘 때문에 `ready` 가 **영원히 false** → Post 버튼을 한 번도 누르지 못하고 타임아웃했습니다. (실측: 영상 첨부 직후 `progressbar "Preparing media..."` + Post `disabled`/`aria-disabled=true` → 약 15초 뒤 미디어 `Ready` + Post 활성, 이때도 위 두 progressbar 는 그대로 visible)
+
+수정 내용(`publish_social_ai.mjs` · `publishX`):
+- 준비 판정을 `[role=progressbar]` 유무가 아니라 **Post 버튼 자체의 `disabled`/`aria-disabled`** 로 변경. X 기본 UI 인 상단 로딩바(`[data-testid="progressBar-bar"]` 자식)와 카운트 링(`[data-testid="countdown-circle"]` 하위)은 진행 표시에서 제외.
+- 미디어 처리 중 표시(`aria-label` 이 `Preparing media…`/`Uploading`/`Processing` 등이거나 64px 이하 소형 progressbar)는 대기 사유로만 사용.
+- 컴포저 다이얼로그를 “보이는 `[role=dialog]` 중 `tweetButton`/`tweetTextarea_*`/`fileInput` 을 품은 마지막(맨 위) 것”으로 선택(숨은 height 0 다이얼로그·홈 인라인 컴포저 오선택 방지). 없으면 문서의 `tweetButton` 폴백.
+- 상태·클릭을 한 번의 evaluate(`probeXComposer`)로 원자적으로 처리하고, `대기: Post 버튼 비활성(disabled) · 미디어 처리 중(Preparing media...) · 첨부 미디어 N개` 처럼 **상태가 바뀔 때마다 로그**를 남깁니다.
+- 대기 한도 120초→**180초**. `Some of your media failed to upload` 같은 오류 문구가 보이면 즉시 중단.
+- Post 버튼이 활성인데 첨부 영상(`<video>`·`Remove media`·`: Ready`)이 연속 2회 없으면 **텍스트만 게시되는 것을 막기 위해** 오류로 중단.
+- 실패 진단(`diag_*.json`)에 `disabledBtns`·`progressbars`(label/testid/크기/inDialog/topBar/countRing)를 추가.
+- 모의 테스트: 실측 DOM(상단 로딩바+카운트 링+Preparing media+disabled Post) 14건 추가 — 느린 처리·미디어 사라짐·업로드 오류·IG/Threads 발행 후 X만 재시도(`--now --platform x`) 포함. 기존 모의 31+12+18+17건도 전부 PASS.
+
 ## 솔직한 한계
 
 - **2026-12-23 UI 갱신 반영**: 인스타그램 PC 웹 좌측 메뉴가 `새로 만들기` 그룹(`게시물 / 라이브 방송 / 광고` — `<a href="#"><svg aria-label="게시물">` 링크)로 바뀌어, 기존 `새 게시물 만들기` 버튼만 찾던 방식이 `stage=ig`에서 멈추었습니다. 이제 ① 좌측 `새로 만들기` 그룹의 `게시물` 링크(또는 구버전 `만들기`/`/create` 링크)를 찾아 클릭 → ② `새 게시물 만들기` 다이얼로그 안의 숨김 `input[type=file]`(video/mp4 포함)에 직접 넣거나, 없으면 `컴퓨터에서 선택` 버튼 + `filechooser` 이벤트로 첨부합니다. 이미지 전용 input(프로필 사진 등)은 후보에서 제외하고, 단계 버튼(`다음`·`고급 설정`·`공유`)은 다이얼로그 안에서만 누릅니다.
   - 스레드: 좌측 `새로운 스레드` 버튼 → `새로운 스레드` 다이얼로그의 `[contenteditable][role=textbox]` 에 입력, 다이얼로그 안 `input[type=file]`(없으면 `미디어 첨부` 아이콘 + filechooser)로 첨부, 다이얼로그의 `게시`만 클릭.
-  - X: 좌측 `게시하기/Post` → `/compose/post` 다이얼로그를 확인(안 열리면 `/compose/post` 직접 이동) 후 다이얼로그의 `tweetTextarea_0`·`fileInput`·`tweetButton` 사용(홈 인라인 컴포저와 섞이지 않음).
+  - X: 좌측 `게시하기/Post` → `/compose/post` 다이얼로그를 확인(안 열리면 `/compose/post` 직접 이동) 후 다이얼로그의 `tweetTextarea_0`·`fileInput`·`tweetButton` 사용(홈 인라인 컴포저와 섞이지 않음). 게시 버튼은 `disabled`/`aria-disabled` 가 풀리고 미디어 처리 표시가 없을 때만 누릅니다(2026-12-23 3차 수정).
 - 인스타그램·스레드·X 의 **PC 웹 UI 는 예고 없이 바뀔 수 있습니다.** 셀렉터는 여러 후보를 두고 찾도록 작성했지만, UI가 크게 바뀌면 업로드가 실패할 수 있습니다. 이때는 `--dry-run` + `logs\err_<platform>_*.png` · `diag_*.json` 으로 어디서 멈췄는지 확인하고 셀렉터를 갱신해야 합니다.
 - **첫 1회는 플랫폼별 수동 로그인**이 필요합니다(창이 자동으로 열림, 180초). 로그인·2단계 인증·캡차는 원영님이 직접 처리해야 하며 스크립트는 대신하지 않습니다.
 - 인스타 `AI 생성 라벨` ON / `Threads 공유` OFF 자동 토글은 **화면에 해당 스위치가 있을 때만** 동작합니다(없거나 위치가 바뀌면 경고 후 캡션 표기로 대체). 업로드 후 앱에서 한 번 확인하는 것이 안전합니다.
