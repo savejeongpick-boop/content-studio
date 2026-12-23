@@ -11,6 +11,8 @@
 //   J. opentype-wrong : '공개(가입 승인)' 로 돼 있으면 '공개 카페(바로 가입)' 를 클릭해 바꾼다
 //   K. child-delay : 소분류 목록 로딩 지연(disabled) → 기다렸다가 소분류 선택
 //   L. body-zwsp   : SmartEditor ONE 처럼 본문 innerText에 \u200b·\u00a0·\r 이 섞여 길이가 부풀어도(1,339→1,361 오탐) 통과
+//   M. se-one      : 실제 글쓰기 화면 재현 — 페이지 전체 450자(공백 제외) + contenteditable 함정 + .se-text-paragraph 만 본문
+//   N. se-one-fail : 본문 확인 실패 시 diag_body_*.json 에 editableInfo·bodySelector·bodyKind 기록
 //
 // 사용: node tools/mock_test.mjs
 
@@ -311,6 +313,71 @@ function dataOf(slug) {
   assert(pubs.length === 5, `publish 5건 (got ${pubs.length})`);
 }
 
+// ---------------- M. 실제 savejeongins 글쓰기 화면 재현(2026-12-23 diag 기준)
+//   · 페이지 전체 innerText = GNB·툴바·placeholder 450자(공백 제외) — 이전 코드는 이걸 본문으로 읽어 450/1,339 실패
+//   · 앞에 잘못된 contenteditable 함정(se-component-content[contenteditable=true])
+//   · 본문은 .se-main-container .se-component.se-text .se-text-paragraph 뿐(빈 상태엔 .se-placeholder[placeholder="내용을 입력해주세요"])
+{
+  const home = freshHome("M");
+  const data = dataOf("savejeongins");
+  const r = runCase("M", {
+    scenario: "existing",
+    slug: "savejeongins",
+    dataFile: "savejeongins.json",
+    args: ["--cafe", "savejeong"],
+    home,
+    extraEnv: { CAFE_SETUP_MOCK_SE_ONE: "1" },
+  });
+  results.push("[M] SmartEditor ONE 실측 구조 + 페이지 전체 450자 함정 → .se-text-paragraph 만 읽고 써서 5편 등록");
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-600) + r.stderr.slice(-300) : ""}`);
+  const pubs = r.events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5, `publish 5건 (got ${pubs.length})`);
+  assert(
+    pubs.every((p, i) => p.title === data.posts[i].title && p.bodyLen === data.posts[i].body.length),
+    "등록된 제목·본문 5편이 정본 원문과 일치"
+  );
+  assert(
+    r.stdout.includes("본문=.se-main-container .se-component.se-text .se-text-paragraph (se-one)"),
+    "본문 타깃이 SmartEditor ONE 문단 셀렉터(se-one)로 고정"
+  );
+  assert(!/본문 입력을 확인하지 못했습니다/.test(r.stdout + r.stderr), "본문 검증 실패 없음(450자 페이지 텍스트를 읽지 않음)");
+  assert(r.stdout.includes("본문 입력 완료 (paste"), "클립보드 붙여넣기 경로로 본문 입력");
+  assert(r.events.some((e) => e.type === "clipboard-write" && e.len === data.posts[0].body.length), "클립보드에 본문 전체 기록");
+}
+
+// ---------------- N. SE ONE 본문 확인 실패 → diag 에 editableInfo·bodySelector·bodyKind 기록
+{
+  const home = freshHome("N");
+  const r = runCase("N", {
+    scenario: "existing",
+    slug: "savejeongins",
+    dataFile: "savejeongins.json",
+    args: ["--cafe", "savejeong"],
+    home,
+    extraEnv: { CAFE_SETUP_MOCK_SE_ONE: "1", CAFE_SETUP_MOCK_SE_ONE_FAIL: "1" },
+  });
+  results.push("[N] SE ONE 본문 확인 실패 → exit 7 + diag(editableInfo·bodySelector·bodyKind)");
+  assert(r.status === 7, `exit 7 (got ${r.status})`);
+  const logs = fs.readdirSync(path.join(home, "logs"));
+  const diagFile = logs.find((f) => /^diag_body_savejeongins_notice_.*\.json$/.test(f));
+  assert(!!diagFile, "diag_body_savejeongins_notice_*.json 저장");
+  let diag = null;
+  if (diagFile) {
+    try {
+      diag = JSON.parse(fs.readFileSync(path.join(home, "logs", diagFile), "utf8"));
+    } catch (e) {}
+  }
+  assert(!!diag, "diag JSON 파싱");
+  const info = (diag && diag.editableInfo) || [];
+  assert(Array.isArray(info) && info.length > 0, "diag.editableInfo 비어있지 않음");
+  assert(info.some((x) => /se-text-paragraph/.test(String(x.cls || ""))), "editableInfo 에 .se-text-paragraph 요소 포함");
+  assert(info.some((x) => x.activeElement && /se-text-paragraph/.test(String(x.cls || ""))), "editableInfo.activeElement = 클릭한 .se-text-paragraph");
+  assert(info.some((x) => /se-component-content/.test(String(x.cls || "")) && x.contenteditable === "true"), "editableInfo 에 contenteditable 함정 요소도 기록");
+  assert(diag && diag.extra && diag.extra.bodySelector === ".se-main-container .se-component.se-text .se-text-paragraph", `diag.extra.bodySelector 고정 (got ${diag && diag.extra && diag.extra.bodySelector})`);
+  assert(diag && diag.extra && diag.extra.bodyKind === "se-one", "diag.extra.bodyKind=se-one");
+  assert(diag && diag.extra && diag.extra.bodyRes && diag.extra.bodyRes.ok === false, "diag.extra.bodyRes.ok=false");
+}
+
 // ---------------- F. selftest / plan
 {
   const r = spawnSync(process.execPath, [SCRIPT, "--selftest"], { encoding: "utf8", timeout: 30000 });
@@ -327,5 +394,5 @@ function dataOf(slug) {
 
 console.log(results.join("\n"));
 console.log("");
-console.log(failures === 0 ? "MOCK TEST OK (A~L 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+console.log(failures === 0 ? "MOCK TEST OK (A~N 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
 process.exit(failures === 0 ? 0 : 1);

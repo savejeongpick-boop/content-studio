@@ -44,7 +44,7 @@ naver-cafe-setup-pack/
 ├─ tools/
 │  ├─ build_data.mjs     ← .md → JSON 변환기 (재현용)
 │  ├─ mock_browser.mjs   ← Playwright mock (브라우저 없이 흐름 검증)
-│  └─ mock_test.mjs      ← mock 시나리오 테스트 A~L
+│  └─ mock_test.mjs      ← mock 시나리오 테스트 A~N
 └─ README.md
 ```
 
@@ -88,7 +88,9 @@ naver-cafe-setup-pack/
 - 게시판은 카페 홈의 메뉴 링크(`/menus/{id}`, `menuid=`)에서 이름을 매칭해 해당 메뉴의 글쓰기 화면(`/ca-fe/cafes/{cafeId}/menus/{menuId}/articles/write`)으로 이동합니다.
 - **읽기 권한**: 새싹회원은 공지사항·가입인사·출석체크만, 일반회원(등업) 이상만 정보·씨앗 게시판을 읽고 씁니다(카페 관리 > 게시판 설정에서 읽기 권한 지정).
 - **게시판이 아직 없으면**(기본 게시판만 있으면) `BOARD_FALLBACK` 로그를 남기고 사용 가능한 게시판(자유게시판 등)에 안전하게 올립니다 (`keepDefaultBoardIfMissing`). 이 경우 `state.json`의 `boardFallback=true`와 마지막 수동 안내에 표시됩니다.
-- 입력: 제목(`textarea[placeholder*="제목"]`) → 본문(SmartEditor ONE `contenteditable`, 모든 프레임 탐색) → 클립보드 붙여넣기 → `insertText` → 줄 단위 타이핑 순 폴백, 검증 후 `등록` 클릭.
+- 입력: 제목(`textarea[placeholder*="제목"]`) → 본문(**SmartEditor ONE 실측 구조** `.se-main-container .se-component.se-text .se-text-paragraph` 우선, 없으면 `.se-main-container .se-text-paragraph`, 문단이 없고 placeholder 만 있으면 `.se-placeholder[placeholder="내용을 입력해주세요"]`) → 스크롤 + 실제 마우스 클릭으로 커서 활성화(activeElement·placeholder 확인) → 클립보드 붙여넣기 → `insertText` → 줄 단위 타이핑 순 폴백, 검증 후 `등록` 클릭.
+  - **읽기도 문단만**: `.se-component.se-text .se-text-paragraph` 들을 `\n` 으로 합쳐 읽고, placeholder 문단(`내용을 입력해주세요`·`본문 컴포넌트 빈 줄`)은 내용에서 제외합니다. **`document.body.innerText`(페이지 전체 GNB·툴바)로는 절대 폴백하지 않습니다.**
+  - 범용 `[contenteditable='true']` 셀렉터는 SmartEditor ONE 표시(`.se-main-container`·`.se-text-paragraph`·`.se-placeholder`)가 전혀 없는 레거시(스마트에디터2 등) 화면에서만 씁니다.
   - 본문 검증은 비교 전에 NFC 정규화 + `\u200b`·`\uFEFF`·`\u00a0`·`\r`·연속 공백/개행을 제거한 뒤 비교합니다(SmartEditor ONE은 1,339자 입력을 1,361자로 읽음). 정규화 후 완전 일치하면 통과, 아니면 **길이 92~108% + 문자 유사도 95% 이상 + 첫 24자/끝 16자 일치**를 모두 만족해야 통과.
 - **멱등성**(`state.json`):
   - 게시 전 `attempting` 기록 → 실패 시 `failed`(재실행 시 재시도) → 성공 시 `posted`(+글 주소) → 이후 재실행은 `SKIP`.
@@ -96,7 +98,7 @@ naver-cafe-setup-pack/
   - 결과를 확인하지 못하면 `unverified`로 저장해 자동 재시도를 막습니다(`publishing`·`unverified` 모두 자동 `SKIP`). 카페에서 확인 후 정말 안 올라갔을 때만 `--retry-unverified`.
   - 동시 실행 방지: 실행 중 `C:\naver-cafe-setup\run.lock` 을 만들고 끝나면 지웁니다. 다른 실행이 남아 있으면 `exit 4`(15분 지난 잠금은 무시).
   - 예전 슬러그(`moneysidejob_note`·`savejeong_ins`) 키로 저장된 `state.json` 은 새 슬러그로 자동 이전(양쪽 키가 있으면 새 키 우선 + 옛 키에만 있는 글 상태 합침).
-- **즉시 멈춤 + 진단**: 캡차 감지 → exit 6, 에디터/등록버튼/제목·본문 입력 실패 → exit 7, 결과 미확인 → exit 8. 이때 `logs\err_*.png`(스크린샷)와 `logs\diag_*.json`(URL·버튼·입력칸·본문 샘플)을 남깁니다.
+- **즉시 멈춤 + 진단**: 캡차 감지 → exit 6, 에디터/등록버튼/제목·본문 입력 실패 → exit 7, 결과 미확인 → exit 8. 이때 `logs\err_*.png`(스크린샷)와 `logs\diag_*.json`(URL·버튼·입력칸·본문 샘플 + **`editableInfo`**: 찾은 `contenteditable`·`.se-text-paragraph`·`.se-placeholder` 요소들의 class·rect·text 샘플과 `activeElement`, 본문 실패 시 `bodySelector`·`bodyKind`)을 남깁니다.
 - **프로필 충돌 가드**: `C:\myungli-profile` / `C:\savejeong-profile`을 쥐고 있는 Chrome 프로세스가 있으면 시작 전에 `PROFILE_BUSY`(exit 4)로 멈춥니다.
 
 ### 3-3. 옵션
@@ -160,7 +162,7 @@ naver-cafe-setup-pack/
 
 - `node --check cafe_setup.mjs` · `tools/build_data.mjs` · `tools/mock_browser.mjs` · `tools/mock_test.mjs` 통과
 - `node cafe_setup.mjs --selftest` → `SELFTEST OK: cafes=2 posts=10 (5+5) banned(savejeong seed+welcome)=0 sourceBlocks=2~3lines` (slug 정규식·20바이트, 실제 테마 이름, 공개(바로 가입), joinPolicy/levelUpRule/readPermission, 옛 문구 잔존, euc-kr not-found 판정, legacy state 마이그레이션까지 검사)
-- `node tools/mock_test.mjs` → `MOCK TEST OK (A~L 전체 통과)`
+- `node tools/mock_test.mjs` → `MOCK TEST OK (A~N 전체 통과)`
   - A. existing → 5편 등록 → 재실행 시 전부 skip
   - B. not exists → 개설 폼 자동 입력(이름/주소/대분류/소분류/공개설정) → 개설 감지 → 5편 등록 → 재실행 skip (`/ca-fe/home/create` 이동 확인)
   - C. `--seed-only` + 미개설 → 개설·게시 없이 exit 1
@@ -172,6 +174,8 @@ naver-cafe-setup-pack/
   - J. 가입 설정이 ‘공개(가입 승인)’로 돼 있으면 → ‘공개 카페(바로 가입)’ 옵션을 클릭해 변경
   - K. 소분류 로딩 지연(disabled 3회) → 기다렸다가 ‘재테크’ 선택
   - L. SmartEditor ONE 본문 `\u200b`·`\u00a0`·`\r` 팽창(1,339자→1,361자 오탐) → 오탐 없이 5편 등록
+  - M. 실제 글쓰기 화면 재현 — 페이지 전체 450자(공백 제외, GNB·툴바·placeholder) + 잘못된 `contenteditable` 함정이 있어도 `.se-main-container .se-component.se-text .se-text-paragraph` 만 읽고 써서 5편 등록
+  - N. SE ONE 본문 확인 실패 → exit 7 + `diag_body_*.json` 에 `editableInfo`·`bodySelector`·`bodyKind` 기록
   - F. `--selftest` / `--plan` 정상
 
 ### 6-1. AI 교차검토 반영 (2026-12-23 — 4AI 실제 호출)
@@ -180,6 +184,7 @@ naver-cafe-setup-pack/
 
 - 반영: ① `probeCafeViaHttp` euc-kr·utf-8 두 디코딩 모두에서 not-found 확인 + **cafeId 필수**(200+글자수만으로 성공 판정하지 않음) + fetch 6초 제한 ② 개설 화면 재이동 직전 HTTP 재확인 ③ manualMode 재입력은 빈 칸만(`keepExisting`) ④ 제목 영역 `contenteditable` 은 본문 후보에서 제외 ⑤ 본문 검증(정규화 후 일치 또는 92~108%+유사도 95%+앞 24자+뒤 16자), 폴백마다 매번 비우기 ⑥ 등록 직전 `publishing` 저장 → 재실행 자동 스킵 ⑦ `run.lock` 동시 실행 방지 ⑧ 금지어 NFC 정규화·공백 제거 검사 + 회사명 추가(신한·농협·롯데·라이나·AIA 등) ⑨ 임시저장 불러오기 dialog 는 취소.
 - 2026-12-23 추가 수정(실행 로그 반영): ① 본문 입력 검증 오탐 수정 — SmartEditor ONE 이 `\u200b` 등으로 1,339자를 1,361자로 읽어 실패하던 문제(정규화 + 92~108%·유사도 95%·앞뒤 문구), mock L 회귀 테스트 추가 ② 카페 개설 완료 대기 180초 → **300초(5분)**.
-- 확인불가로 남긴 것: 실제 로그인 SmartEditor ONE DOM(제목·본문 셀렉터, 등록 버튼, 등록 후 URL) — 네이버 로그인 금지로 미검증. 첫 실행이 실패하면 `logs\diag_*.json` 으로 셀렉터를 보정합니다.
+- 2026-12-23 두 번째 실행 진단(`diag_body_savejeongins_notice_20261223-152457.json`) 반영: ③ 본문 타깃을 SmartEditor ONE 실측 구조 `.se-main-container .se-component.se-text .se-text-paragraph` 로 고정(placeholder 문단 우선 → `.se-placeholder[placeholder="내용을 입력해주세요"]` 부모 클릭 폴백) ④ 읽기가 페이지 전체 `document.body.innerText`(450자: GNB·툴바·안내문)로 폴백해 450/1,339 로 읽히던 것 수정 — 이제 `.se-text-paragraph` 들만 읽고 placeholder/.a11y 문구 제외 ⑤ 클릭 전 `scrollIntoViewIfNeeded` + 실제 마우스 클릭 + activeElement/placeholder 확인, diag 에 `editableInfo` 추가, mock M·N 회귀 테스트 추가.
+- 확인된 것 / 남은 것: 실제 로그인 글쓰기 화면의 제목(`textarea[placeholder="제목을 입력해주세요"]`)·본문 영역(`내용을 입력해주세요` / `본문 컴포넌트 빈 줄` — SmartEditor ONE)·페이지 전체 텍스트 450자·실패 지점은 `diag_body_savejeongins_notice_20261223-152457.json` 으로 확인했습니다. 다만 본문 입력 성공·등록 클릭·등록 후 URL 은 아직 실제 네이버에서 미검증입니다(PC 전용 원칙). 다음 실행이 실패하면 `logs\diag_*.json` 의 `editableInfo` 로 바로 보정합니다.
 
 > 실제 네이버 대상 실행은 이 환경에서 하지 않았습니다(PC 전용 원칙). 실제 첫 실행은 열린 창에서 실명확인/만들기 버튼을 직접 눌러 주세요.

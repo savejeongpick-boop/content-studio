@@ -30,6 +30,12 @@ const BOARDS =
     : (data && data.boards) || [{ name: "자유게시판" }];
 
 const CAFE_ID = "555000111";
+
+// 2026-12-23 실제 savejeongins 글쓰기 화면의 페이지 전체 innerText (625자 / 공백 제외 450자) —
+// diag_body_savejeongins_notice_20261223-152457.json 의 textSample 그대로.
+// CAFE_SETUP_MOCK_SE_ONE=1 이면 이 텍스트가 document.body.innerText 로 읽힌다(이전 코드가 이걸 본문으로 읽어 450/1,339 실패).
+const SE_ONE_PAGE_TEXT =
+  "NAVER\n카페홈\n이웃\n가입카페 \n새글 \n내소식 \n채팅 \n사용자 링크\n세픽기획\n내정보 보기\n네이버톡 새 창 알림\n서비스 더보기\n알면 아끼는 보험·청구 노트\nhttps://cafe.naver.com/savejeongins\n카페 글쓰기\n임시등록 0등록\n자유게시판\n말머리 선택\n사진\n사진 추가\nMYBOX\nMYBOX 추가\n동영상\n동영상 추가\n스티커\n스티커 추가\n인용구 추가\n인용구 선택\n인용구 선택\n인용구\n구분선 추가\n구분선 선택\n구분선 선택\n구분선\n파일\n파일 추가\n링크\n링크 추가\n장소\n장소 추가\n글감\n글감 검색 열기\n투표\n투표첨부\n일정\n일정첨부\n표\n표 추가\n소스코드\n소스코드 추가\n수식\n수식 추가\n본문\n문단 서식 변경\n기본서체\n서체 변경\n15\n글자 크기 변경\n굵게\n굵기 적용\n기울이기\n기울이기 적용\n밑줄\n밑줄 적용\n취소선\n취소선 적용\n글자색\n글자색 변경\n배경색\n글자 배경색 변경\n정렬\n정렬 열기\n줄간격\n줄간격 열기\n특수문자\n특수문자 열기\n링크\n링크 입력 열기\n\n내용을 입력해주세요\n\n전체 글감\n카테고리 열기\n닫기\n본문 컴포넌트 빈 줄\n작성글 공지 등록 및 공개여부 설정\n공지로 등록\n공개 설정\n\n멤버공개\n\n검색 · 네이버 서비스 공개\n\n댓글 허용\n카페 · 블로그 스크랩 허용\n복사 · 저장 허용\n자동출처 사용\nCCL 사용";
 const CREATE_URL = "https://cafe.naver.com/ca-fe/home/create";
 const WRITE_RE = /https:\/\/cafe\.naver\.com\/ca-fe\/cafes\/(\d+)\/menus\/(\d+)\/articles\/write/;
 
@@ -65,11 +71,28 @@ const sim = {
   clipboard: "",
   focus: "",
   captcha: SCENARIO === "captcha",
+  // CAFE_SETUP_MOCK_SE_ONE=1: 실제 savejeongins 글쓰기 화면(SmartEditor ONE) 구조를 흉내낸다.
+  //  - 페이지 전체 innerText = SE_ONE_PAGE_TEXT(625자/공백제외 450자, GNB·툴바·placeholder·a11y)
+  //  - 본문은 .se-main-container .se-component.se-text .se-text-paragraph 뿐(빈 상태엔 그 안에 .se-placeholder)
+  //  - 앞에 잘못된 contenteditable 함정(se-component-content[contenteditable=true])을 둔다
+  // CAFE_SETUP_MOCK_SE_ONE_FAIL=1: 문단 innerText 가 항상 빈 문자열 → 본문 확인 실패(diag 검증용)
+  seOne: process.env.CAFE_SETUP_MOCK_SE_ONE === "1",
+  seOneFail: process.env.CAFE_SETUP_MOCK_SE_ONE_FAIL === "1",
   published: [],
   currentMenuId: null,
   currentUrl: "",
   version: 0,
 };
+
+// SmartEditor ONE 문단의 부모 체인(가깝습니다→루트). mock 셀렉터의 자손 결합자(.a .b) 매칭용.
+const SE_ONE_PARA_PARENTS = [
+  { tag: "div", attrs: { class: "se-module se-module-text" } },
+  { tag: "div", attrs: { class: "se-section se-section-text se-layout-normal" } },
+  { tag: "div", attrs: { class: "se-component-content" } },
+  { tag: "div", attrs: { class: "se-component se-text se-l-default" } },
+  { tag: "div", attrs: { class: "se-main-container" } },
+];
+const SE_ONE_PLACEHOLDER_PARENTS = [{ tag: "p", attrs: { class: "se-text-paragraph se-text-paragraph-align-left" } }, ...SE_ONE_PARA_PARENTS];
 
 // ---- 아주 작은 가짜 DOM ------------------------------------------------
 
@@ -140,12 +163,36 @@ function dom() {
     return els;
   }
   if (sim.mode === "write") {
-    return [
-      el("textarea", { attrs: { placeholder: "제목을 입력해주세요" }, titleField: true }),
-      el("div", { attrs: { class: "se-component-content", contenteditable: "true", role: "textbox" }, editor: true }),
+    const els = [el("textarea", { attrs: { placeholder: "제목을 입력해주세요" }, titleField: true })];
+    if (sim.seOne) {
+      els.push(
+        el("div", { attrs: { class: "se-main-container" }, text: "" }),
+        el("div", { attrs: { class: "se-component se-text se-l-default" }, text: "" }),
+        // 함정: 이전 코드가 먼저 잡던 contenteditable(빈 innerText → 읽기 실패 시 document.body.innerText 450자로 폴백)
+        el("div", { attrs: { class: "se-component-content", contenteditable: "true", role: "textbox" }, decoy: true, text: "" }),
+        el("p", {
+          attrs: { class: "se-text-paragraph se-text-paragraph-align-left" },
+          editor: true,
+          seOneParagraph: true,
+          parents: SE_ONE_PARA_PARENTS,
+          text: "",
+        }),
+        el("span", {
+          attrs: { class: "se-placeholder", placeholder: "내용을 입력해주세요" },
+          seOnePlaceholder: true,
+          visible: !sim.editorText,
+          text: "내용을 입력해주세요",
+          parents: SE_ONE_PLACEHOLDER_PARENTS,
+        })
+      );
+    } else {
+      els.push(el("div", { attrs: { class: "se-component-content", contenteditable: "true", role: "textbox" }, editor: true }));
+    }
+    els.push(
       el("button", { attrs: { type: "button", role: "button" }, text: "등록", publish: true }),
-      el("button", { attrs: { type: "button" }, text: "취소" }),
-    ];
+      el("button", { attrs: { type: "button" }, text: "취소" })
+    );
+    return els;
   }
   if (sim.mode === "article") {
     return [el("div", { attrs: { class: "article-title" }, text: sim.titleValue })];
@@ -163,6 +210,82 @@ function attrOf(e, name) {
   if (name === "role") return e.attrs.role || "";
   if (name === "type") return e.attrs.type || "";
   return e.attrs[name] || "";
+}
+
+// 셀렉터를 최상위 구분자(,)로 나눈다 — []·"" 안의 문자는 구분자로 보지 않는다.
+function splitTop(sel, sep) {
+  const out = [];
+  let cur = "", depth = 0, q = null;
+  for (const ch of String(sel)) {
+    if (q) {
+      cur += ch;
+      if (ch === q) q = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      q = ch;
+      cur += ch;
+      continue;
+    }
+    if (ch === "[") depth++;
+    if (ch === "]") depth = Math.max(0, depth - 1);
+    if (ch === sep && depth === 0) {
+      out.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+// 자손 결합자(공백)로 나눈다: ".se-main-container .se-component.se-text .se-text-paragraph" → 3조각
+function splitChain(sel) {
+  const parts = [];
+  let cur = "", depth = 0, q = null;
+  for (const ch of String(sel).trim()) {
+    if (q) {
+      cur += ch;
+      if (ch === q) q = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      q = ch;
+      cur += ch;
+      continue;
+    }
+    if (ch === "[") depth++;
+    if (ch === "]") depth = Math.max(0, depth - 1);
+    if (/\s/.test(ch) && depth === 0) {
+      if (cur) {
+        parts.push(cur);
+        cur = "";
+      }
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+
+// 조상 체인 매칭 — parents 는 가까운 순서. ancParts 순서(바깥→안쪽)대로 subsequence 로 찾는다.
+function ancestorsMatch(e, ancParts) {
+  const parents = e.parents || [];
+  let idx = 0;
+  for (let i = ancParts.length - 1; i >= 0; i--) {
+    let found = false;
+    while (idx < parents.length) {
+      const p = parents[idx++];
+      if (matchOne(p, ancParts[i])) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) return false;
+  }
+  return true;
 }
 
 function matchOne(e, sel) {
@@ -212,11 +335,22 @@ function matchOne(e, sel) {
 }
 
 function query(selector) {
-  const parts = String(selector).split(",").map((s) => s.trim()).filter(Boolean);
+  const groups = splitTop(selector, ",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const all = dom();
   const out = [];
-  for (const e of all) {
-    if (parts.some((p) => matchOne(e, p))) out.push(e);
+  for (const group of groups) {
+    const chain = splitChain(group);
+    if (!chain.length) continue;
+    const target = chain[chain.length - 1];
+    const anc = chain.slice(0, -1);
+    for (const e of all) {
+      if (out.indexOf(e) >= 0) continue;
+      if (!matchOne(e, target)) continue;
+      if (anc.length && !ancestorsMatch(e, anc)) continue;
+      out.push(e);
+    }
   }
   return out;
 }
@@ -257,9 +391,18 @@ class MockLocator {
   async innerText() {
     if (!this._els.length) throw new Error("mock: no element for innerText " + this.selector);
     const e = this._els[0];
+    if (e.seOneParagraph) {
+      if (sim.seOneFail) return "";
+      // 빈 본문에서는 실제 화면처럼 placeholder + 스크린리더 안내가 문단 안에 보인다(본문 내용이 아님)
+      if (!sim.editorText) return "내용을 입력해주세요\n본문 컴포넌트 빈 줄";
+      return editorInnerText(sim.editorText);
+    }
     if (e.editor) return editorInnerText(sim.editorText);
     if (e.titleField) return String(sim.titleValue || "");
     return String(e.text !== undefined ? e.text : e.value || "");
+  }
+  async scrollIntoViewIfNeeded() {
+    return;
   }
   async textContent() {
     return this.innerText();
@@ -430,6 +573,22 @@ class MockPage {
   }
   async evaluate(fn, arg) {
     const src = String(fn);
+    if (/collectEditableInFrame/.test(src)) {
+      return this._editableInfo();
+    }
+    if (/editorActiveElementInfo/.test(src)) {
+      if (sim.focus === "body") {
+        return {
+          ok: true,
+          tag: "P",
+          cls: "se-text-paragraph se-text-paragraph-align-left",
+          ce: null,
+          inEditor: true,
+          rect: [100, 260, 600, 40],
+        };
+      }
+      return { ok: true, tag: "BODY", cls: "", ce: null, inEditor: false, rect: [0, 0, 1400, 900] };
+    }
     if (/clipboard/.test(src)) {
       sim.clipboard = String(arg || "");
       emit({ type: "clipboard-write", len: sim.clipboard.length });
@@ -440,11 +599,69 @@ class MockPage {
     }
     return null;
   }
+  // diag_*.json.editableInfo 용 — collectEditableInfo() 의 evaluate 안에서만 쓰인다.
+  _editableInfo() {
+    if (sim.mode !== "write") return [];
+    if (sim.seOne) {
+      const list = [
+        { tag: "DIV", cls: "se-main-container", contenteditable: null, placeholder: null, rect: [0, 0, 1200, 700], text: "", visible: true, active: false },
+        { tag: "DIV", cls: "se-component se-text se-l-default", contenteditable: null, placeholder: null, rect: [0, 0, 1200, 60], text: "", visible: true, active: false },
+        { tag: "DIV", cls: "se-component-content", contenteditable: "true", placeholder: null, rect: [100, 200, 600, 20], text: "", visible: true, active: false },
+        {
+          tag: "P",
+          cls: "se-text-paragraph se-text-paragraph-align-left",
+          contenteditable: null,
+          placeholder: null,
+          rect: [100, 260, 600, 40],
+          text: String(sim.editorText || "").slice(0, 40),
+          visible: true,
+          active: sim.focus === "body",
+        },
+        {
+          tag: "SPAN",
+          cls: "se-placeholder",
+          contenteditable: null,
+          placeholder: "내용을 입력해주세요",
+          rect: [100, 260, 200, 20],
+          text: "내용을 입력해주세요",
+          visible: !sim.editorText,
+          active: false,
+        },
+      ];
+      if (sim.focus === "body") {
+        list.push({
+          tag: "P",
+          cls: "se-text-paragraph se-text-paragraph-align-left",
+          contenteditable: null,
+          rect: [100, 260, 600, 40],
+          text: String(sim.editorText || "").slice(0, 40),
+          visible: true,
+          activeElement: true,
+          inEditor: true,
+        });
+      }
+      return list;
+    }
+    return [
+      {
+        tag: "DIV",
+        cls: "se-component-content",
+        contenteditable: "true",
+        placeholder: null,
+        rect: [100, 200, 600, 400],
+        text: String(sim.editorText || "").slice(0, 40),
+        visible: true,
+        active: sim.focus === "body",
+      },
+    ];
+  }
   _bodyText() {
     if (sim.mode === "cafe") return `${(data && data.name) || "카페"} : 네이버 카페`;
     if (sim.mode === "create") return "카페 만들기 카페 이름 카페 주소 카페 주제 카페 타입 카페 공개 설정";
     if (sim.mode === "write") {
       if (sim.captcha) return "자동입력 방지 문자를 입력하세요. 보안문자 captcha";
+      // 실제 savejeongins 글쓰기 화면: 페이지 전체 innerText 가 GNB·툴바·placeholder 450자(공백 제외) → 이걸 본문으로 읽었면 실패한다.
+      if (sim.seOne) return SE_ONE_PAGE_TEXT + "\n" + sim.titleValue + "\n" + sim.editorText;
       return sim.titleValue + "\n" + sim.editorText;
     }
     if (sim.mode === "article") return sim.titleValue;
