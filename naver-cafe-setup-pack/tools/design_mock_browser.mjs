@@ -16,7 +16,14 @@
 //       (gateentry 시나리오: 목록에 "대문 만들기" 버튼 → 클릭 후 편집 화면)
 //   · 레이아웃: https://cafe.naver.com/ManageLayout.nhn?clubid=<id>
 //       radio "대문 사용" + "바로적용" → 알림 "레이아웃이 적용되었습니다."
-//   · 아이콘(Studio 기본 정보): https://studio.cafe.naver.com/@<id>/operation/base-info
+//   · 무제한: realtitle / realtitleours / realgate / realicon — 2026-12-23 실측 진단(diag_design_savejeongins_*.json) 3종 재현
+//       realtitle : 타이틀 화면 — 버튼 '사진 첨부하기' 가 clickables 에 없고(label), input#uploadLogo, '바로적용' 은 업로드 전에도 활성,
+//                   업로드 반영 지연(2스캔), 결과는 DOM alertdialog 가 아닌 네이티브 alert().
+//       realgate  : 대문 편집기 — 프레임6(Gate.nhn?...viewEditorIframe)의 '사진' 링크 + #elHtmlMode, 클릭 시 포토업로더 팝업 창(별도 page),
+//                   프레임9(common/editor/default.html) 에 삽입 이미지, 저장은 '저장' 이 아니라 메인 프레임의 '바로적용'.
+//       realicon  : Studio 기본 정보 — 저장 버튼은 '수정하기', 그 외에 검색어 '등록' 버튼(함정)과 아이콘 편집 버튼(aria '카페 아이콘 편집').
+//
+//    · 아이콘(Studio 기본 정보): https://studio.cafe.naver.com/@<id>/operation/base-info
 //       img[alt="카페 프로필 이미지"] + button[aria-label="카페 아이콘 편집"] + "저장하기"
 //       → 숨은 input[type=file][accept=image/*] → 대화상자 "대표사진 편집" + "완료"(이미지 로딩 중 disabled 가능)
 //       → 업로드(cafeMobileIcon) → "저장하기" → 알림(role=alertdialog) "성공적으로 반영되었습니다."
@@ -34,6 +41,27 @@ const STORE_PATH = process.env.CAFE_DESIGN_HOME ? path.join(process.env.CAFE_DES
 
 const DEFAULT_PROFILE = "https://cafe-studio.pstatic.net/static/v26.1221.0/default-profile.svg";
 const SLUG_BY_ID = { "31837326": "moneysidejobnote", "31837305": "savejeongins" };
+
+// 2026-12-23 실측 진단 3종 재현 시나리오
+const IS_REALTITLE = SCENARIO === "realtitle" || SCENARIO === "realtitleours";
+const IS_REALGATE = SCENARIO === "realgate";
+const IS_REALICON = SCENARIO === "realicon" || SCENARIO === "realiconintro";
+// 실측 기본 정보: textarea '카페 소개 *' 값이 빈 상태 → 저장이 이 칸을 필수로 요구하는 경우를 별도 시나리오로 검증
+const REAL_ICON_REQUIRED_INTRO = SCENARIO === "realiconintro";
+
+// 팝업(포토업로더) 페이지 — realgate 시나리오에서만
+let popupPage = null;
+
+// 레거시 화면의 네이티브 alert() — DOM alertdialog 가 아니다.
+function nativeAlert(pageObj, message) {
+  emit({ type: "nativeDialog", message });
+  const ev = { message: () => message, accept: async () => {}, dismiss: async () => {} };
+  for (const cb of (pageObj._dialogHandlers || []).slice()) {
+    try {
+      cb(ev);
+    } catch (e) {}
+  }
+}
 
 function emit(ev) {
   if (!LOG_PATH) return;
@@ -68,6 +96,11 @@ function newCafeStore(cafeId) {
   if (SCENARIO === "titleold") {
     st.title = { applied: true, fileName: "old-design.png", src: `https://phinf.pstatic.net/cafe_title_${cafeId}/old-design.png` };
   }
+  if (SCENARIO === "realtitleours") {
+    // 이전 실행에서 이미 적용됐지만 state.json 기록이 없는 상황(파일명으로 우리 자산 확인)
+    const fname = cafeId === "31837326" ? "myungli-title-1080x260.png" : "savejeong-title-1080x260.png";
+    st.title = { applied: true, fileName: fname, src: `https://phinf.pstatic.net/cafe_title_${cafeId}/${fname}` };
+  }
   return st;
 }
 function getStore(cafeId) {
@@ -81,11 +114,12 @@ function getStore(cafeId) {
 }
 
 // ---------------------------------------------------------------- scan snapshot
-function buildScan(page) {
+function buildScan(page, frameKind) {
   const refs = new Map();
   let seq = 0;
+  const prefix = frameKind === "gate-editor-toolbar" ? "t" : frameKind === "gate-content" ? "c" : "";
   const add = (kind, extra) => {
-    const ref = "cms-" + ++seq;
+    const ref = "cms-" + prefix + ++seq;
     const el = Object.assign({ ref, kind }, extra || {});
     refs.set(ref, el);
     return el;
@@ -98,6 +132,7 @@ function buildScan(page) {
   const images = [];
   const editables = [];
   const selects = [];
+  const photoTriggers = [];
 
   const addClick = (kind, o) => {
     const el = add(kind, o);
@@ -112,9 +147,15 @@ function buildScan(page) {
       checked: el.checked === undefined ? null : el.checked,
       href: el.href || "",
       id: el.id || "",
+      type: el.type || "",
       scope: el.scope || "",
       ctx: el.ctx || "",
     });
+    return el;
+  };
+  const addPTrigger = (o) => {
+    const el = add("title-photo-trigger", Object.assign({ tag: "label" }, o || {}));
+    photoTriggers.push({ ref: el.ref, tag: el.tag || "label", text: el.text || "", ariaLabel: el.ariaLabel || "" });
     return el;
   };
   const addFile = (kind, o) => {
@@ -149,6 +190,69 @@ function buildScan(page) {
   const slug = SLUG_BY_ID[cafeId] || "cafe";
   const st = getStore(cafeId);
 
+  const flushRefs = () => {
+    if (!page._refs) page._refs = new Map();
+    for (const [k, v] of refs) page._refs.set(k, v);
+  };
+
+  // ---- 실측 대문 편집기 프레임 2종 (realgate)
+  if (frameKind === "gate-editor-toolbar") {
+    // Gate.nhn?gate.clubid=<id>&m=viewEditorIframe — toolbar: "파일첨부 사진 html"(실측 textLen 22)
+    addClick("realgate-photo", {
+      tag: "a",
+      text: "사진",
+      href: `https://cafe.naver.com/Gate.nhn?gate.clubid=${cafeId}&m=viewEditorIframe#`,
+    });
+    addClick("noop-htmlmode", {
+      tag: "input",
+      type: "checkbox",
+      id: "elHtmlMode",
+      ariaLabel: "html",
+      checked: "false",
+      text: "",
+    });
+    flushRefs();
+    return {
+      url: `https://cafe.naver.com/Gate.nhn?gate.clubid=${cafeId}&m=viewEditorIframe`,
+      title: "네이버 카페",
+      text: "파일첨부 사진 html",
+      clickables,
+      inputs,
+      fileInputs,
+      dialogs,
+      rows,
+      images,
+      editables,
+      selects,
+      photoTriggers,
+    };
+  }
+  if (frameKind === "gate-content") {
+    // common/editor/default.html — 삽입 이미지가 들어가는 내용 프레임
+    const fname = page._gateUploadFile || (st && st.gate && st.gate.created ? st.gate.fileName : "");
+    if (fname) {
+      const src = page._gateUploadFile
+        ? `https://cafefiles.pstatic.net/cafe_gate_${cafeId}/${fname}`
+        : st.gate.src;
+      addImg({ src, alt: "", w: 860, h: 380 });
+    }
+    flushRefs();
+    return {
+      url: "https://cafe.naver.com/common/editor/default.html",
+      title: "",
+      text: "",
+      clickables,
+      inputs,
+      fileInputs,
+      dialogs,
+      rows,
+      images,
+      editables,
+      selects,
+      photoTriggers,
+    };
+  }
+
   const slowFor = (m) => SCENARIO === "spaslow" || (m === "title" && SCENARIO === "titleslow") || (m === "studio-baseinfo" && SCENARIO === "iconslow");
 
   if (mode === "login") {
@@ -182,7 +286,34 @@ function buildScan(page) {
       }
     }
     if (!text) {
-      if (SCENARIO === "notitlebtn") {
+      if (IS_REALTITLE) {
+        // 2026-12-23 실측 그대로: '사진 첨부하기' 는 clickables 에 없음(label) · input#uploadLogo · '바로적용' 은 업로드 전에도 활성
+        text = "메뉴 바로가기 본문 바로가기 NAVER카페관리 카페 꾸미기 레이아웃 스킨 타이틀 카페 대문 타이틀 이미지 최적 사이즈는 가로 1080px, 세로 50~340px 입니다. 사진 첨부하기 바로적용 미리보기";
+        const applied = !!(st && st.title.applied);
+        if (applied) {
+          addImg({ src: st.title.src, alt: "카페 타이틀", w: 1080, h: 260 });
+          text += " 등록된 타이틀이 있습니다.";
+        } else {
+          text += " 등록된 타이틀 이미지가 없습니다.";
+        }
+        addClick("real-title-apply", { tag: "a", text: "바로적용", href: `${page._currentUrl}#` });
+        addClick("noop-preview", { tag: "a", text: "미리보기", href: `${page._currentUrl}#` });
+        addPTrigger({ tag: "label", text: "사진 첨부하기" });
+        addFile("title-file", { id: "uploadLogo", accept: "" });
+        if (page._titleDraft) {
+          // 업로드 반영 지연(살짝 기다려야 미리보기 이미지가 뜼다)
+          page._titleUploadScans = (page._titleUploadScans || 0) + 1;
+          if (page._titleUploadScans >= 2) {
+            page._titleUploaded = true;
+            addImg({
+              src: `https://phinf.pstatic.net/cafe_title_${cafeId}/${page._titleDraft.fileName}`,
+              alt: "타이틀 이미지 미리보기",
+              w: 1080,
+              h: 260,
+            });
+          }
+        }
+      } else if (SCENARIO === "notitlebtn") {
         text = "카페 타이틀 타이틀 이미지 최적 사이즈는 가로 1080px, 세로 50~340px입니다. 등록된 타이틀 이미지가 없습니다.";
       } else {
         text = "카페 타이틀 타이틀 이미지 최적 사이즈는 가로 1080px, 세로 50~340px입니다.";
@@ -214,7 +345,12 @@ function buildScan(page) {
       }
     }
     if (!text) {
-      if (SCENARIO === "gateentry" && !page._gateEntered) {
+      if (IS_REALGATE) {
+        // 2026-12-23 실측 그대로: 메인 프레임에는 '바로적용'·'미리보기' 만, 편집기·내용은 iframe(프레임6·프레임9)
+        text = "메뉴 바로가기 본문 바로가기 NAVER카페관리 카페 대문 카페 대문 지금 카페 대문 스마트에디터 바로적용 미리보기";
+        addClick("realgate-apply", { tag: "a", text: "바로적용", href: `${page._currentUrl}#` });
+        addClick("noop-preview", { tag: "a", text: "미리보기", href: `${page._currentUrl}#` });
+      } else if (SCENARIO === "gateentry" && !page._gateEntered) {
         text = "카페 대문 새 대문을 만들어 보세요.";
         addClick("gate-entry", { text: "대문 만들기" });
       } else {
@@ -250,7 +386,41 @@ function buildScan(page) {
       }
     }
     if (!text) {
-      if (SCENARIO === "legacyicon") {
+      if (IS_REALICON) {
+        // 2026-12-23 실측 그대로: 저장 버튼은 '수정하기' · 그 외에 검색어 '등록' 버튼(함정) · 아이콘 편집 버튼(aria '카페 아이콘 편집')
+        text = "기본 정보 카페 주소 PC 카페 이름 모바일 카페 이름 카페 소개 카페 태그 카페 아이콘 카페 프로필 이미지 수정하기";
+        const src = page._iconPending ? page._iconPending.src : (st && st.icon.src) || DEFAULT_PROFILE;
+        addImg({ src, alt: "카페 프로필 이미지", w: 360, h: 360 });
+        addClick("icon-edit", { tag: "button", ariaLabel: "카페 아이콘 편집", text: "" });
+        addClick("decoy-keyword-register", { text: "등록", ctx: "카페 검색어 등록 검색어를 입력해 주세요." });
+        addClick("decoy-add", { text: "추가", ctx: "지정 안내 추가" });
+        addClick("icon-save", { text: "수정하기", ctx: "수정하기" });
+        addFile("icon-file", { ariaLabel: "", accept: "image/*" });
+        const introEl = add("intro-textarea", {});
+        inputs.push({
+          ref: introEl.ref,
+          tag: "textarea",
+          type: "",
+          ariaLabel: "",
+          placeholder: "최대 50자까지 입력할 수 있습니다.",
+          value: page._introValue || "",
+          disabled: false,
+          readonly: false,
+          id: "form-control-_r_16_",
+          name: "",
+          scope: "",
+          ctx: "카페 소개 * 카페 소개를 입력해 주세요. 입력하신 내용은 카페 메인, 검색결과 등에 카페리스트에 반영됩니다.",
+        });
+        if (page._cropOpen) {
+          addDlg(
+            "대표사진 편집 등록할 수 있는 사진의 크기는 150x150픽셀 이상, 최대용량은 20MB미만 입니다. 영역을 드래그해 위치를, 모서리를 드래그해 크기를 조정하세요.",
+            "dialog",
+            "crop-dialog"
+          );
+          addClick("crop-done", { text: "완료", inDialog: true, disabled: false });
+          addClick("crop-close", { text: "닫기", ariaLabel: "닫기", inDialog: true });
+        }
+      } else if (SCENARIO === "legacyicon") {
         text = "접근 권한이 없습니다. 카페 관리자만 이용할 수 있습니다.";
       } else if (SCENARIO === "noiconbtn") {
         text = "기본 정보 카페 주소 카페 이름 저장하기";
@@ -293,7 +463,7 @@ function buildScan(page) {
     text += " " + page._alert;
   }
 
-  page._refs = refs;
+  flushRefs();
   return {
     url: page._currentUrl,
     title:
@@ -311,6 +481,155 @@ function buildScan(page) {
     images,
     editables,
     selects,
+    photoTriggers,
+  };
+}
+
+// ---- 팝엥(포토업로더) 창 스캔/동작 (realgate)
+function buildPopupScan(p) {
+  const refs = new Map();
+  let seq = 0;
+  const ref = (kind) => {
+    const r = "cms-p" + ++seq;
+    refs.set(r, { ref: r, kind });
+    return r;
+  };
+  const clickables = [
+    {
+      ref: ref("popup-upload-btn"),
+      tag: "button",
+      role: "",
+      text: "올리기",
+      ariaLabel: "",
+      disabled: false,
+      inDialog: false,
+      checked: null,
+      href: "",
+      id: "",
+      type: "button",
+      scope: "",
+      ctx: "",
+    },
+  ];
+  const fileInputs = [
+    { ref: ref("popup-file"), id: "uploadInputBox", name: "", ariaLabel: "사진 파일", accept: "image/*", disabled: false, inDialog: false, scope: "", frameIndex: 0 },
+  ];
+  const images = p._pendingPhotoFile ? [{ src: `blob:popup/${p._pendingPhotoFile}`, alt: "", w: 0, h: 0, frameIndex: 0 }] : [];
+  p._refs = refs;
+  return {
+    url: p.url(),
+    title: "사진 첨부",
+    text: "사진 첨부 내 PC 올리기",
+    clickables,
+    inputs: [],
+    fileInputs,
+    dialogs: p._alert ? [{ text: p._alert, role: "alertdialog", ref: "cms-palert" }] : [],
+    rows: [],
+    images,
+    editables: [],
+    selects: [],
+    photoTriggers: [],
+  };
+}
+
+function createPopupPage(owner) {
+  const p = {
+    _isPopup: true,
+    _owner: owner,
+    _closed: false,
+    _refs: new Map(),
+    _pendingPhotoFile: "",
+    _alert: null,
+    url: () => `https://cafe.naver.com/PhotoUploader.nhn?clubid=${owner._cafeId}`,
+    title: async () => "사진 첨부",
+    frames() {
+      return [this];
+    },
+    async evaluate(fn) {
+      const src = String(fn);
+      if (/designScanDocument/.test(src)) return buildPopupScan(p);
+      return null;
+    },
+    locator(selector) {
+      return {
+        count: async () => {
+          const m = String(selector).match(/data-cms-ref="([^"]+)"/);
+          return m && p._refs.get(m[1]) ? 1 : 0;
+        },
+        first() {
+          return this;
+        },
+        async scrollIntoViewIfNeeded() {},
+        async click() {
+          const m = String(selector).match(/data-cms-ref="([^"]+)"/);
+          const el = m ? p._refs.get(m[1]) : null;
+          if (!el) throw new Error("mock: popup element not found " + selector);
+          if (el.kind === "popup-upload-btn") {
+            if (!p._pendingPhotoFile) {
+              p._alert = "파일을 선택해 주세요.";
+              return;
+            }
+            owner._gateUploadFile = p._pendingPhotoFile;
+            owner._gateUploaded = true;
+            emit({ type: "uploadGate", cafeId: owner._cafeId, fileName: p._pendingPhotoFile, via: "popup" });
+            p._closed = true;
+          } else {
+            emit({ type: "click", target: el.kind });
+          }
+        },
+        async fill() {},
+        async setInputFiles(filePath) {
+          const m = String(selector).match(/data-cms-ref="([^"]+)"/);
+          const el = m ? p._refs.get(m[1]) : null;
+          if (!el) throw new Error("mock: popup element not found " + selector);
+          p._pendingPhotoFile = path.basename(String(filePath));
+          emit({ type: "chooseGatePhoto", cafeId: owner._cafeId, fileName: p._pendingPhotoFile });
+        },
+        async isVisible() {
+          return true;
+        },
+        async innerText() {
+          return "";
+        },
+        async getAttribute() {
+          return null;
+        },
+      };
+    },
+    async waitForEvent(event, opts) {
+      return new Promise((resolve, reject) => {
+        setTimeout(() => reject(new Error("mock: popup no event " + event)), (opts && opts.timeout) || 3000);
+      });
+    },
+    isClosed: () => p._closed,
+    async close() {
+      p._closed = true;
+    },
+    async screenshot() {
+      return Buffer.alloc(0);
+    },
+  };
+  return p;
+}
+
+function makeChildFrame(owner, kind) {
+  // ⚠ owner 를 속성으로 붙이면 page ↔ frame 순환이 생겨 진단 JSON.stringify 가 깨진다(함수 클로저로만 참조).
+  return {
+    _frameKind: kind,
+    url() {
+      if (kind === "gate-editor-toolbar") return `https://cafe.naver.com/Gate.nhn?gate.clubid=${owner._cafeId}&m=viewEditorIframe`;
+      if (kind === "gate-content") return "https://cafe.naver.com/common/editor/default.html";
+      return owner._currentUrl;
+    },
+    title: async () => "",
+    async evaluate(fn) {
+      const src = String(fn);
+      if (/designScanDocument/.test(src)) return buildScan(owner, kind);
+      return null;
+    },
+    locator(selector) {
+      return new MockLocator(owner, String(selector));
+    },
   };
 }
 
@@ -320,8 +639,12 @@ function resetPageState(page, cafeId) {
   page._cafeId = cafeId ? String(cafeId) : page._cafeId;
   page._alert = null;
   page._titleDraft = null;
+  page._titleUploaded = false;
+  page._titleUploadScans = 0;
   page._gateDraft = null;
   page._gateEntered = false;
+  page._gateUploaded = false;
+  page._gateUploadFile = "";
   page._cropOpen = false;
   page._cropDraft = null;
   page._iconPending = null;
@@ -332,6 +655,9 @@ function resetPageState(page, cafeId) {
   page._baseScans = 0;
   page._cropScans = 0;
   page._chooserKind = null;
+  page._frameKinds = null;
+  page._introValue = "";
+  popupPage = null;
 }
 
 function emitChooser(page, kind) {
@@ -357,6 +683,8 @@ function handleChosenFile(page, kind, filePath) {
       return;
     }
     page._titleDraft = { fileName: base };
+    page._titleUploaded = false;
+    page._titleUploadScans = 0;
     emit({ type: "uploadTitle", cafeId: page._cafeId, fileName: base });
     return;
   }
@@ -406,6 +734,60 @@ function clickRef(page, selector) {
   if (!el) throw new Error("mock: element not found for ref " + m[1]);
   const st = getStore(page._cafeId);
   switch (el.kind) {
+    case "title-photo-trigger":
+      // 실측: '사진 첨부하기' 는 label(for=uploadLogo) → 파일 선택창
+      page._chooserKind = "title";
+      emitChooser(page, "title");
+      emit({ type: "clickTitlePhotoTrigger", cafeId: page._cafeId });
+      return;
+    case "real-title-apply": {
+      // 실측: 업로드 전에도 활성인 '바로적용' — 사진이 없으면 네이티브 alert('사진을 첨부해 주세요.')
+      if (!page._titleUploaded) {
+        emit({ type: "titleApplyBlocked", reason: "no-photo", cafeId: page._cafeId });
+        nativeAlert(page, "사진을 첨부해 주세요.");
+        return;
+      }
+      const fileName = page._titleDraft ? page._titleDraft.fileName : "";
+      st.title = { applied: true, fileName, src: `https://phinf.pstatic.net/cafe_title_${page._cafeId}/${fileName}` };
+      persistStores();
+      page._titleDraft = null;
+      page._titleUploaded = false;
+      page._titleUploadScans = 0;
+      emit({ type: "applyTitle", cafeId: page._cafeId, fileName, via: "native-dialog" });
+      nativeAlert(page, "타이틀 이미지가 적용되었습니다.");
+      return;
+    }
+    case "realgate-photo": {
+      // 실측: '사진' 클릭 → 파일 선택창이 아니라 포토업로더 팝업 창
+      popupPage = createPopupPage(page);
+      emit({ type: "photoPopupOpen", cafeId: page._cafeId });
+      return;
+    }
+    case "realgate-apply": {
+      if (!page._gateUploaded) {
+        emit({ type: "gateApplyBlocked", reason: "no-photo", cafeId: page._cafeId });
+        nativeAlert(page, "대문 내용을 입력해 주세요.");
+        return;
+      }
+      const fileName = page._gateUploadFile || "";
+      st.gate.created = true;
+      st.gate.fileName = fileName;
+      st.gate.src = `https://cafefiles.pstatic.net/cafe_gate_${page._cafeId}/${fileName}`;
+      persistStores();
+      emit({ type: "saveGate", cafeId: page._cafeId, fileName, via: "바로적용" });
+      nativeAlert(page, "카페 대문이 적용되었습니다.");
+      return;
+    }
+    case "decoy-keyword-register": {
+      // 함정: 카페 검색어 '등록' 버튼 (저장 버튼이 아니다). 실측 진단처럼 클릭해도 아무 일도 일어나지 않는다(성공 알림 없음).
+      emit({ type: "clickDecoy", target: "검색어-등록", cafeId: page._cafeId });
+      return;
+    }
+    case "decoy-add":
+    case "noop-preview":
+    case "noop-htmlmode":
+      emit({ type: "click", target: el.kind, cafeId: page._cafeId });
+      return;
     case "title-add":
       page._chooserKind = "title";
       emitChooser(page, "title");
@@ -511,6 +893,11 @@ function clickRef(page, selector) {
         page._alert = "변경된 내용이 없습니다.";
         return;
       }
+      if (REAL_ICON_REQUIRED_INTRO && !String(page._introValue || "").trim()) {
+        page._alert = "카페 소개를 입력해 주세요.";
+        emit({ type: "iconSaveValidation", field: "intro", cafeId: page._cafeId });
+        return;
+      }
       const { fileName, src } = page._iconPending;
       if (SCENARIO !== "iconphony") {
         if (st) {
@@ -520,7 +907,7 @@ function clickRef(page, selector) {
       }
       page._iconPending = null;
       page._alert = isStudio ? "성공적으로 반영되었습니다." : "저장되었습니다.";
-      emit({ type: "saveIcon", cafeId: page._cafeId, fileName, via: isStudio ? "studio" : "legacy", phony: SCENARIO === "iconphony" });
+      emit({ type: "saveIcon", cafeId: page._cafeId, fileName, via: isStudio ? "studio" : "legacy", button: el.text || "", phony: SCENARIO === "iconphony" });
       return;
     }
     case "alert-confirm":
@@ -548,7 +935,15 @@ class MockLocator {
   async click() {
     clickRef(this.page, this.selector);
   }
-  async fill() {}
+  async fill(value) {
+    const m = this.selector.match(/data-cms-ref="([^"]+)"/);
+    const el = m ? this.page._refs.get(m[1]) : null;
+    if (!el) return;
+    if (el.kind === "intro-textarea") {
+      this.page._introValue = String(value == null ? "" : value);
+      emit({ type: "fillIntro", value: this.page._introValue });
+    }
+  }
   async setInputFiles(filePath) {
     const m = this.selector.match(/data-cms-ref="([^"]+)"/);
     const el = m ? this.page._refs.get(m[1]) : null;
@@ -598,7 +993,8 @@ const page = {
     if (event === "dialog") this._dialogHandlers.push(cb);
   },
   frames() {
-    return [this];
+    if (!this._frameKinds || !this._frameKinds.length) return [this];
+    return [this].concat(this._frameKinds.map((k) => makeChildFrame(this, k)));
   },
   url() {
     return this._currentUrl;
@@ -656,6 +1052,10 @@ const page = {
     if ((m = u.match(/cafe\.naver\.com\/ManageGateEditor\.nhn\?clubid=(\d+)/))) {
       resetPageState(this, m[1]);
       this._mode = "gate";
+      if (IS_REALGATE) {
+        // 실측: 편집기·내용 iframe 2개 (프레임6 · 프레임9)
+        this._frameKinds = ["gate-editor-toolbar", "gate-content"];
+      }
       emit({ type: "openGate", cafeId: this._cafeId });
       return { status: () => 200 };
     }
@@ -757,7 +1157,9 @@ export const chromium = {
         return [{ name: "NID_AUT", domain: ".naver.com" }, { name: "NID_SES", domain: ".naver.com" }];
       },
       pages() {
-        return [page];
+        const list = [page];
+        if (popupPage && !popupPage._closed) list.push(popupPage);
+        return list;
       },
       async newPage() {
         return page;

@@ -28,6 +28,15 @@
 //   V. diagstuck      : 모든 후보가 작업 UI 없음 → exit 7 + diag 구조(frames·tried·스냅샷) 회귀
 //   W. noasset        : assets/design 없는 폴더의 스크립트 사본 → exit 3 (파일 없음)
 //   X. selftest       : --selftest 통과
+//   Y. 실측 진단 3종 회귀 (2026-12-23 diag_design_savejeongins_title/gate/icon JSON 구조 그대로 재현)
+//     Y1 realtitle   : 타이틀 — '사진 첨부하기'(clickables 에 없음 label) · input#uploadLogo · 업로드 전에도 활성인 '바로적용'
+//                       · 업로드 미리보기 지연 · 결과는 네이티브 alert()(DOM alertdialog 아님) → 업로드 기다린 뒤 적용 + 재조회 검증 OK
+//     Y2 realtitle 재실행 → existing(skip), 업로드 0
+//     Y3 realtitleours : state 없이 이미 우리 타이틀만 적용된 상태(파일명 확인) → exit 9 가 아니라 skip(OK)
+//     Y4 realgate    : 대문 — 프레임6 '사진' 링크 → 포토업로더 팝업 창에서 파일 선택·'올리기' → 프레임9 삽입 → 메인 '바로적용' 저장 → 레이아웃 대문 사용
+//     Y5 realgate 재실행 → skip, 업로드/저장 0
+//     Y6 realicon    : 아이콘 — 저장 버튼은 '수정하기', 함정 '등록'(검색어) 은 클릭하지 않음 → 저장·재조회 검증 OK
+//     Y7 realicon 재실행 → skip
 //
 // 사용: node tools/design_mock_test.mjs
 
@@ -495,8 +504,120 @@ function partState(r, cafeKey, part) {
   assert(/SELFTEST OK/.test(r.stdout || ""), "--selftest OK 출력");
 }
 
+// ---------------- Y1. realtitle (실측 진단 그대로 — 타이틀)
+{
+  const home = freshHome("Y1");
+  const r = runCase("Y1", { scenario: "realtitle", args: ["--cafe", "savejeong", "--part", "title"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "uploadTitle") === 1 && ofType(r.events, "uploadTitle")[0].fileName === FILES.savejeong.title, "타이틀 업로드 1건 (savejeong-title-1080x260.png)");
+  assert(countEvents(r.events, "clickTitlePhotoTrigger") === 1, "'사진 첨부하기' label 트리거 클릭 (clickables 밖 photoTriggers)");
+  assert(countEvents(r.events, "titleApplyBlocked") === 0, "업로드 전 '바로적용' 클릭 0 (실측 실패: 업로드 전에 활성 버튼을 누름)");
+  const types1 = r.events.map((e) => e.type);
+  assert(types1.indexOf("uploadTitle") < types1.indexOf("applyTitle"), "업로드 → 미리보기 확인 → 바로적용 순서");
+  assert(countEvents(r.events, "applyTitle") === 1, "'바로적용' 1회");
+  const nd = ofType(r.events, "nativeDialog");
+  assert(nd.length === 1 && /적용/.test(nd[0].message), "결과 신호는 네이티브 alert() (DOM alertdialog 없음 — 실측 그대로)");
+  assert(ofType(r.events, "openTitle").length >= 2, "적용 후 타이틀 화면 재조회(openTitle 2회 이상) 로 검증");
+  assert(!!r.store["31837305"] && r.store["31837305"].title.applied === true && r.store["31837305"].title.fileName === FILES.savejeong.title, "store: 타이틀 적용됨");
+  const pt = partState(r, "savejeong", "title");
+  assert(!!pt && pt.status === "done" && /savejeong-title-1080x260\.png/.test(pt.appliedSrc || ""), "state: title done + appliedSrc");
+  assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
+  assert(r.stdout.includes("myungli") === false && r.stdout.includes("savejeong/title: OK"), "요약 savejeong/title OK");
+}
+
+// ---------------- Y2. realtitle 재실행 → skip
+{
+  const home = freshHome("Y2");
+  runCase("Y2a", { scenario: "realtitle", args: ["--cafe", "savejeong", "--part", "title"], home });
+  const r = runCase("Y2", { scenario: "realtitle", args: ["--cafe", "savejeong", "--part", "title"], home });
+  assert(r.status === 0, `재실행 exit 0 (got ${r.status})`);
+  assert(countEvents(r.events, "uploadTitle") === 0 && countEvents(r.events, "applyTitle") === 0, "재실행 업로드/적용 0건 (멱등)");
+  assert(r.stdout.includes("existing(skip)") && r.stdout.includes("savejeong/title: OK"), "요약 existing(skip)");
+}
+
+// ---------------- Y3. realtitleours — state 없이 이미 우리 타이틀만 적용돼 있는 상태 → exit 9 아님(OK skip)
+{
+  const home = freshHome("Y3");
+  const r = runCase("Y3", { scenario: "realtitleours", args: ["--cafe", "savejeong", "--part", "title"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "uploadTitle") === 0 && countEvents(r.events, "applyTitle") === 0, "이미 적용됨: 업로드/적용 0건 (가짜 교체 없음)");
+  assert(r.stdout.includes("파일명으로 확인") && r.stdout.includes("existing(skip)"), "파일명으로 우리 시안 확인 → skip");
+  const pt = partState(r, "savejeong", "title");
+  assert(!!pt && pt.status === "done" && /savejeong-title-1080x260\.png/.test(pt.appliedSrc || ""), "state: title done + appliedSrc 기록");
+}
+
+// ---------------- Y4. realgate (실측 진단 그대로 — 대문)
+{
+  const home = freshHome("Y4");
+  const r = runCase("Y4", { scenario: "realgate", args: ["--cafe", "savejeong", "--part", "gate"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "photoPopupOpen") === 1, "프레임6 '사진' 링크 클릭 → 포토업로더 팝업 창 열림 (filechooser 아님)");
+  assert(countEvents(r.events, "chooseGatePhoto") === 1 && ofType(r.events, "chooseGatePhoto")[0].fileName === FILES.savejeong.gate, "팝업 창에서 대문 파일 선택");
+  const up = ofType(r.events, "uploadGate");
+  assert(up.length === 1 && up[0].via === "popup" && up[0].fileName === FILES.savejeong.gate, "업로드 1건 (팝업 경로)");
+  const sv = ofType(r.events, "saveGate");
+  assert(sv.length === 1 && sv[0].via === "바로적용" && sv[0].fileName === FILES.savejeong.gate, "저장은 '저장' 버튼이 아니라 '바로적용' (실측)");
+  assert(countEvents(r.events, "layoutApplied") === 1, "레이아웃(대문 사용) 적용 1건");
+  assert(!!r.store["31837305"] && r.store["31837305"].gate.created === true && r.store["31837305"].gate.layoutOn === true, "store: 대문 저장 + 레이아웃 대문 사용 ON");
+  const pg = partState(r, "savejeong", "gate");
+  assert(!!pg && pg.status === "done" && pg.layoutApplied === true && /savejeong-gate-860x380\.png/.test(pg.appliedSrc || ""), "state: gate done + layoutApplied + appliedSrc");
+  assert(ofType(r.events, "openGate").length >= 2, "저장 후 대문 편집 화면 재조회(openGate 2회 이상) 로 검증");
+  assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
+}
+
+// ---------------- Y5. realgate 재실행 → skip
+{
+  const home = freshHome("Y5");
+  runCase("Y5a", { scenario: "realgate", args: ["--cafe", "savejeong", "--part", "gate"], home });
+  const r = runCase("Y5", { scenario: "realgate", args: ["--cafe", "savejeong", "--part", "gate"], home });
+  assert(r.status === 0, `재실행 exit 0 (got ${r.status})`);
+  assert(countEvents(r.events, "photoPopupOpen") === 0 && countEvents(r.events, "uploadGate") === 0 && countEvents(r.events, "saveGate") === 0, "재실행: 팝업/업로드/저장 0건 (멱등)");
+  assert(r.stdout.includes("existing(skip)"), "요약 existing(skip)");
+}
+
+// ---------------- Y6. realicon (실측 진단 그대로 — 아이콘)
+{
+  const home = freshHome("Y6");
+  const r = runCase("Y6", { scenario: "realicon", args: ["--cafe", "savejeong", "--part", "icon"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "chooseIconFile") === 1 && countEvents(r.events, "uploadIcon") === 1, "아이콘 파일 선택 1 · 크롭 완료 후 업로드 1");
+  const si = ofType(r.events, "saveIcon");
+  assert(si.length === 1 && si[0].button === "수정하기" && si[0].fileName === FILES.savejeong.icon, "저장 버튼 = '수정하기' (실측 Studio 기본 정보)");
+  assert(countEvents(r.events, "clickDecoy") === 0, "함정 '등록'(카페 검색어) 버튼 클릭 0");
+  assert(!!r.store["31837305"] && r.store["31837305"].icon.fileName === FILES.savejeong.icon, "store: 아이콘 반영됨");
+  const pi = partState(r, "savejeong", "icon");
+  assert(!!pi && pi.status === "done" && /savejeong-icon-300\.png/.test(pi.appliedSrc || ""), "state: icon done + appliedSrc");
+  assert(ofType(r.events, "openBaseInfo").length >= 2, "저장 후 기본 정보 재조회(openBaseInfo 2회 이상) 로 검증");
+  assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
+}
+
+// ---------------- Y7. realicon 재실행 → skip
+{
+  const home = freshHome("Y7");
+  runCase("Y7a", { scenario: "realicon", args: ["--cafe", "savejeong", "--part", "icon"], home });
+  const r = runCase("Y7", { scenario: "realicon", args: ["--cafe", "savejeong", "--part", "icon"], home });
+  assert(r.status === 0, `재실행 exit 0 (got ${r.status})`);
+  assert(countEvents(r.events, "chooseIconFile") === 0 && countEvents(r.events, "uploadIcon") === 0 && countEvents(r.events, "saveIcon") === 0, "재실행: 파일 선택/업로드/저장 0건 (멱등)");
+  assert(r.stdout.includes("existing(skip)"), "요약 existing(skip)");
+}
+
+// ---------------- Y8. realiconintro — '카페 소개 *' 빈 값이 필수라 저장이 막히면 카페 데이터 한 줄 소개로 채우고 재시도
+{
+  const home = freshHome("Y8");
+  const r = runCase("Y8", { scenario: "realiconintro", args: ["--cafe", "savejeong", "--part", "icon"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "iconSaveValidation") === 1 && countEvents(r.events, "fillIntro") === 1, "'카페 소개를 입력해 주세요.' → 소개 칸 채움 1회");
+  const filled = ofType(r.events, "fillIntro");
+  assert(filled.length === 1 && String(filled[0].value).length > 0 && String(filled[0].value).length <= 50, "채운 소개는 50자 이내(cafe 데이터 요약)");
+  const types8 = r.events.map((e) => e.type);
+  assert(types8.indexOf("iconSaveValidation") < types8.indexOf("fillIntro") && types8.indexOf("fillIntro") < types8.indexOf("saveIcon"), "저장 시도 → 검증 오류 → 소개 채움 → 재저장 순서");
+  assert(countEvents(r.events, "saveIcon") === 1 && ofType(r.events, "saveIcon")[0].button === "수정하기", "재시도 저장 1회 ('수정하기')");
+  assert(partState(r, "savejeong", "icon").status === "done", "state: icon done");
+  assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
+}
+
 // ---------------- report
 console.log("=== cafe_design_setup.mjs mock test ===");
 for (const l of results) console.log(l);
-console.log(`\n${failures === 0 ? "MOCK TEST OK (A~X 전체 통과)" : "MOCK TEST FAILED"} — PASS ${results.filter((l) => l.includes("PASS")).length} / FAIL ${failures}`);
+console.log(`\n${failures === 0 ? "MOCK TEST OK (A~Y 전체 통과)" : "MOCK TEST FAILED"} — PASS ${results.filter((l) => l.includes("PASS")).length} / FAIL ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

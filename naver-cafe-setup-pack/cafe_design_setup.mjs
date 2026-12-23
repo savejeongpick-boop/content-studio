@@ -269,6 +269,69 @@ export function sameSrc(a, b) {
   return !!ka && ka === kb;
 }
 
+// 업로드된 이미지 URL 이 "우리 자산 파일"인지 — 네이버 업로더가 URL 경로에 원본 파일명을 남기는 것 확인
+// (실측 진단: 카페 프로필 이미지 https://cafethumb.pstatic.net/.../savejeong-icon-300.png?type=c1 )
+export function srcMatchesAsset(src, assetFile) {
+  const f = String(assetFile || "").trim().toLowerCase();
+  if (!f) return false;
+  const s = String(src || "").toLowerCase();
+  if (!s) return false;
+  let decoded = s;
+  try {
+    decoded = decodeURIComponent(s);
+  } catch (e) {}
+  const base = f.replace(/\.(png|jpe?g|gif|webp|bmp|heic|heif)$/i, "");
+  return decoded.includes(f) || (base.length >= 6 && decoded.includes(base));
+}
+
+// -------- 네이티브 JS 대화상자(alert/confirm) 추적 + 브라우저 컨텍스트
+//   레거시 네이버 관리 화면은 결과를 DOM role=alertdialog 가 아니라 alert() 로 띄우는 경우가 있다.
+//   runCafe 의 page.on('dialog') 핸들러가 여기에 기록한다(자동 수락).
+const RUN_CTX = { context: null, dialogs: [] };
+export function recordNativeDialog(message) {
+  const text = String(message == null ? "" : message);
+  RUN_CTX.dialogs.push({ message: text, at: Date.now() });
+  if (RUN_CTX.dialogs.length > 200) RUN_CTX.dialogs = RUN_CTX.dialogs.slice(-100);
+  return text;
+}
+function dialogMark() {
+  return RUN_CTX.dialogs.length;
+}
+function dialogsSince(mark) {
+  return RUN_CTX.dialogs.slice(Math.max(0, mark));
+}
+function getContextPages(page) {
+  try {
+    if (page && typeof page.context === "function") {
+      const c = page.context();
+      if (c && typeof c.pages === "function") return c.pages();
+    }
+  } catch (e) {}
+  try {
+    if (RUN_CTX.context && typeof RUN_CTX.context.pages === "function") return RUN_CTX.context.pages();
+  } catch (e) {}
+  return [page];
+}
+function isPageClosed(p) {
+  try {
+    return typeof p.isClosed === "function" ? !!p.isClosed() : false;
+  } catch (e) {
+    return true;
+  }
+}
+export function isFailDialogText(t) {
+  const s = String(t || "").trim();
+  if (!s) return false;
+  if (/성공적으로|적용되었습니다|저장되었습니다|반영되었습니다|등록되었습니다|변경되었습니다|완료되었습니다/.test(s) && !/실패|오류|불가/.test(s)) return false;
+  return /실패|오류|불가|초과|잘못|권한|먼저\s*첨부|첨부해\s*주|입력해\s*주|선택해\s*주|등록해\s*주|다시\s*시도|올바르지|지원하지|없습니다/.test(s);
+}
+export function isSuccessDialogText(t) {
+  const s = String(t || "").trim();
+  if (!s || /\?\s*$/.test(s)) return false;
+  if (isFailDialogText(s)) return false;
+  return /적용|저장|반영|등록|변경|완료|성공/.test(s);
+}
+
 // ------------------------------------------------------------------ 인자 파싱
 
 export function parseArgs(argv) {
@@ -725,6 +788,7 @@ function designScanDocument() {
   const images = [];
   const editables = [];
   const selects = [];
+  const photoTriggers = [];
 
   try {
     document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]').forEach((el) => {
@@ -761,6 +825,24 @@ function designScanDocument() {
         scope: scopeOf(el),
         ctx: ctxOf(el),
       });
+    });
+  } catch (e) {}
+
+  // 사진 첨부를 여는 
+  // label/span/div 등(버튼·링크로 수집되지 않는 요소) — 실측 타이틀 화면의 '사진 첨부하기' 처럼
+  // clickables 에 안 잡히는 트리거를 찾기 위한 목록(클릭은 locator 로 그대로 가능).
+  try {
+    const PTRIG = /^(사진첨부하기|사진첨부|사진변경|사진등록|사진추가|사진올리기|이미지첨부|이미지추가|이미지등록|파일첨부|첨부하기)$/;
+    document.querySelectorAll('label, span, div, p, strong, em, li, i, figure').forEach((el) => {
+      if (photoTriggers.length >= 10) return;
+      try {
+        if (el.closest && el.closest('button, a, [role="button"], input, select, textarea')) return;
+      } catch (e) {}
+      if (!isVisible(el)) return;
+      const t = textOf(el);
+      const c = compact(t);
+      if (!c || c.length > 20 || !PTRIG.test(c)) return;
+      photoTriggers.push({ ref: nextRef(el), tag: String(el.tagName || "").toLowerCase(), text: t.slice(0, 60), ariaLabel: ariaOf(el) });
     });
   } catch (e) {}
 
@@ -877,6 +959,7 @@ function designScanDocument() {
     images: images.slice(0, 120),
     editables: editables.slice(0, 30),
     selects: selects.slice(0, 40),
+    photoTriggers: photoTriggers.slice(0, 10),
   };
 }
 
@@ -924,6 +1007,7 @@ async function scanPage(page) {
     images: [],
     editables: [],
     selects: [],
+    photoTriggers: [],
   };
   let fi = 0;
   for (const frame of frames) {
@@ -932,7 +1016,7 @@ async function scanPage(page) {
       if (s && typeof s === "object") {
         out.frames.push({ index: fi, url: safeFrameUrl(frame), textLen: String(s.text || "").length });
         out.text += (out.text ? "\n" : "") + String(s.text || "");
-        for (const kind of ["clickables", "inputs", "fileInputs", "dialogs", "rows", "images", "editables", "selects"]) {
+        for (const kind of ["clickables", "inputs", "fileInputs", "dialogs", "rows", "images", "editables", "selects", "photoTriggers"]) {
           for (const it of s[kind] || []) {
             out[kind].push(Object.assign({}, it, { frameIndex: fi, frame }));
           }
@@ -1068,6 +1152,11 @@ export function findTitleApplyButton(snap) {
   const exact = (c) => /^(바로적용|적용하기|적용|저장하기|저장|등록하기|등록)$/.test(compact(c.text || ""));
   return cl.find((c) => !c.disabled && exact(c)) || cl.find((c) => !c.disabled && /^(바로적용|적용)$/.test(compact(c.ariaLabel || ""))) || null;
 }
+// 타이틀 화면의 '사진 첨부하기' 트리거(실측: 버튼·링크로 안 잡히는 label/span 류)
+export function findTitlePhotoTrigger(snap) {
+  const tr = snap.photoTriggers || [];
+  return tr.find((t) => /^(사진첨부하기|사진첨부|사진변경|사진등록|사진추가|이미지첨부|이미지등록)$/.test(compact(t.text || t.ariaLabel || ""))) || null;
+}
 export function findTitleImage(snap) {
   const imgs = (snap.images || []).filter((i) => {
     const s = String(i.src || "");
@@ -1114,13 +1203,19 @@ export function classifyTitlePage(snap) {
   return { status: "none", links: [] };
 }
 
-// 타이틀 안전 정책: 기존 타이틀이 이미 적용되어 있고 "우리 시안"임이 state 로 확인될 때만 교체/스킵한다.
-export function decideTitlePolicy({ existingSrc, record, assetSha, replaceTitle }) {
+// 타이틀 안전 정책: 기존 타이틀이 이미 적용되어 있고 "우리 시안"임이 state 또는 파일명으로 확인될 때만 교체/스킵한다.
+export function decideTitlePolicy({ existingSrc, record, assetSha, replaceTitle, assetFile }) {
   if (!existingSrc) return { action: "apply", reason: "no-existing" };
   const rec = record || null;
+  const oursByName = !!assetFile && srcMatchesAsset(existingSrc, assetFile);
   if (rec && rec.status === "done" && rec.appliedSrc && sameSrc(existingSrc, rec.appliedSrc)) {
     if (rec.sha256 === assetSha && !replaceTitle) return { action: "skip", reason: "ours-same" };
     return { action: "replace", reason: "ours-updated" };
+  }
+  // 업로드 URL 에 우리 자산 파일명이 그대로 있으면 (= 이전 실행에서 이미 적용된 우리 시안) state 가 없거나 오래돼도 우리 것으로 본다.
+  if (oursByName) {
+    if (rec && rec.sha256 && rec.sha256 !== assetSha) return { action: "replace", reason: "ours-updated" };
+    return { action: "skip", reason: "ours-by-name" };
   }
   if (replaceTitle) return { action: "replace", reason: "forced" };
   return { action: "block", reason: "unknown-existing" };
@@ -1140,8 +1235,10 @@ export function findGateEntryButtonAny(snap) {
 }
 export function findGateSaveButton(snap) {
   const cl = snap.clickables || [];
-  const ok = (c) => !c.disabled && /^(저장|저장하기|등록|등록하기|대문등록|대문저장|저장및등록)$/.test(compact(c.text || ""));
-  return cl.find((c) => ok(c) && c.inDialog) || cl.find(ok) || null;
+  const direct = (c) => !c.disabled && /^(저장|저장하기|등록|등록하기|대문등록|대문저장|저장및등록)$/.test(compact(c.text || ""));
+  // 실측 대문 편집기(ManageGateEditor)에는 '저장' 버튼이 없고 메인 페이지의 '바로적용' 링크가 적용 버튼이다.
+  const apply = (c) => !c.disabled && /^(바로적용|적용하기|적용)$/.test(compact(c.text || ""));
+  return cl.find((c) => direct(c) && c.inDialog) || cl.find(direct) || cl.find(apply) || null;
 }
 export function findGatePhotoButton(snap) {
   const cl = snap.clickables || [];
@@ -1253,8 +1350,12 @@ export function findIconEditButtonAny(snap) {
 }
 export function findIconSaveButton(snap) {
   const cl = snap.clickables || [];
-  const ok = (c) => !c.disabled && /^(저장하기|저장|적용하기|적용|등록하기|등록)$/.test(compact(c.text || ""));
-  return cl.find((c) => ok(c) && /^(저장하기|저장)$/.test(compact(c.text || ""))) || cl.find(ok) || null;
+  const t = (c) => compact(c.text || "");
+  const decoy = (c) => /검색어|키워드|댓글|초대|쪽지|메일|쿠폰|문의/.test(compact((c.ctx || "") + " " + (c.text || "")));
+  // 실측 Studio 기본 정보 화면의 저장 버튼은 '수정하기'
+  const primary = (c) => !c.disabled && /^(수정하기|저장하기|저장|적용하기|적용|등록하기|완료)$/.test(t(c));
+  const secondary = (c) => !c.disabled && /^(수정|등록)$/.test(t(c));
+  return cl.find((c) => primary(c) && !decoy(c)) || cl.find((c) => secondary(c) && !decoy(c)) || null;
 }
 export function findIconImage(snap) {
   const imgs = snap.images || [];
@@ -1556,18 +1657,135 @@ async function attachViaButtonOrInput(page, btn, assetPath) {
   return method;
 }
 
+// -------- 사진 업로더(별도 파일 선택 창·팝업) 공통 처리
+
+async function clickAndCatchChooser(page, item, assetPath, timeoutMs) {
+  let chooserP = null;
+  if (typeof page.waitForEvent === "function") {
+    chooserP = page.waitForEvent("filechooser", { timeout: T(timeoutMs || 8000) }).catch(() => null);
+  }
+  await clickItem(item);
+  const chooser = chooserP ? await chooserP : null;
+  if (chooser && typeof chooser.setFiles === "function") {
+    await chooser.setFiles(assetPath);
+    return true;
+  }
+  return false;
+}
+
+// 레거시 스마트에디터·타이틀 화면의 '사진' 은 파일 선택창을 바로 열지 않고 포토업로더 팝업 창을 여는 경우가 있다(실측 진단: 사진 링크 클릭 후 input[type=file] 없음).
+// 팝업 창에서 파일 입력 → '올리기' 등 진행 버튼 → 창 닫힘까지 처리한다.
+async function handlePhotoUploaderPopup(popup, asset) {
+  let snap = await waitForScan(
+    popup,
+    (s) =>
+      (s.fileInputs || []).length > 0 ||
+      (s.clickables || []).some((c) => !c.disabled && /(내pc|컴퓨터|찾아보기|사진선택|파일선택|사진첨부|사진추가|파일추가|올리기)/.test(compact((c.text || "") + (c.ariaLabel || "")))),
+    T(12000)
+  );
+  if (!snap) snap = await scanPage(popup).catch(() => null);
+  if (!snap) throw new StageError("gate-upload", "사진 업로더 창의 내용을 읽지 못했습니다.", EXIT.UI_FAILED);
+  let method = "popup";
+  const fi = (snap.fileInputs || [])[0];
+  if (fi) {
+    const loc = refLocator(fi);
+    if (typeof loc.setInputFiles !== "function") throw new StageError("gate-upload", "사진 업로더 창에 파일을 넣을 방법이 없습니다.", EXIT.UI_FAILED);
+    await loc.setInputFiles(asset.path);
+    method = "popup-input";
+  } else {
+    const btn = (snap.clickables || []).find((c) => !c.disabled && /(내pc|컴퓨터|찾아보기|사진선택|파일선택|사진첨부|사진추가|파일추가)/.test(compact((c.text || "") + (c.ariaLabel || ""))));
+    if (!btn) throw new StageError("gate-upload", "사진 업로더 창에서 파일 입력(input[type=file]·'내 PC')을 찾지 못했습니다.", EXIT.UI_FAILED);
+    const okChooser = await clickAndCatchChooser(popup, btn, asset.path, 8000);
+    if (!okChooser) throw new StageError("gate-upload", "사진 업로더 창에서 파일 선택 창이 열리지 않았습니다.", EXIT.UI_FAILED);
+    method = "popup-chooser";
+  }
+  info(`사진 업로더 창에 파일 넣음 (${method}) — 올리기/확인 진행 대기`);
+  const progressRe = /^(올리기|확인|등록|등록하기|첨부|첨부하기|적용|추가|추가하기|저장|완료)$/;
+  const deadline = Date.now() + T(30000);
+  let lastClick = 0;
+  while (Date.now() < deadline) {
+    if (isPageClosed(popup)) break;
+    let s = null;
+    try {
+      s = await scanPage(popup);
+    } catch (e) {
+      s = null;
+    }
+    if (!s) break;
+    if (alertErrorText(s)) throw new StageError("gate-upload-fail", "사진 업로더 오류 알림: " + alertErrorText(s), EXIT.UI_FAILED);
+    const pb =
+      (s.clickables || []).find((c) => c.inDialog && !c.disabled && progressRe.test(compact(c.text || ""))) ||
+      (s.clickables || []).find((c) => !c.disabled && /^(올리기)$/.test(compact(c.text || "")));
+    if (pb && Date.now() - lastClick > T(700)) {
+      info(`업로더 '${pb.text || pb.ariaLabel}' 클릭`);
+      try {
+        await clickItem(pb);
+      } catch (e) {}
+      lastClick = Date.now();
+    }
+    if (lastClick && Date.now() - lastClick > T(4000)) break; // 올리기 후 창이 안 닫혀도 업로드 결과를 메인 화면에서 기다린다
+    await sleep(T(300));
+  }
+  if (!isPageClosed(popup)) {
+    try {
+      await popup.close();
+    } catch (e) {}
+  }
+  return method;
+}
+
+// 트리거(사진 첨부하기 label/링크/버튼) 클릭 → (1) 파일 선택창(filechooser) (2) 팝업(사진 업로더 창) (3) 현재 페이지의 input[type=file] 순으로 파일을 넣는다.
+async function pickPhotoUpload(page, trigger, asset) {
+  let chooserP = null;
+  if (typeof page.waitForEvent === "function") {
+    chooserP = page.waitForEvent("filechooser", { timeout: T(8000) }).catch(() => null);
+  }
+  const beforePages = getContextPages(page).slice();
+  await clickItem(trigger);
+  const deadline = Date.now() + T(10000);
+  while (Date.now() < deadline) {
+    if (chooserP) {
+      const ch = await Promise.race([chooserP, sleep(T(120)).then(() => null)]);
+      if (ch && typeof ch.setFiles === "function") {
+        await ch.setFiles(asset.path);
+        return "chooser";
+      }
+    }
+    const fresh = getContextPages(page).filter((p) => p !== page && !beforePages.includes(p));
+    if (fresh.length) {
+      const pop = fresh[fresh.length - 1];
+      return await handlePhotoUploaderPopup(pop, asset);
+    }
+    const s = await scanPage(page);
+    const fi = (s.fileInputs || [])[0];
+    if (fi) {
+      const loc = refLocator(fi);
+      if (typeof loc.setInputFiles === "function") {
+        await loc.setInputFiles(asset.path);
+        return "direct";
+      }
+    }
+    await sleep(T(200));
+  }
+  return "";
+}
+
 // ------------------------------------------------------------------ 타이틀 흐름
 
 async function verifyTitleApplied(page, clubId, prevSrc, asset) {
   try {
     await page.goto(TITLE_URL(clubId), { waitUntil: "domcontentloaded", timeout: T(45000) });
-    const snap = await waitForScan(page, (s) => isLoginUrl(s.url) || classifyTitlePage(s).status === "title-ready", T(20000));
-    if (!snap) return { ok: false, detail: "타이틀 관리 화면이 다시 로드되지 않았습니다." };
+    const isOurs = (img) => !!img && (srcMatchesAsset(img.src, asset.file) || (prevSrc ? !sameSrc(img.src, prevSrc) : isStrongTitleImage(img)));
+    const snap = await waitForScan(
+      page,
+      (s) => isLoginUrl(s.url) || isLoginText(s.text) || (classifyTitlePage(s).status === "title-ready" && isOurs(findTitleImage(s))),
+      T(20000)
+    );
+    if (!snap) return { ok: false, detail: "타이틀 관리 화면이 다시 로드되지 않았거나 새 타이틀 이미지가 보이지 않습니다." };
     if (isLoginUrl(snap.url) || isLoginText(snap.text)) return { ok: false, detail: "로그인으로 이동됨" };
     const img = findTitleImage(snap);
     if (!img) return { ok: false, detail: "재조회 화면에서 타이틀 이미지를 찾지 못했습니다." };
-    const changed = prevSrc ? !sameSrc(img.src, prevSrc) : true;
-    if (!changed) return { ok: false, detail: `재조회 타이틀 이미지가 이전과 같습니다(${img.src})` };
+    if (!isOurs(img)) return { ok: false, detail: `재조회 타이틀 이미지가 이전과 같습니다(${img.src})` };
     return { ok: true, detail: `appliedSrc=${img.src}`, appliedSrc: img.src };
   } catch (e) {
     return { ok: false, detail: shortErr(e) };
@@ -1583,7 +1801,7 @@ async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warn
   const existing = findTitleImage(snap);
   const existingSrc = existing ? existing.src : null;
   const rec = getPartRecord(cs, "title");
-  const policy = decideTitlePolicy({ existingSrc, record: rec, assetSha: asset.sha256, replaceTitle: !!opts.replaceTitle });
+  const policy = decideTitlePolicy({ existingSrc, record: rec, assetSha: asset.sha256, replaceTitle: !!opts.replaceTitle, assetFile: asset.file });
   diagExtra.stage = "title-policy";
   diagExtra.titlePolicy = policy;
   info(`타이틀 정책 판정: ${policy.action} (${policy.reason}) · 기존 타이틀=${existingSrc || "없음"} · 기존 기록=${rec ? rec.status + " " + String(rec.sha256 || "").slice(0, 12) : "없음"}`);
@@ -1595,8 +1813,8 @@ async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warn
     return { exitCode: EXIT.TITLE_BLOCKED, blocked: true, existingSrc, policy };
   }
   if (policy.action === "skip") {
-    info(`이미 우리 시안(${asset.file})이 적용되어 있습니다 — 건너뜁니다(타이틀은 삭제/미사용 전환 불가).`);
-    return { exitCode: EXIT.OK, skipped: true, existing: true, existingSrc, policy };
+    info(`이미 우리 시안(${asset.file})이 적용되어 있습니다${policy.reason === "ours-by-name" ? "(파일명으로 확인)" : ""} — 건너뜁니다(타이틀은 삭제/미사용 전환 불가).`);
+    return { exitCode: EXIT.OK, skipped: true, existing: true, existingSrc, appliedSrc: existingSrc, policy };
   }
   if (policy.action === "replace") {
     if (policy.reason === "forced") warn(`⚠ --replace-title: 기존 타이틀(${existingSrc})을 강제 교체합니다. 한 번 교체하면 되돌릴 수 없습니다.`);
@@ -1617,8 +1835,41 @@ async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warn
 
   diagExtra.stage = "title-upload";
   const addBtn = findTitleAddButton(snap);
-  const method = await attachViaButtonOrInput(page, addBtn, asset.path);
+  const photoTrigger = addBtn ? null : findTitlePhotoTrigger(snap);
+  diagExtra.titleUpload = { addButton: !!addBtn, photoTrigger: !!photoTrigger, fileInputs: (snap.fileInputs || []).length };
+  const baselineImgs = new Set((snap.images || []).map((i) => String(i.src || "")).filter(Boolean));
+  const uMark = dialogMark();
+  let method = "";
+  if (addBtn) method = await attachViaButtonOrInput(page, addBtn, asset.path);
+  else if (photoTrigger) method = await pickPhotoUpload(page, photoTrigger, asset);
+  else method = await attachViaButtonOrInput(page, null, asset.path);
+  if (!method) throw new StageError("file-input", "타이틀 사진 첨부를 열지 못했습니다(input[type=file]·트리거 없음).", EXIT.UI_FAILED);
   info(`타이틀 이미지 업로드: ${asset.file} (${method})`);
+
+  // 업로드 반영(미리보기 이미지/파일명/알림)을 기다린다 — 실측 타이틀 화면은 업로드 전에도 '바로적용' 이 활성 상태로 보인다.
+  // 버튼 활성 여부만으로 다음 단계를 진행하면 업로드 전에 클릭해 결과 신호를 못 받는다(실측 진단: stage=title-apply, 알림 없음).
+  const evidence = (s) => {
+    if (alertErrorText(s)) return "err";
+    const nd = dialogsSince(uMark);
+    if (nd.some((d) => isFailDialogText(d.message))) return "err";
+    if (nd.some((d) => isSuccessDialogText(d.message))) return "ok";
+    if (String(s.text || "").includes(asset.file)) return "ok";
+    for (const i of s.images || []) {
+      const src = String(i.src || "");
+      if (!src || baselineImgs.has(src)) continue;
+      if (/^(blob:|data:)/i.test(src)) return "ok";
+      if (srcMatchesAsset(src, asset.file) || /타이틀|title/i.test(String(i.alt || "")) || /title|logo/i.test(src)) return "ok";
+    }
+    return "";
+  };
+  const evSnap = await waitForScan(page, (s) => !!evidence(s), T(30000));
+  const ev = evSnap ? evidence(evSnap) : "";
+  diagExtra.titleUploadEvidence = ev || "none";
+  if (ev === "err") {
+    const errMsg = alertErrorText(evSnap) || dialogsSince(uMark).map((d) => d.message).find(isFailDialogText) || "업로드 오류";
+    throw new StageError("title-upload-fail", "타이틀 업로드 오류 알림: " + String(errMsg).slice(0, 300), EXIT.UI_FAILED);
+  }
+  if (!ev) warn("타이틀 업로드 미리보기 신호를 확인하지 못했습니다 — '바로적용' 을 계속 진행합니다.");
 
   // '바로적용' 이 활성화될 때까지 폴링 (disabled 를 즉시 실패로 보지 않는다)
   // 업로드 대화상자 안에 '올리기/추가하기' 같은 진행 버튼이 있으면 눌러 가며 기다린다.
@@ -1626,7 +1877,7 @@ async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warn
     page,
     (s) => !!alertErrorText(s) || !!findTitleApplyButton(s),
     /^(올리기|업로드|추가하기|첨부하기|등록하기|다음|확인)$/,
-    T(30000)
+    T(15000)
   );
   if (!applySnap) {
     throw new StageError("title-apply-disabled", "타이틀 업로드 후 '바로적용' 버튼이 활성화되지 않았습니다(업로드 확인 불가).", EXIT.UI_FAILED);
@@ -1634,26 +1885,42 @@ async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warn
   const upErr = alertErrorText(applySnap);
   if (upErr) throw new StageError("title-upload-fail", "타이틀 업로드 오류 알림: " + upErr, EXIT.UI_FAILED);
   const applyBtn = findTitleApplyButton(applySnap);
+  const aMark = dialogMark();
   info(`'${applyBtn.text || applyBtn.ariaLabel}' 클릭`);
   await clickItem(applyBtn);
   await sleep(T(200));
   await confirmDialogIfNeeded(page);
 
   diagExtra.stage = "title-apply";
-  const okSnap = await waitForScan(
-    page,
-    (s) => !!alertErrorText(s) || !!alertSuccessText(s),
-    T(20000)
-  );
-  if (!okSnap) throw new StageError("title-apply-result", "타이틀 적용 결과(성공/오류 알림)를 확인하지 못했습니다.", EXIT.UI_FAILED);
-  const apErr = alertErrorText(okSnap);
-  if (apErr) throw new StageError("title-apply-fail", "타이틀 적용 오류 알림: " + apErr, EXIT.UI_FAILED);
-  ok("타이틀 적용 성공 신호: " + alertSuccessText(okSnap));
-  await dismissAlert(page);
+  // 결과 신호: DOM alertdialog(성공/오류) + 네이티브 alert()/confirm() 대화상자(실측 레거시 화면) + 본문 성공 문구
+  const outcome = (s) => {
+    if (alertErrorText(s)) return "err";
+    if (alertSuccessText(s)) return "ok";
+    const nd = dialogsSince(aMark);
+    if (nd.some((d) => isFailDialogText(d.message))) return "err";
+    if (nd.some((d) => isSuccessDialogText(d.message))) return "ok";
+    if (/(타이틀[^.\n]{0,24}(적용|등록)되었습니다|성공적으로\s*적용)/.test(String(s.text || ""))) return "ok";
+    return "";
+  };
+  const okSnap = await waitForScan(page, (s) => !!outcome(s), T(20000));
+  const oc = okSnap ? outcome(okSnap) : "";
+  if (oc === "err") {
+    const apErr = alertErrorText(okSnap) || dialogsSince(aMark).map((d) => d.message).find(isFailDialogText) || "적용 오류";
+    throw new StageError("title-apply-fail", "타이틀 적용 오류 알림: " + String(apErr).slice(0, 300), EXIT.UI_FAILED);
+  }
+  if (oc === "ok") {
+    const signalText = alertSuccessText(okSnap) || dialogsSince(aMark).map((d) => d.message).find(isSuccessDialogText) || "적용 신호";
+    ok("타이틀 적용 성공 신호: " + signalText);
+    await sleep(T(300));
+    await dismissAlert(page);
+  } else {
+    warn("타이틀 적용 결과 알림(DOM/네이티브)을 보지 못했습니다 — 재조회로 실제 적용 여부를 확인합니다.");
+  }
 
   diagExtra.stage = "verify";
   const verified = await verifyTitleApplied(page, clubId, existingSrc, asset);
   if (!verified.ok) {
+    if (!oc) throw new StageError("title-apply-result", "타이틀 적용 결과(성공/오류 알림)를 확인하지 못했고 재조회에서도 적용이 확인되지 않았습니다: " + verified.detail, EXIT.UI_FAILED);
     throw new StageError("verify", "적용 후 다시 열어 타이틀 적용을 확인하지 못했습니다: " + verified.detail, EXIT.UNVERIFIED);
   }
   ok(`타이틀 재조회 검증 OK (${verified.detail})`);
@@ -1684,8 +1951,14 @@ async function verifyGateSaved(page, clubId, prevSrc, asset) {
         } catch (e) {}
       }
     }
+    // 편집기(iframe) 콘텐츠가 늦게 로드될 수 있으니 잠시 더 기다린다.
+    const isOurs = (i) => !!i && (srcMatchesAsset(i.src, asset.file) || (prevSrc ? !sameSrc(i.src, prevSrc) : true));
+    if (!isOurs(img)) {
+      const settled = await waitForScan(page, (s) => isOurs(findGateImage(s)), T(15000));
+      if (settled) img = findGateImage(settled);
+    }
     if (!img) return { ok: false, detail: "재조회 화면에서 대문 이미지를 찾지 못했습니다." };
-    if (prevSrc && sameSrc(img.src, prevSrc)) return { ok: false, detail: `재조회 대문 이미지가 이전과 같습니다(${img.src})` };
+    if (!isOurs(img)) return { ok: false, detail: `재조회 대문 이미지가 이전과 같습니다(${img.src})` };
     return { ok: true, detail: `appliedSrc=${img.src}`, appliedSrc: img.src };
   } catch (e) {
     return { ok: false, detail: shortErr(e) };
@@ -1796,11 +2069,11 @@ async function runGateFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warni
   const existing = findGateImage(snap);
   const existingSrc = existing ? existing.src : null;
   const rec = getPartRecord(cs, "gate");
-  const existingOurs = !!(existingSrc && rec && rec.status === "done" && rec.sha256 === asset.sha256 && rec.appliedSrc && sameSrc(existingSrc, rec.appliedSrc));
+  const existingOurs = !!(existingSrc && ((rec && rec.status === "done" && rec.sha256 === asset.sha256 && rec.appliedSrc && sameSrc(existingSrc, rec.appliedSrc)) || srcMatchesAsset(existingSrc, asset.file)));
   if (existingOurs) {
     info(`이미 우리 대문 시안(${asset.file})이 적용되어 있습니다 — 대문 업로드는 건너뜁니다.`);
     const layout = opts.dryRun ? { applied: false, skipped: "dry-run" } : await ensureGateLayout(page, clubId, opts, warnings);
-    return { exitCode: EXIT.OK, skipped: true, existing: true, existingSrc, layoutApplied: layout.applied, layoutSkipped: layout.skipped || null };
+    return { exitCode: EXIT.OK, skipped: true, existing: true, existingSrc, appliedSrc: existingSrc, layoutApplied: layout.applied, layoutSkipped: layout.skipped || null };
   }
   if (existingSrc) info(`기존 대문 이미지(${existingSrc})를 새 시안(${asset.file})으로 교체합니다.`);
   else info(`카페 대문 이미지를 새로 등록합니다: ${asset.file}`);
@@ -1825,7 +2098,14 @@ async function runGateFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warni
 
   diagExtra.stage = "gate-upload";
   const photoBtn = findGatePhotoButton(snap);
-  const method = await attachViaButtonOrInput(page, photoBtn, asset.path);
+  const gateTrigger = photoBtn || findTitlePhotoTrigger(snap);
+  diagExtra.gateUpload = { photoButton: !!photoBtn, trigger: !!(photoBtn || findTitlePhotoTrigger(snap)), fileInputs: (snap.fileInputs || []).length, frameIndex: photoBtn ? photoBtn.frameIndex : null };
+  const baselineImgs = new Set((snap.images || []).map((i) => String(i.src || "")).filter(Boolean));
+  const gMark = dialogMark();
+  let method = "";
+  if (gateTrigger) method = await pickPhotoUpload(page, gateTrigger, asset);
+  else method = await attachViaButtonOrInput(page, null, asset.path);
+  if (!method) throw new StageError("file-input", "대문 사진 첨부를 열지 못했습니다(사진 버튼·파일 선택창·업로더 창을 찾지 못함).", EXIT.UI_FAILED);
   info(`대문 이미지 업로드: ${asset.file} (${method})`);
 
   // 이미지가 편집 화면에 들어올 때까지 폴링 (새 이미지 src 등장 / 파일명 노출 / 오류 알림)
@@ -1833,8 +2113,15 @@ async function runGateFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warni
     page,
     (s) => {
       if (alertErrorText(s)) return true;
-      const img = findGateImage(s);
-      if (img && (!existingSrc || !sameSrc(img.src, existingSrc))) return true;
+      if (dialogsSince(gMark).some((d) => isFailDialogText(d.message))) return true;
+      const imgs = s.images || [];
+      for (const i of imgs) {
+        const src = String(i.src || "");
+        if (!src || baselineImgs.has(src)) continue;
+        if (/\.svg(\?|$)/i.test(src)) continue;
+        if (/(btn_|ico_|quote_layer|ico_smarteditor)/i.test(src)) continue;
+        return true;
+      }
       if (String(s.text || "").includes(asset.file)) return true;
       const ed = (s.editables || []).some((e) => String(e.text || "").includes(asset.file));
       return ed;
@@ -1843,31 +2130,45 @@ async function runGateFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warni
     T(30000)
   );
   if (!insSnap) throw new StageError("gate-upload-wait", "대문 이미지가 편집 화면에 반영되지 않았습니다: " + asset.file, EXIT.UI_FAILED);
-  const insErr = alertErrorText(insSnap);
+  const insErr = alertErrorText(insSnap) || dialogsSince(gMark).map((d) => d.message).find(isFailDialogText) || "";
   if (insErr) throw new StageError("gate-upload-fail", "대문 이미지 업로드 오류 알림: " + insErr, EXIT.UI_FAILED);
 
   diagExtra.stage = "gate-save";
   const saveBtn = findGateSaveButton(insSnap) || findGateSaveButton(await scanPage(page));
-  if (!saveBtn) throw new StageError("gate-save-button", "카페 대문 '저장' 버튼을 찾지 못했습니다.", EXIT.UI_FAILED);
+  if (!saveBtn) throw new StageError("gate-save-button", "카페 대문 저장/적용 버튼('저장'·'바로적용')을 찾지 못했습니다.", EXIT.UI_FAILED);
+  const sMark = dialogMark();
   info(`'${saveBtn.text || saveBtn.ariaLabel}' 클릭`);
   await clickItem(saveBtn);
   await sleep(T(200));
   await confirmDialogIfNeeded(page);
 
-  const okSnap = await waitForScan(
-    page,
-    (s) => !!alertErrorText(s) || !!alertSuccessText(s) || /(대문이\s*저장|저장되었습니다|등록되었습니다|적용되었습니다|반영되었습니다|성공적으로)/.test(String(s.text || "")),
-    T(20000)
-  );
-  if (!okSnap) throw new StageError("gate-save-result", "대문 저장 성공 신호를 확인하지 못했습니다.", EXIT.UI_FAILED);
-  const saveErr = alertErrorText(okSnap);
-  if (saveErr) throw new StageError("gate-save-fail", "대문 저장 오류 알림: " + saveErr, EXIT.UI_FAILED);
-  ok("대문 저장 성공 신호 확인");
-  await dismissAlert(page);
+  const gateOutcome = (s) => {
+    if (alertErrorText(s)) return "err";
+    if (alertSuccessText(s)) return "ok";
+    const nd = dialogsSince(sMark);
+    if (nd.some((d) => isFailDialogText(d.message))) return "err";
+    if (nd.some((d) => isSuccessDialogText(d.message))) return "ok";
+    if (/(대문이\s*저장|저장되었습니다|등록되었습니다|적용되었습니다|반영되었습니다|성공적으로)/.test(String(s.text || ""))) return "ok";
+    return "";
+  };
+  const okSnap = await waitForScan(page, (s) => !!gateOutcome(s), T(20000));
+  const goc = okSnap ? gateOutcome(okSnap) : "";
+  if (goc === "err") {
+    const saveErr = alertErrorText(okSnap) || dialogsSince(sMark).map((d) => d.message).find(isFailDialogText) || "저장 오류";
+    throw new StageError("gate-save-fail", "대문 저장 오류 알림: " + String(saveErr).slice(0, 300), EXIT.UI_FAILED);
+  }
+  if (goc === "ok") {
+    ok("대문 저장 성공 신호 확인: " + (alertSuccessText(okSnap) || dialogsSince(sMark).map((d) => d.message).find(isSuccessDialogText) || "본문 성공 문구"));
+    await sleep(T(300));
+    await dismissAlert(page);
+  } else {
+    warn("대문 저장 결과 알림을 보지 못했습니다 — 재조회로 실제 저장 여부를 확인합니다.");
+  }
 
   diagExtra.stage = "verify";
   const verified = await verifyGateSaved(page, clubId, existingSrc, asset);
   if (!verified.ok) {
+    if (!goc) throw new StageError("gate-save-result", "대문 저장 성공 신호를 확인하지 못했고 재조회에서도 저장이 확인되지 않았습니다: " + verified.detail, EXIT.UI_FAILED);
     throw new StageError("verify", "저장 후 다시 열어 대문 저장을 확인하지 못했습니다: " + verified.detail, EXIT.UNVERIFIED);
   }
   ok(`대문 재조회 검증 OK (${verified.detail})`);
@@ -1890,14 +2191,48 @@ async function verifyIconSaved(page, clubId, prevSrc, asset, via) {
     );
     if (!snap) return { ok: false, detail: "기본 정보 화면이 다시 로드되지 않았습니다." };
     if (isLoginUrl(snap.url) || isLoginText(snap.text)) return { ok: false, detail: "로그인으로 이동됨" };
-    const img = findIconImage(snap);
+    const isOurs = (i) =>
+      !!i &&
+      (srcMatchesAsset(i.src, asset.file) || (!isDefaultIconSrc(i.src) && !(prevSrc && sameSrc(i.src, prevSrc))));
+    let img = findIconImage(snap);
+    if (!isOurs(img)) {
+      const settled = await waitForScan(page, (s) => isOurs(findIconImage(s)), T(15000));
+      if (settled) img = findIconImage(settled);
+    }
     if (!img) return { ok: false, detail: "재조회 화면에서 카페 아이콘 이미지를 찾지 못했습니다." };
     if (isDefaultIconSrc(img.src)) return { ok: false, detail: `재조회 아이콘이 아직 기본 이미지입니다(${img.src})` };
-    if (prevSrc && sameSrc(img.src, prevSrc)) return { ok: false, detail: `재조회 아이콘이 이전과 같습니다(${img.src})` };
+    if (!isOurs(img)) return { ok: false, detail: `재조회 아이콘이 이전과 같습니다(${img.src})` };
     return { ok: true, detail: `appliedSrc=${img.src}`, appliedSrc: img.src };
   } catch (e) {
     return { ok: false, detail: shortErr(e) };
   }
+}
+
+// 카페 데이터(data/<slug>.json)의 한 줄 소개 — Studio 기본 정보의 '카페 소개'(필수 *) 가 비어 저장이 막힐 때만 사용.
+function cafeIntroFromData(cafe) {
+  try {
+    const p = path.join(SCRIPT_DIR, "data", String(cafe.slug) + ".json");
+    if (!fs.existsSync(p)) return "";
+    const d = JSON.parse(fs.readFileSync(p, "utf8"));
+    const s = String((d && (d.summary || d.description)) || "")
+      .replace(/<[^>]+>/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    return s ? Array.from(s).slice(0, 50).join("") : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+async function fillEmptyCafeIntro(page, cafe) {
+  const val = cafeIntroFromData(cafe);
+  if (!val) return false;
+  const s = await scanPage(page);
+  const field = (s.inputs || []).find((i) => i.tag === "textarea" && compact(i.ctx || "").includes("카페소개"));
+  if (!field || String(field.value || "").trim()) return false;
+  await fillItem(field, val);
+  info(`카페 소개(필수 칸)가 비어 있어 카페 데이터의 한 줄 소개로 채웠습니다: ${val}`);
+  return true;
 }
 
 async function runStudioIconFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warnings) {
@@ -1905,9 +2240,12 @@ async function runStudioIconFlow(page, cafe, clubId, opts, asset, cs, diagExtra,
   const before = findIconImage(snap);
   const beforeSrc = before ? before.src : null;
   const rec = getPartRecord(cs, "icon");
-  if (rec && rec.status === "done" && rec.sha256 === asset.sha256 && beforeSrc && rec.appliedSrc && sameSrc(beforeSrc, rec.appliedSrc)) {
+  const oursBefore =
+    !!beforeSrc &&
+    ((rec && rec.status === "done" && rec.sha256 === asset.sha256 && rec.appliedSrc && sameSrc(beforeSrc, rec.appliedSrc)) || srcMatchesAsset(beforeSrc, asset.file));
+  if (oursBefore) {
     info(`이미 우리 아이콘 시안(${asset.file})이 적용되어 있습니다 — 건너뜁니다.`);
-    return { exitCode: EXIT.OK, skipped: true, existing: true, existingSrc: beforeSrc, via: "studio-base-info" };
+    return { exitCode: EXIT.OK, skipped: true, existing: true, existingSrc: beforeSrc, appliedSrc: beforeSrc, via: "studio-base-info" };
   }
   if (opts.dryRun) {
     info("--dry-run: Cafe studio 기본 정보 화면과 카페 아이콘 편집 버튼을 확인했습니다. 업로드/저장은 하지 않습니다.");
@@ -1968,24 +2306,58 @@ async function runStudioIconFlow(page, cafe, clubId, opts, asset, cs, diagExtra,
   diagExtra.stage = "icon-save";
   const saveSnap = await waitForScan(page, (s) => !!findIconSaveButton(s), T(10000));
   const saveBtn = saveSnap ? findIconSaveButton(saveSnap) : null;
-  if (!saveBtn) throw new StageError("icon-save-button", "기본 정보 '저장하기' 버튼을 찾지 못했습니다.", EXIT.UI_FAILED);
-  info("'저장하기' 클릭");
+  if (!saveBtn) throw new StageError("icon-save-button", "기본 정보 '수정하기'(저장) 버튼을 찾지 못했습니다.", EXIT.UI_FAILED);
+  const iMark0 = dialogMark();
+  info(`'${saveBtn.text || saveBtn.ariaLabel}' 클릭`);
   await clickItem(saveBtn);
 
-  const okSnap = await waitForScan(
-    page,
-    (s) => !!alertErrorText(s) || !!alertSuccessText(s) || /성공적으로\s*반영되었습니다|저장되었습니다/.test(String(s.text || "")),
-    T(20000)
-  );
-  if (!okSnap) throw new StageError("icon-save-result", "아이콘 저장 성공 신호(성공적으로 반영되었습니다)를 확인하지 못했습니다.", EXIT.UI_FAILED);
-  const saveErr = alertErrorText(okSnap);
-  if (saveErr) throw new StageError("icon-save-fail", "아이콘 저장 오류 알림: " + saveErr, EXIT.UI_FAILED);
-  ok("아이콘 저장 성공 신호 확인");
-  await dismissAlert(page);
+  const iconOutcome = (mark) => (s) => {
+    if (alertErrorText(s)) return "err";
+    if (alertSuccessText(s)) return "ok";
+    const nd = dialogsSince(mark);
+    if (nd.some((d) => isFailDialogText(d.message))) return "err";
+    if (nd.some((d) => isSuccessDialogText(d.message))) return "ok";
+    if (/성공적으로\s*반영되었습니다|저장되었습니다|수정되었습니다|변경되었습니다/.test(String(s.text || ""))) return "ok";
+    return "";
+  };
+  let iMark = iMark0;
+  let okSnap = await waitForScan(page, (s) => !!iconOutcome(iMark)(s), T(20000));
+  let ioc = okSnap ? iconOutcome(iMark)(okSnap) : "";
+  if (ioc === "err") {
+    let saveErr = alertErrorText(okSnap) || dialogsSince(iMark).map((d) => d.message).find(isFailDialogText) || "";
+    // 실측: '카페 소개 *' 칸이 비어 있다 — 필수 입력 안내가 나오면 카페 데이터 한 줄 소개로 채우고 한 번 더 저장한다.
+    if (/소개/.test(saveErr) && /입력|주세요|필수/.test(saveErr)) {
+      try {
+        await dismissAlert(page);
+      } catch (e) {}
+      const filled = await fillEmptyCafeIntro(page, cafe);
+      if (filled) {
+        const sb2 = findIconSaveButton(await scanPage(page));
+        if (sb2) {
+          iMark = dialogMark();
+          await clickItem(sb2);
+          okSnap = await waitForScan(page, (s) => !!iconOutcome(iMark)(s), T(20000));
+          ioc = okSnap ? iconOutcome(iMark)(okSnap) : "";
+          saveErr = ioc === "err" ? alertErrorText(okSnap) || dialogsSince(iMark).map((d) => d.message).find(isFailDialogText) || saveErr : "";
+        }
+      }
+    }
+    if (ioc === "err") {
+      throw new StageError("icon-save-fail", "아이콘 저장 오류 알림: " + String(saveErr || "저장 오류").slice(0, 300), EXIT.UI_FAILED);
+    }
+  }
+  if (ioc === "ok") {
+    ok("아이콘 저장 성공 신호 확인: " + (alertSuccessText(okSnap) || dialogsSince(iMark).map((d) => d.message).find(isSuccessDialogText) || "본문 성공 문구"));
+    await sleep(T(300));
+    await dismissAlert(page);
+  } else {
+    warn("아이콘 저장 결과 알림을 보지 못했습니다 — 재조회로 실제 저장 여부를 확인합니다.");
+  }
 
   diagExtra.stage = "verify";
   const verified = await verifyIconSaved(page, clubId, beforeSrc, asset, "studio-base-info");
   if (!verified.ok) {
+    if (!ioc) throw new StageError("icon-save-result", "아이콘 저장 성공 신호(성공적으로 반영되었습니다)를 확인하지 못했고 재조회에서도 저장이 확인되지 않았습니다: " + verified.detail, EXIT.UI_FAILED);
     throw new StageError("verify", "저장 후 다시 열어 아이콘 변경을 확인하지 못했습니다: " + verified.detail, EXIT.UNVERIFIED);
   }
   ok(`아이콘 재조회 검증 OK (${verified.detail})`);
@@ -2120,11 +2492,14 @@ async function runCafe(cafe, opts, state, partKeys) {
   const { context, channel } = await launchBrowser(chromium, cafe.profile);
   info(`브라우저 실행: channel=${channel} profile=${cafe.profile} headless=${process.env.CAFE_DESIGN_HEADLESS === "1"}`);
   const page = context.pages()[0] || (await context.newPage());
+  RUN_CTX.context = context;
+  RUN_CTX.dialogs = [];
   try {
     page.on("dialog", async (d) => {
       const msg = d.message();
       try {
         info(`[dialog] ${String(msg).slice(0, 200)}`);
+        recordNativeDialog(msg);
         await d.accept();
       } catch (e) {}
     });
@@ -2419,6 +2794,73 @@ export function runSelftest() {
   const eBtn = findIconEditButton(mkSnap({ clickables: [{ ref: "cms-1", tag: "button", role: "", text: "", ariaLabel: "카페 아이콘 편집", disabled: false }] }));
   assert(eBtn && eBtn.ref === "cms-1", "아이콘 편집 버튼(aria-label '카페 아이콘 편집') 탐색");
   assert(findIconImage(studioIconSnap) && findIconImage(studioIconSnap).alt === "카페 프로필 이미지", "아이콘 이미지(alt '카페 프로필 이미지') 탐색");
+
+  // ---- 실측 진단 3종 회귀 (2026-12-23 diag_design_savejeongins_title/gate/icon)
+  const realTitleSnap = mkSnap({
+    url: "https://cafe.naver.com/ManageLogoUserImageView.nhn?clubid=31837305",
+    text: "카페 타이틀 이미지 최적 사이즈는 가로 1080px, 세로 50~340px 입니다. 사진 첨부하기 바로적용 미리보기",
+    clickables: [
+      { ref: "cms-1", tag: "a", role: "", text: "바로적용", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/ManageLogoUserImageView.nhn?clubid=31837305#", id: "submitBtn" },
+      { ref: "cms-2", tag: "a", role: "", text: "미리보기", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/ManageLogoUserImageView.nhn?clubid=31837305#", id: "" },
+    ],
+    fileInputs: [{ ref: "cms-9", id: "uploadLogo", name: "", ariaLabel: "", accept: "", disabled: false, inDialog: false }],
+    photoTriggers: [{ ref: "cms-10", tag: "label", text: "사진 첨부하기", ariaLabel: "" }],
+  });
+  const rtCls = classifyTitlePage(realTitleSnap);
+  assert(rtCls.status === "title-ready" && rtCls.hasExisting === false, "실측 타이틀: 버튼 없이 input#uploadLogo·바로적용 만으로 title-ready");
+  assert(findTitleAddButton(realTitleSnap) === null, "실측 타이틀: '사진 첨부하기' 는 clickables 에 없음(findTitleAddButton null)");
+  const rtTrig = findTitlePhotoTrigger(realTitleSnap);
+  assert(!!rtTrig && compact(rtTrig.text) === "사진첨부하기", "실측 타이틀: photoTriggers 의 '사진 첨부하기' label 탐색");
+  const rtApply = findTitleApplyButton(realTitleSnap);
+  assert(!!rtApply && rtApply.id === "submitBtn", "실측 타이틀: '바로적용' 은 a#submitBtn (업로드 전에도 활성)");
+
+  const realGateSnap = mkSnap({
+    url: "https://cafe.naver.com/ManageGateEditor.nhn?clubid=31837305",
+    text: "카페 대문 카페 대문 스마트에디터 바로적용 미리보기 파일첨부 사진 html",
+    clickables: [
+      { ref: "cms-1", tag: "a", role: "", text: "바로적용", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/ManageGateEditor.nhn?clubid=31837305#", id: "" },
+      { ref: "cms-2", tag: "a", role: "", text: "미리보기", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/ManageGateEditor.nhn?clubid=31837305#", id: "" },
+      { ref: "cms-3", tag: "a", role: "", text: "사진", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/Gate.nhn?gate.clubid=31837305&m=viewEditorIframe#", id: "", frameIndex: 6 },
+      { ref: "cms-4", tag: "input", role: "", text: "", ariaLabel: "html", disabled: false, inDialog: false, checked: "false", id: "elHtmlMode", type: "checkbox", frameIndex: 6 },
+    ],
+    fileInputs: [],
+    editables: [],
+  });
+  const rgCls = classifyGatePage(realGateSnap);
+  assert(rgCls.status === "gate-editor", "실측 대문: 프레임6 '사진' 링크만으로 gate-editor");
+  const rgPhoto = findGatePhotoButton(realGateSnap);
+  assert(!!rgPhoto && compact(rgPhoto.text) === "사진" && rgPhoto.frameIndex === 6, "실측 대문: 사진 버튼 = 프레임6 의 '사진' 링크");
+  const rgSave = findGateSaveButton(realGateSnap);
+  assert(!!rgSave && compact(rgSave.text) === "바로적용", "실측 대문: '저장' 대신 '바로적용' 이 저장/적용 버튼");
+
+  const realIconSnap = mkSnap({
+    url: "https://studio.cafe.naver.com/@31837305/operation/base-info",
+    text: "기본 정보 카페 주소 카페 이름 카페 아이콘 카페 프로필 이미지 수정하기",
+    images: [{ src: "https://cafethumb.pstatic.net/MjAyNjEyMjNfMjUg/MDAxNzk4MDIzMzg1NzEx.PNG/savejeong-icon-300.png?type=c1", alt: "카페 프로필 이미지", w: 360, h: 360 }],
+    clickables: [
+      { ref: "cms-1", tag: "button", role: "", text: "", ariaLabel: "카페 아이콘 편집", disabled: false, inDialog: false },
+      { ref: "cms-2", tag: "button", role: "", text: "등록", ariaLabel: "", disabled: false, inDialog: false, ctx: "카페 검색어 등록 검색어를 입력해 주세요." },
+      { ref: "cms-3", tag: "button", role: "", text: "추가", ariaLabel: "", disabled: false, inDialog: false, ctx: "지정 안내 추가" },
+      { ref: "cms-4", tag: "button", role: "", text: "수정하기", ariaLabel: "", disabled: false, inDialog: false, ctx: "수정하기" },
+    ],
+    fileInputs: [{ ref: "cms-9", id: "", name: "", ariaLabel: "", accept: "image/*", disabled: false, inDialog: false }],
+  });
+  const riCls = classifyIconPage(realIconSnap);
+  assert(riCls.status === "studio-base-info", "실측 아이콘: Studio 기본 정보 분류");
+  const riSave = findIconSaveButton(realIconSnap);
+  assert(!!riSave && compact(riSave.text) === "수정하기", "실측 아이콘: 저장 버튼은 '수정하기' (검색어 '등록' 함정 아님)");
+  assert(!!findIconEditButton(realIconSnap) && compact(findIconEditButton(realIconSnap).ariaLabel) === "카페아이콘편집", "실측 아이콘: 편집 버튼 aria '카페 아이콘 편집'");
+  assert(srcMatchesAsset("https://cafethumb.pstatic.net/MjAyNjEyMjNfMjUg/MDAxNzk4MDIzMzg1NzEx.PNG/savejeong-icon-300.png?type=c1", "savejeong-icon-300.png") === true, "업로드 이미지 URL 파일명으로 우리 자산 확인");
+  assert(srcMatchesAsset("https://phinf.pstatic.net/cafe_title_31837305/other-2024.png", "savejeong-title-1080x260.png") === false, "다른 파일명은 우리 자산 아님");
+  assert(
+    decideTitlePolicy({ existingSrc: "https://phinf.pstatic.net/cafe_title_31837305/savejeong-title-1080x260.png", record: null, assetSha, replaceTitle: false, assetFile: "savejeong-title-1080x260.png" }).action === "skip",
+    "타이틀 정책: state 없어도 파일명이 우리 자산이면 skip (교체 차단 아님)"
+  );
+  assert(
+    decideTitlePolicy({ existingSrc: "https://phinf.pstatic.net/cafe_title_31837305/savejeong-title-1080x260.png", record: { status: "done", sha256: "b".repeat(64), appliedSrc: "https://phinf.pstatic.net/cafe_title_31837305/old.png" }, assetSha, replaceTitle: false, assetFile: "savejeong-title-1080x260.png" }).action === "replace",
+    "타이틀 정책: 파일명은 우리 것·sha 다름 → replace"
+  );
+  assert(isFailDialogText("사진을 첨부해 주세요.") === true && isSuccessDialogText("타이틀 이미지가 적용되었습니다.") === true && isSuccessDialogText("대문을 적용하시겠습니까?") === false, "네이티브 대화상자 성공/오류 판별");
 
   // 알림 판별
   const alertErr = mkSnap({ dialogs: [{ text: "타이틀 이미지 업로드에 실패했습니다. 잠시 후 다시 시도해 주세요.", role: "alertdialog" }] });

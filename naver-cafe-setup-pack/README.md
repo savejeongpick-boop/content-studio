@@ -136,19 +136,23 @@
 - **경로 탐색 (실제 근거)**:
   - 타이틀 → `https://cafe.naver.com/ManageLogoUserImageView.nhn?clubid=<id>` (실측 Studio 사이드바 '타이틀' 링크) → Studio 홈(@<id>) '타이틀' 링크 → 카페 메인 링크 순
   - 카페 대문 → `https://cafe.naver.com/ManageGateEditor.nhn?clubid=<id>` (실측 '카페 대문 꾸미기' 링크) → `ManageHome.nhn` → Studio 홈 → 카페 메인. 저장·재조회 뒤 **꾸미기 > 레이아웃**(`ManageLayout.nhn`)에서 '대문 사용' 선택 + '바로적용' 까지 이어서 처리(고객센터 15729 안내 경로). 레이아웃에서 대문 항목을 못 찾으면 `layout-skipped` 경고로 남기고 직접 선택을 안내.
-  - 대표 아이콘 → `https://studio.cafe.naver.com/@<id>/operation/base-info` (Cafe studio v26.1221.0 '기본 정보' 라우트 — `button[aria-label="카페 아이콘 편집"]` → 숨은 `input[type=file]` → 대화상자 **대표사진 편집**(150×150 이상·20MB 미만, **완료**) → `cafeMobileIcon` 업로드 → **저장하기** → 알림 `성공적으로 반영되었습니다.`) → 레거시 `ManageBaseInformation.nhn?clubid=<id>` (실측 '카페 프로필 변경하기' 링크) → `creator/home-design` → Studio 홈 → 카페 메인
+  - 대표 아이콘 → `https://studio.cafe.naver.com/@<id>/operation/base-info` (Cafe studio v26.1221.0 '기본 정보' 라우트 — `button[aria-label="카페 아이콘 편집"]` → 숨은 `input[type=file]` → 대화상자 **대표사진 편집**(150×150 이상·20MB 미만, **완료**) → `cafeMobileIcon` 업로드 → **`수정하기`** → 알림 `성공적으로 반영되었습니다.`) → 레거시 `ManageBaseInformation.nhn?clubid=<id>` (실측 '카페 프로필 변경하기' 링크) → `creator/home-design` → Studio 홈 → 카페 메인
+  - **2026-12-23 실측 진단 3종(`diag_design_savejeongins_title/gate/icon`) 반영 수정**:
+    - **타이틀**: 실측은 `input#uploadLogo` + `a#submitBtn`('바로적용', 업로드 전에도 활성) + `'사진 첨부하기'`(버튼·링크가 아닌 label → `photoTriggers` 로 수집). 업로드 **미리보기(새 이미지/파일명/알림)** 가 나타날 때까지 기다린 뒤 '바로적용'을 누릅니다(예전에는 업로드 전에 눌러 결과 알림 없음 → code=7). 성공 결과는 DOM alertdialog 가 아니라 **네이티브 `alert()`**(`타이틀 이미지가 적용되었습니다.`) 로도 판별하고, 재조회(타이틀 이미지 파일명 = 자산 파일명) 로 검증합니다. 우리 자산 파일명이 이미 적용 중이면 state 기록이 없어도 **SKIP(OK)** 합니다.
+    - **카페 대문**: 실측 편집기는 iframe(`Gate.nhn?...&m=viewEditorIframe`)의 **'사진' 링크** + `#elHtmlMode` 뿐이고 `input[type=file]` 이 없습니다. '사진' 클릭 → **포토업로더 팝업 창**(별도 page)을 잡아 파일 입력 → '올리기' → 창 닫힘을 처리하고, 편집 프레임(`common/editor/default.html`)에 새 이미지가 끼면 통과. 저장 버튼은 '저장' 이 아니라 메인 프레임의 **'바로적용'** 입니다. 이후 재조회 → 레이아웃 '대문 사용' + 바로적용까지 이어갑니다.
+    - **아이콘**: 실측 저장 버튼은 **'수정하기'** (그 외 검색어 '등록' 버튼은 함정 — 문맥 `검색어` 로 제외). '저장하기' 가 없어도 '수정하기' 를 찾고, 저장 결과는 alertdialog/네이티브 대화상자/재조회로 확인합니다.
   - **SPA 로딩 대기**: 후보 화면이 로딩 중(`loading`)이거나 링크만 보이면(`links`) 결정 상태(작업 UI/로그인)가 될 때까지 폴링합니다. **`disabled` 버튼(사진 첨부하기·대문 만들기·완료·바로적용 등)은 즉시 실패로 보지 않고 활성화를 기다립니다.**
 - **타이틀 안전장치 (삭제/미사용 전환 불가 대응 — 네이버 고객센터 15727)**:
   - 기존 타이틀이 없으면 → 새 시안 적용 (로그로 "적용 후 삭제/미사용 전환 불가" 명시)
   - `state.json` 에 기록된 **우리 시안이 그대로** 적용 중 → **SKIP** (재실행해도 중복 0)
   - `state.json` 에 기록된 **우리 이전 시안**과 다름 → 새 시안으로 교체 ("기존에 업로드한 시안을 새 시안으로 교체합니다" 로그)
   - 기존 타이틀이 있는데 우리 시안인지 확인 불가 → **교체하지 않고 exit 9** + 명시 로그. 정말 교체하려면 `--replace-title` / `-ReplaceTitle` (되돌릴 수 없음)
-- **멱등성**: 대문·아이콘도 `state.json` 의 `cafes[<slug>].designSetup.parts.<part>` (file·sha256·appliedSrc) 와 화면이 일치하면 다시 올리지 않습니다.
+- **멱등성**: 대문·아이콘도 `state.json` 의 `cafes[<slug>].designSetup.parts.<part>` (file·sha256·appliedSrc) 와 화면이 일치하면 다시 올리지 않습니다. 업로드 이미지 URL 에 우리 자산 파일명이 있으면 state 기록이 없어도 우리 것으로 봅니다(타이틀 SKIP·진행 중 멱등).
 - **진단**: 실패(또는 타이틀 교체 차단) 시 `logs\diag_design_<slug>_<part>_<ts>.json` (URL·title·frames(iframe 구조)·input[type=file]·버튼/링크 목록·입력칸·대화상자·이미지·편집영역·select) + `logs\err_design_<slug>_<part>_<ts>.png` 저장. 저장 성공 신호 후 재조회에서 확인되지 않으면 **exit 8**.
 - 종료 코드: `0` OK · `2` 로그인 필요 · `3` PNG 자산 없음 · `4` 브라우저 실패/PROFILE_BUSY · `7` UI 실패(진단 저장) · `8` 저장 후 재확인 실패 · `9` 타이틀 교체 차단
 - 지원 플래그: `--cafe all|myungli|savejeong` · `--part all|title|gate|icon` · `--dry-run` · `--replace-title` · `--selftest` · `--help`
-- ⚠ **실화면 미검증**: 실제 네이버 로그인 세션으로 조작해 본 실행은 아직 없습니다. 화면 구조는 Cafe studio v26.1221.0 번들(base-info·home-design·cafeUploadApi·CafeProfileCropDialog) + 2026-12-23 실측 진단 JSON 의 카페 관리 링크 + 고객센터 15727/15729 안내 기준 mock으로 검증했습니다(`tools/design_mock_test.mjs` A~X 148 PASS). 실패하면 diag JSON 으로 1회 보정하면 됩니다.
-- 검증: `node --check cafe_design_setup.mjs` · `--selftest` (`checks=105`) · `node tools/design_mock_test.mjs` → `MOCK TEST OK (A~X 전체 통과)` (타이틀/대문/아이콘 성공 · SPA 대기 · 크롭 disabled 대기 · 타이틀 차단/강제/이전시안 교체 · 파일 없음 · 진단 저장 포함).
+- ⚠ **실화면 검증 범위**: 2026-12-23 실측 진단 3종(`title`·`gate`·`icon`, savejeongins)의 화면 구조·버튼·실패 지점을 그대로 재현한 mock 회귀(Y1~Y7)까지 통과했습니다. 대문 포토업로더 팝업의 내부 DOM 은 진단에 안 잡힌 부분이라 'file input 또는 내 PC 버튼 → 올리기' 범용 패턴으로 처리합니다 — 실패하면 남는 diag JSON 으로 1회 보정하면 됩니다.
+- 검증: `node --check cafe_design_setup.mjs` · `--selftest` (`checks=120`) · `node tools/design_mock_test.mjs` → `MOCK TEST OK (A~Y 전체 통과)` 191 PASS (기존 A~X + 실측 진단 3종 회귀 Y1~Y7 포함).
 
 ---
 
@@ -184,7 +188,7 @@ naver-cafe-setup-pack/
 │  ├─ banner_mock_browser.mjs ← Playwright mock (Cafe studio 글양식 > 배너 화면 모의)
 │  ├─ banner_mock_test.mjs ← cafe_banner_setup.mjs mock 테스트 A~U
 │  ├─ design_mock_browser.mjs ← Playwright mock (타이틀·대문 편집·레이아웃·Studio 기본 정보 아이콘 화면 모의)
-│  ├─ design_mock_test.mjs ← cafe_design_setup.mjs mock 테스트 A~X
+│  ├─ design_mock_test.mjs ← cafe_design_setup.mjs mock 테스트 A~Y (실측 진단 3종 회귀 Y1~Y7 포함)
 │  └─ fixtures/diag_banner_savejeongins_20261223-183807.json ← 2026-12-23 실측 진단 JSON (회귀 테스트 고정본)
 └─ README.md
 ```
