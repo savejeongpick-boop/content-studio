@@ -86,9 +86,12 @@
 - 대체 텍스트(alt): `[광고·제휴] 카온다 신차 장기렌트 — 홈페이지 바로가기`
 - **실측 기반 경로 탐색**(순서대로 실제로 열어 보며 배너 입력 UI를 찾음):
   1. `https://studio.cafe.naver.com/@<cafeId>/article/form` — 2026-12-23 Cafe studio v26.1221.0 번들에서 확인한 유일한 '배너' 입력 UI (**글양식 > 배너**)
-     - 배너 스위치 `button[role="switch"][aria-label="배너"]` → `이미지 추가`/`이미지 수정` → 대화상자 "이미지 추가"
-     - 파일 `input[type=file][aria-label="배너 이미지 파일 선택"]` + `선택` 버튼 · URL `#banner-url-<id>` (`http:// 또는 https://로 시작하는 URL`) · 대체 텍스트 `#banner-alt-<id>` (`배너 내용과 동일한 텍스트 문구 입력`, 최대 200자) → `추가하기` → `저장하기` → `글양식이 저장되었습니다.`
-     - 새 글양식 이름은 **`카온다 제휴 배너`**(이미 있으면 그 양식을 수정 — 멱등). 게시판은 `적용 게시판 선택`에서 다른 글양식이 없는 게시판을 자동 선택(`--no-apply-boards` 로 끔)
+     - 목록: 탭 칩 `통합게시판`/`상품등록게시판`(role=tab) · `글양식 만들기` 버튼 · 양식 행(제목 버튼·`수정`·`삭제`). **데이터 로딩 중에는 `글양식 만들기`가 disabled로 렌더링**되고 사이드바의 레거시 꾸미기 링크(글양식·스킨·타이틀·카페 대문·지난 카페 대문)만 보임
+     - **2026-12-23 실측 진단(`diag_banner_savejeongins_20261223-183807.json`) 반영**: 첫 스캔이 로딩 중 사이드바 링크만 잡고 `status="links"`로 즉시 건너뛰던 문제 → 이제 '결정 상태'(목록/편집/배너 대화상자/배너 진입/로그인)가 될 때까지 **폴링 대기**(글양식 후보 15초). 로딩 중(`글양식 만들기` disabled)은 `loading`으로 분류해 계속 기다림
+     - 편집 화면은 `FullPageDialog`(role="dialog") 안에 렌더링(편집 버튼·입력칸은 inDialog=true). 배너 스위치 `button[role="switch"][aria-label="배너"]` → `이미지 추가`/`이미지 수정` → 대화상자 "이미지 추가"
+     - 파일 `input[type=file][aria-label="배너 이미지 파일 선택"]` + `선택` 버튼 · URL `#banner-url-<id>` (`http:// 또는 https://로 시작하는 URL`) · 대체 텍스트 `#banner-alt-<id>` (`배너 내용과 동일한 텍스트 문구 입력`, 최대 200자) → `추가하기` → `저장하기` → 알림(role=alertdialog) `글양식이 저장되었습니다.`
+     - 새 글양식 이름은 **`카온다 제휴 배너`**(이미 있으면 그 양식을 수정 — 멱등). 게시판은 `적용 게시판` 행의 **`추가`** 버튼 → `적용 게시판 선택` 대화상자(체크박스 role=checkbox, 이름은 `label[for]`)에서 다른 글양식이 없는 게시판을 자동 선택(`--no-apply-boards` 로 끔)
+  1b. `https://studio.cafe.naver.com/@<cafeId>/article/form?tab=general&formId=new` — 편집 화면 **직접 URL**(목록이 안 뜰 때의 폴백; Studio 라우트 `formId=new|N`)
   2. `.../@<cafeId>/creator/home-design` (크리에이터 카페 '홈 꾸미기')
   3. `.../@<cafeId>/decorate/...` (`decorate/banner` · `banners` · `widget` · `layout` · `decorate`) — 번들에 아직 없는 후보 라우트, 생기면 그대로 사용
   4. 레거시 꾸미기: `ManageLayout.nhn?clubid=` · `ManageHome.nhn?clubid=` · `ManageSkin.nhn?search.clubid=` · `ManageWidget.nhn?search.clubid=`
@@ -98,8 +101,8 @@
 - 기존 프로필(`C:\myungli-profile` / `C:\savejeong-profile`)의 네이버 로그인 세션을 그대로 재사용합니다(재로그인 없음).
 - 실패(배너 폼/파일 입력/링크 입력/저장 버튼을 못 찾음, 저장 오류 등) 시 `logs\diag_banner_<slug>_<ts>.json` + `logs\err_banner_<slug>_<ts>.png` 를 남기고 **exit 7**. 저장 성공 신호 후 다시 열어 확인했을 때 링크·대체 텍스트가 보이지 않으면 **exit 8**. 로그인 세션 없음은 **exit 2**, 배너 PNG 자산 없음은 **exit 3**.
 - 지원 플래그: `--cafe all|myungli|savejeong`, `--banner all|wide|square`(기본 all), `--dry-run`, `--no-apply-boards`, `--selftest`, `--help`.
-- ⚠️ **실화면 미검증**: 실제 네이버 로그인 세션으로 조작해 본 실행은 아직 없습니다. 화면 구조는 v26.1221.0 번들 기준 mock으로 검증했고(`tools/banner_mock_test.mjs` A~Q 111 PASS), 실패하면 diag 파일로 1회 보정하면 됩니다.
-- 검증: `node --check` · `--selftest` (`checks=64`) · `node tools/banner_mock_test.mjs` → `MOCK TEST OK (A~Q 전체 통과)`.
+- ⚠️ **실화면 미검증**: 실제 네이버 로그인 세션으로 조작해 본 실행은 아직 없습니다. 화면 구조는 v26.1221.0 번들 + 2026-12-23 실측 진단 JSON 기준 mock으로 검증했고(`tools/banner_mock_test.mjs` A~U 151 PASS), 실패하면 diag 파일로 1회 보정하면 됩니다.
+- 검증: `node --check` · `--selftest` (`checks=74`) · `node tools/banner_mock_test.mjs` → `MOCK TEST OK (A~U 전체 통과)` (실측 진단 JSON 재현 R~U 포함 · fixture `tools/fixtures/diag_banner_savejeongins_20261223-183807.json`).
 
 ---
 
@@ -124,7 +127,8 @@ naver-cafe-setup-pack/
 │  ├─ menu_mock_browser.mjs ← Playwright mock (Cafe studio 게시판 관리 화면 모의)
 │  ├─ menu_mock_test.mjs ← cafe_menu_setup.mjs mock 테스트 A~V
 │  ├─ banner_mock_browser.mjs ← Playwright mock (Cafe studio 글양식 > 배너 화면 모의)
-│  └─ banner_mock_test.mjs ← cafe_banner_setup.mjs mock 테스트 A~Q
+│  ├─ banner_mock_test.mjs ← cafe_banner_setup.mjs mock 테스트 A~U
+│  └─ fixtures/diag_banner_savejeongins_20261223-183807.json ← 2026-12-23 실측 진단 JSON (회귀 테스트 고정본)
 └─ README.md
 ```
 

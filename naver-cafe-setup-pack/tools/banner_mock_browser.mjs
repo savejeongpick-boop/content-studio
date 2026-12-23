@@ -2,7 +2,16 @@
 // cafe_banner_setup.mjs 의 흐름을 실제 브라우저/네이버 로그인 없이 검증하는 mock Playwright 모듈.
 // 사용(테스트에서만):
 //   CAFE_BANNER_MOCK_BROWSER=<이 파일> CAFE_BANNER_MOCK_SCENARIO=fresh|noform|nosave|savefail|phonysuccess|
-//     nologin|loginredirect|nofile|nourl|uploadfail|nobanner|partial|legacyform
+//     nologin|loginredirect|nofile|nourl|uploadfail|nobanner|partial|legacyform|diagslow|diagstuck|onlynew
+//
+// 2026-12-23 실측 진단(diag_banner_savejeongins_20261223-183807.json) 반영:
+//   - 편집 화면은 FullPageDialog(role="dialog") 안 → 편집 버튼·입력칸 inDialog=true, 편집 dialog 도 dialogs 에 포함
+//   - 알림은 role="alertdialog" (저장 성공/오류 판별은 alertdialog 만 봄)
+//   - '적용 게시판' 선택 버튼은 text '추가' + ctx '적용 게시판 0 추가' (실제 FormRow 구조)
+//   - 목록 URL 은 ?tab=general 로 정규화, 편집 직접 URL ?tab=general&formId=new → 글양식 만들기 편집 화면
+//   - diagslow: 목록 첫 4스캔은 사이드바 링크+disabled '글양식 만들기'만(로딩) → 이후 목록
+//   - diagstuck: 목록·편집 URL 둘 다 사이드바 레거시 링크 5개만(links) → 실측 진단과 같은 tried 모양
+//   - onlynew: 양식이 생길 때까지 목록은 로딩 상태, 편집 URL 은 열림(폴백 검증)
 //
 // 2026-12-23 Cafe studio v26.1221.0 프런트 번들(form.Cq7gjHSW.js)에서 확인한 '글양식 > 배너' 화면 구조를 본떴다:
 //   - 목록: '글양식 만들기' 버튼, 글양식 행(제목 버튼 + '수정'/'삭제')
@@ -33,6 +42,20 @@ const LINK_BY_ID = {
   "31837326": "https://caronda.co.kr/?utm_source=moneysidejobnote&utm_medium=banner&utm_campaign=cafe",
   "31837305": "https://caronda.co.kr/?utm_source=savejeongins&utm_medium=banner&utm_campaign=cafe",
 };
+const SLUG_BY_ID = { "31837326": "moneysidejobnote", "31837305": "savejeongins" };
+
+// 실측 진단(diag_banner_savejeongins_20261223-183807.json)의 info.tried 에 기록된 Studio 사이드바 레거시 링크 5개 그대로.
+function studioChromeLinks(cafeId) {
+  const slug = SLUG_BY_ID[cafeId] || "cafe";
+  return [
+    { text: "글양식", href: `https://cafe.naver.com/ManageArticleForm.nhn?clubid=${cafeId}&type=seone&boardType=L` },
+    { text: "스킨", href: `https://cafe.naver.com/ManageSkin.nhn?clubid=${cafeId}` },
+    { text: "타이틀", href: `https://cafe.naver.com/ManageLogoUserImageView.nhn?clubid=${cafeId}` },
+    { text: "카페 대문", href: `https://cafe.naver.com/ManageGateEditor.nhn?clubid=${cafeId}` },
+    { text: "지난 카페 대문", href: `https://cafe.naver.com/${slug}.cafe?iframe_url=/CafeGateHistory.nhn?clubid=${cafeId}` },
+  ];
+}
+const STUDIO_CHROME_TEXT = "네이버 카페 스튜디오 카페 관리 홈 게시판·글 꾸미기 레이아웃 스킨 타이틀 카페 대문 지난 카페 대문 글양식";
 
 export const MENUS_BY_ID = {
   "31837326": [
@@ -170,40 +193,64 @@ function buildScan(page) {
     text = "접근 권한이 없습니다. 카페 관리자만 이용할 수 있습니다.";
   } else if (mode === "form-list") {
     const forms = st ? st.forms : [];
-    text = "글양식 스마트에디터 ONE으로 게시글을 작성할 때 적용됩니다. 양식 제목 적용 게시판 관리" + (forms.length ? "" : " 설정된 글양식이 없습니다.");
-    for (const f of forms) text += " " + f.title;
-    if (SCENARIO !== "noform") {
-      addClick("create-form", { tag: "button", text: "글양식 만들기" });
-      for (const f of forms) {
-        const scope = `article-form-row-${f.formId}`;
-        const ctx = `${f.title} 적용 게시판 수정 삭제`;
-        addClick("edit-form", { tag: "button", text: f.title, scope, ctx, formId: f.formId });
-        addClick("edit-form", { tag: "button", text: "수정", scope, ctx, formId: f.formId });
-        addClick("delete-form", { tag: "button", text: "삭제", scope, ctx, formId: f.formId });
-        rows.push({ key: scope, text: f.title, visible: true });
+    // 실측 진단 재현용: diagslow = 첫 4스캔은 사이드바 크롬만(글양식 만들기 disabled=로딩), diagstuck = 영구히 사이드바 링크만(status links),
+    // onlynew = 양식이 생기기 전까지 목록 대신 로딩 상태, 양식이 저장된 뒤 재방문하면 목록이 뜸.
+    let chromeOnly = false;
+    if (SCENARIO === "diagstuck") chromeOnly = true;
+    if (SCENARIO === "diagslow") {
+      chromeOnly = (page._listBootScans || 0) < 4;
+      page._listBootScans = (page._listBootScans || 0) + 1;
+    }
+    if (SCENARIO === "onlynew" && (!st || !st.forms || st.forms.length === 0)) chromeOnly = true;
+    if (chromeOnly) {
+      text = STUDIO_CHROME_TEXT;
+      for (const l of studioChromeLinks(cafeId)) addClick("sidebar-link", { tag: "a", text: l.text, href: l.href });
+      if (SCENARIO !== "diagstuck") addClick("create-form-disabled", { tag: "button", text: "글양식 만들기", disabled: true });
+    } else {
+      text = "글양식 스마트에디터 ONE으로 게시글을 작성할 때 적용됩니다. 양식 제목 적용 게시판 관리" + (forms.length ? "" : " 설정된 글양식이 없습니다.");
+      for (const f of forms) text += " " + f.title;
+      if (SCENARIO !== "noform") {
+        addClick("tab-chip", { tag: "button", role: "tab", text: "통합게시판", checked: "true" });
+        addClick("tab-chip", { tag: "button", role: "tab", text: "상품등록게시판", checked: "false" });
+        addClick("create-form", { tag: "button", text: "글양식 만들기" });
+        for (const f of forms) {
+          const scope = `article-form-row-${f.formId}`;
+          const ctx = `${f.title} 적용 게시판 수정 삭제`;
+          addClick("edit-form", { tag: "button", text: f.title, scope, ctx, formId: f.formId });
+          addClick("edit-form", { tag: "button", text: "수정", scope, ctx, formId: f.formId });
+          addClick("delete-form", { tag: "button", text: "삭제", scope, ctx, formId: f.formId });
+          rows.push({ key: scope, text: f.title, visible: true });
+        }
       }
     }
+  } else if (mode === "studio-chrome") {
+    text = STUDIO_CHROME_TEXT;
+    for (const l of studioChromeLinks(cafeId)) addClick("sidebar-link", { tag: "a", text: l.text, href: l.href });
+    if (page._chromeLoading) addClick("create-form-disabled", { tag: "button", text: "글양식 만들기", disabled: true });
   } else if (mode === "form-edit") {
     const d = page._draft;
-    text = `글양식 ${d.formId == null ? "글양식 만들기" : "글양식 수정"} 글양식은 최대 20개까지 만들 수 있습니다. 양식 제목`;
-    addInput("title-input", { ariaLabel: "", placeholder: "제목을 입력해 주세요.", value: d.title || "", maxLength: 31 });
+    // 실제 Studio 편집 화면은 FullPageDialog(role=dialog) 안에 렌더링된다 → 편집 화면의 버튼·입력칸은 inDialog=true.
+    text = `글양식 ${d.formId == null ? "글양식 만들기" : "글양식 수정"} 양식 제목 적용 게시판 추가`;
+    add("dialog");
+    dialogs.push({ text: `글양식 ${d.formId == null ? "글양식 만들기" : "글양식 수정"} 양식 제목 적용 게시판 배너`, role: "dialog", ref: "cms-" + seq });
+    addInput("title-input", { ariaLabel: "", placeholder: "제목을 입력해 주세요.", value: d.title || "", maxLength: 31, inDialog: true });
     if (SCENARIO !== "nobanner") {
-      addClick("banner-switch", { tag: "button", role: "switch", ariaLabel: "배너", checked: d.bannerOn ? "true" : "false" });
+      addClick("banner-switch", { tag: "button", role: "switch", ariaLabel: "배너", checked: d.bannerOn ? "true" : "false", inDialog: true });
     }
     text += d.bannerOn ? " 배너를 사용합니다." : " 배너를 사용하지 않습니다.";
     if (d.bannerOn) {
       const entryText = d.banners.length ? "이미지 수정" : "이미지 추가";
-      addClick("banner-entry", { tag: "button", text: entryText });
+      addClick("banner-entry", { tag: "button", text: entryText, inDialog: true });
       text += " " + entryText;
       for (const b of d.banners) text += " 배너 이미지 등록 " + (b.fileName || "배너");
     }
-    addClick("board-select-open", { tag: "button", text: "적용 게시판 선택" });
-    if (SCENARIO !== "nosave") addClick("save-form", { tag: "button", text: "저장하기" });
-    addClick("cancel-form", { tag: "button", text: "목록" });
+    addClick("board-select-open", { tag: "button", text: "추가", ctx: "적용 게시판 0 추가", inDialog: true });
+    if (SCENARIO !== "nosave") addClick("save-form", { tag: "button", text: "저장하기", inDialog: true });
+    addClick("cancel-form", { tag: "button", text: "목록", inDialog: true });
 
     if (page._dialogOpen) {
       add("dialog");
-      dialogs.push({ text: "이미지 추가 배너 이미지와 URL을 설정합니다. 배너 이미지를 등록합니다.", ref: "cms-" + seq });
+      dialogs.push({ text: "이미지 추가 배너 이미지와 URL을 설정합니다. 배너 이미지를 등록합니다.", role: "dialog", ref: "cms-" + seq });
       const cards = page._dialogBanners || [];
       if (cards.length < 6) addClick("add-banner-card", { tag: "button", text: "배너 추가", inDialog: true });
       for (const b of cards) {
@@ -235,7 +282,7 @@ function buildScan(page) {
 
     if (page._boardDialogOpen) {
       add("dialog");
-      dialogs.push({ text: "적용 게시판 선택 최대 20개까지 선택할 수 있습니다. 글양식을 적용할 게시판을 선택합니다.", ref: "cms-" + seq });
+      dialogs.push({ text: "적용 게시판 선택 최대 20개까지 선택할 수 있습니다. 글양식을 적용할 게시판을 선택합니다.", role: "dialog", ref: "cms-" + seq });
       for (const m of MENUS_BY_ID[cafeId] || []) {
         const other = (st ? st.forms : []).some((f) => f.formId !== d.formId && (f.menus || []).includes(m.menuId));
         const ctx = m.menuName + (other ? " (다른 글양식 적용중)" : "");
@@ -267,7 +314,7 @@ function buildScan(page) {
 
   if (page._alert) {
     add("dialog");
-    dialogs.push({ text: page._alert, ref: "cms-" + seq });
+    dialogs.push({ text: page._alert, role: "alertdialog", ref: "cms-" + seq });
     addClick("alert-confirm", { tag: "button", text: "확인", inDialog: true });
     text += " " + page._alert;
   }
@@ -275,7 +322,7 @@ function buildScan(page) {
   page._refs = refs;
   return {
     url: page._currentUrl,
-    title: mode === "login" ? "네이버 로그인" : mode === "form-list" || mode === "form-edit" ? "네이버 카페 스튜디오" : "네이버 카페",
+    title: mode === "login" ? "네이버 로그인" : mode === "form-list" || mode === "form-edit" || mode === "studio-chrome" ? "네이버 카페 스튜디오" : "네이버 카페",
     text,
     clickables,
     inputs,
@@ -681,7 +728,7 @@ const page = {
   },
   async title() {
     if (this._mode === "login") return "네이버 로그인";
-    if (this._mode === "form-list" || this._mode === "form-edit") return "네이버 카페 스튜디오";
+    if (this._mode === "form-list" || this._mode === "form-edit" || this._mode === "studio-chrome") return "네이버 카페 스튜디오";
     return "네이버 카페";
   },
   async goto(url) {
@@ -695,7 +742,7 @@ const page = {
       this._currentUrl = "https://nid.naver.com/nidlogin.login?mode=form&url=https%3A%2F%2Fstudio.cafe.naver.com";
       return { status: () => 200 };
     }
-    const fm = u.match(/studio\.cafe\.naver\.com\/@(\d+)\/article\/form/);
+    const fm = u.match(/studio\.cafe\.naver\.com\/@(\d+)\/article\/form(?:\?([^#]*))?/);
     if (fm) {
       if (SCENARIO === "legacyform") {
         this._cafeId = fm[1];
@@ -703,7 +750,33 @@ const page = {
         return { status: () => 200 };
       }
       resetPageState(this, fm[1]);
+      this._listBootScans = 0;
+      this._chromeLoading = false;
+      const query = fm[2] || "";
+      // noform: 글양식 접근 자체가 안 되는 상황 — 목록·편집 URL 모두 '글양식 만들기' 없는 화면
+      if (SCENARIO === "noform") {
+        this._mode = "form-list";
+        this._currentUrl = `https://studio.cafe.naver.com/@${fm[1]}/article/form?tab=general`;
+        emit({ type: "formListOpen", cafeId: this._cafeId });
+        return { status: () => 200 };
+      }
+      // 실측 진단 재현 시나리오: diagstuck = 목록·편집 URL 모두 사이드바 크롬만(links), slowload/onlynew = 목록만 로딩 지연
+      if (SCENARIO === "diagstuck") {
+        this._mode = "studio-chrome";
+        this._chromeLoading = false;
+        this._currentUrl = /formId=new/.test(query) ? u : `https://studio.cafe.naver.com/@${fm[1]}/article/form?tab=general`;
+        return { status: () => 200 };
+      }
+      if (/formId=new/.test(query)) {
+        // Studio 라우트 validateSearch: ?tab=general&formId=new → 글양식 만들기 편집 화면(FullPageDialog)
+        this._mode = "form-edit";
+        this._draft = { formId: null, title: "", banners: [], menus: [], bannerOn: false };
+        emit({ type: "formEditNewOpen", cafeId: this._cafeId });
+        return { status: () => 200 };
+      }
       this._mode = SCENARIO === "loginredirect" ? "login" : "form-list";
+      // 실제 라우트는 tab 없는 진입을 ?tab=general 로 정규화한다(실측: finalUrl = .../article/form?tab=general).
+      this._currentUrl = `https://studio.cafe.naver.com/@${fm[1]}/article/form?tab=general`;
       emit({ type: "formListOpen", cafeId: this._cafeId });
       return { status: () => 200 };
     }

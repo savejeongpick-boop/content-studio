@@ -20,6 +20,11 @@
 //   O. partial      : 가로형 1장만 이미 있음 → 정사각 1장만 추가, 2장으로 저장
 //   P. legacyform   : 글양식 접근 불가 → ManageLayout.nhn 후보에서 일반 배너 폼으로 2장 등록
 //   Q. selftest     : --selftest 통과
+//   R. diagslow     : 실측 진단(diag_banner_savejeongins_20261223-183807.json) 재현 — 글양식 목록이 로딩 중(사이드바 링크만 + '글양식 만들기' disabled)이었다가
+//                     몇 스캔 뒤 로드 → 결정 상태(article-form-list)까지 기다리는 로직으로 성공
+//   S. diagstuck    : 글양식 목록·편집 URL 이 영구히 사이드바 링크만(links) → exit 7 + 진단 JSON 키 구조가 실측 진단과 동일, tried 가 실측과 같은 링크 후보를 시도
+//   T. onlynew      : 목록이 로딩 상태로 막혀도 폴백(편집 직접 URL ?tab=general&formId=new)으로 성공
+//   U. diagfixture  : 실측 진단 JSON 파일 자체를 읽어 구조·판별·후보 목록 회귀 검증
 //
 // 사용: node tools/banner_mock_test.mjs
 
@@ -27,12 +32,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PACK_ROOT = path.resolve(__dirname, "..");
 const SCRIPT = path.join(PACK_ROOT, "cafe_banner_setup.mjs");
 const MOCK = path.join(PACK_ROOT, "tools", "banner_mock_browser.mjs");
+const DIAG_FIXTURE = path.join(PACK_ROOT, "tools", "fixtures", "diag_banner_savejeongins_20261223-183807.json");
+const SETUP_MOD = await import(pathToFileURL(SCRIPT).href);
 
 const MY_URL = "https://caronda.co.kr/?utm_source=moneysidejobnote&utm_medium=banner&utm_campaign=cafe";
 const SJ_URL = "https://caronda.co.kr/?utm_source=savejeongins&utm_medium=banner&utm_campaign=cafe";
@@ -219,7 +226,8 @@ function formsOf(r, cafeId) {
     d = JSON.parse(fs.readFileSync(r.diag[0], "utf8"));
   } catch (e) {}
   assert(!!d && d.cafe && d.cafe.slug === "moneysidejobnote", "diag.cafe.slug 기록");
-  assert(!!d && d.info && Array.isArray(d.info.tried) && d.info.tried.length === 13, `diag.info.tried 13개 후보 기록 (got ${d && d.info && d.info.tried ? d.info.tried.length : "-"})`);
+  const EXPECTED_CANDS = SETUP_MOD.bannerCandidates("31837326", "moneysidejobnote").length;
+  assert(!!d && d.info && Array.isArray(d.info.tried) && d.info.tried.length === EXPECTED_CANDS, `diag.info.tried ${EXPECTED_CANDS}개 후보 기록 (got ${d && d.info && d.info.tried ? d.info.tried.length : "-"})`);
   const vias = (d && d.info && d.info.tried ? d.info.tried : []).map((t) => t.via);
   assert(vias.includes("studio-article-form") && vias.includes("studio-decorate-banner") && vias.includes("legacy-manage-layout") && vias.includes("legacy-manage-skin") && vias.includes("legacy-manage-widget"), "후보 경로(Studio decorate·ManageLayout·ManageSkin·ManageWidget) 모두 시도 기록");
   assert(!!d && typeof d.textSample === "string" && Array.isArray(d.clickables) && Array.isArray(d.inputs), "diag 에 화면 스냅샷 기록");
@@ -360,8 +368,85 @@ function formsOf(r, cafeId) {
   assert(/SELFTEST OK/.test(r.stdout || ""), "--selftest OK 출력");
 }
 
+// ---------------- R. diagslow (실측 진단 재현 — 목록 로딩 지연)
+{
+  const home = freshHome("R");
+  const r = runCase("R", { scenario: "diagslow", args: ["--cafe", "savejeong"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(uploads(r.events).length === 2, `로딩 지연 후 배너 2장 업로드 (got ${uploads(r.events).length})`);
+  assert(r.stdout.includes("via=studio-article-form ") || r.stdout.includes("via=studio-article-form ") || r.stdout.includes("via=studio-article-form"), "1순위 글양식 목록에서 진입(via=studio-article-form)");
+  assert(!r.stdout.includes("via=studio-article-form-new"), "편집 직접 URL 폴백은 쓰지 않음");
+  assert(/대기 후 판별: article-form-list/.test(r.stdout), "1차 스캔이 크롬만(loading)이어도 결정 상태까지 대기해 article-form-list 판별");
+  const forms = formsOf(r, "31837305");
+  assert(forms.length === 1 && forms[0].title === FORM_TITLE && forms[0].banners.length === 2, "savejeong 글양식 1개·배너 2개 저장");
+  if (forms.length === 1) {
+    assert(forms[0].banners.every((b) => b.linkUrl === SJ_URL && b.altText === ALT), "UTM 링크·alt 정본");
+    assert(forms[0].menus.length === 8, `적용 게시판 8개 (got ${forms[0].menus.length})`);
+  }
+  assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
+}
+
+// ---------------- S. diagstuck (영구 사이드바 링크만 → exit 7, 진단 구조 회귀)
+{
+  const home = freshHome("S");
+  const r = runCase("S", { scenario: "diagstuck", args: ["--cafe", "savejeong"], home });
+  assert(r.status === 7, `exit 7 (got ${r.status})`);
+  assert(r.diag.length === 1 && r.png.length === 1, "diag/png 생성");
+  let d = null;
+  try {
+    d = JSON.parse(fs.readFileSync(r.diag[0], "utf8"));
+  } catch (e) {}
+  const fx = JSON.parse(fs.readFileSync(DIAG_FIXTURE, "utf8"));
+  assert(!!d && JSON.stringify(Object.keys(d)) === JSON.stringify(Object.keys(fx)), "진단 JSON 최상위 키 = 실측 진단과 동일");
+  assert(!!d && d.info && d.info.code === 7 && d.info.stage === "discover", "info.code=7 · stage=discover");
+  const t0 = d && d.info && d.info.tried ? d.info.tried[0] : null;
+  assert(!!t0 && t0.via === "studio-article-form" && t0.status === "links", `tried[0] studio-article-form=links (got ${t0 && t0.status})`);
+  assert(!!t0 && t0.finalUrl === "https://studio.cafe.naver.com/@31837305/article/form?tab=general", `리다이렉트 최종 URL 에 ?tab=general (got ${t0 && t0.finalUrl})`);
+  const t1 = d && d.info && d.info.tried ? d.info.tried[1] : null;
+  assert(!!t1 && t1.via === "studio-article-form-new" && t1.status === "links", `tried[1] studio-article-form-new=links (got ${t1 && t1.status})`);
+  assert(!!d && /studio-article-form=links, studio-article-form-new=links/.test(d.info.error), "오류 메시지에 두 Studio 후보의 links 상태 기록");
+  const vias = (d && d.info && d.info.tried ? d.info.tried : []).map((t) => t.via);
+  for (const v of ["link:글양식", "link:스킨", "link:타이틀", "link:카페 대문", "link:지난 카페 대문"]) {
+    assert(vias.includes(v), `실측 진단과 동일한 후보 시도: ${v}`);
+  }
+  assert(!!d && Array.isArray(d.clickables) && typeof d.textSample === "string", "진단 스냅샷(textSample·clickables 배열) 기록");
+  assert(uploads(r.events).length === 0 && saves(r.events).length === 0, "가짜 성공 없음(업로드/저장 0)");
+}
+
+// ---------------- T. onlynew (목록이 안 열릴 때 편집 직접 URL 폴백)
+{
+  const home = freshHome("T");
+  const r = runCase("T", { scenario: "onlynew", args: ["--cafe", "savejeong"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(r.stdout.includes("via=studio-article-form-new"), "폴백 경로 = studio-article-form-new");
+  assert(r.events.some((e) => e.type === "formEditNewOpen"), "?tab=general&formId=new 편집 화면 직접 진입");
+  assert(uploads(r.events).length === 2, `배너 2장 업로드 (got ${uploads(r.events).length})`);
+  const forms = formsOf(r, "31837305");
+  assert(forms.length === 1 && forms[0].banners.length === 2, "글양식 1개·배너 2개 저장");
+  if (forms.length === 1) assert(forms[0].banners.every((b) => b.linkUrl === SJ_URL && b.altText === ALT), "UTM 링크·alt 정본");
+  assert(r.state && r.state.cafes.savejeongins.bannerSetup.via === "studio-article-form-new", "state via 기록");
+  assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
+}
+
+// ---------------- U. 실측 진단 JSON(fixture) 자체 회귀
+{
+  const fx = JSON.parse(fs.readFileSync(DIAG_FIXTURE, "utf8"));
+  assert(JSON.stringify(Object.keys(fx)) === JSON.stringify(["at", "cafe", "home", "statePath", "url", "title", "shot", "info", "textSample", "clickables", "inputs", "fileInputs", "dialogs", "rows", "images"]), "fixture 최상위 키 = 실측 진단 구조");
+  assert(fx.cafe.slug === "savejeongins" && fx.info.code === 7 && fx.info.stage === "discover", "fixture 카페·코드·단계");
+  const fxT0 = fx.info.tried[0];
+  assert(fxT0.via === "studio-article-form" && fxT0.status === "links" && fxT0.finalUrl === "https://studio.cafe.naver.com/@31837305/article/form?tab=general", "실측: studio-article-form 은 ?tab=general 까지 진입했지만 links 로 판정");
+  assert(fx.info.tried.filter((t) => t.status === "links").length >= 4, "실측: links 판정 후보 4개 이상");
+  const snap = { url: fx.url, title: fx.title, text: fx.textSample, clickables: fx.clickables, inputs: fx.inputs, fileInputs: fx.fileInputs, dialogs: fx.dialogs, rows: fx.rows, images: fx.images };
+  const cls = SETUP_MOD.classifyBannerPage(snap);
+  assert(cls.status === "links" && !SETUP_MOD.isDecisiveStatus(cls.status), "실측 진단 최종 페이지 스냅샷 → links(결정 상태 아님)");
+  const cands = SETUP_MOD.bannerCandidates("31837305", "savejeongins");
+  assert(cands[0].via === "studio-article-form" && cands[0].url === "https://studio.cafe.naver.com/@31837305/article/form", "후보 1순위 = 글양식 목록");
+  assert(cands[1].via === "studio-article-form-new" && cands[1].url === "https://studio.cafe.naver.com/@31837305/article/form?tab=general&formId=new", "후보 2순위 = 글양식 편집 직접 URL");
+  assert(SETUP_MOD.candidateDwellMs("studio-article-form") >= 15000 && SETUP_MOD.candidateDwellMs("legacy-manage-layout") < 15000, "글양식 후보 대기 시간 > 레거시 후보 대기 시간");
+}
+
 // ---------------- report
 console.log("=== cafe_banner_setup.mjs mock test ===");
 for (const l of results) console.log(l);
-console.log(`\n${failures === 0 ? "MOCK TEST OK (A~Q 전체 통과)" : "MOCK TEST FAILED"} — PASS ${results.filter((l) => l.includes("PASS")).length} / FAIL ${failures}`);
+console.log(`\n${failures === 0 ? "MOCK TEST OK (A~U 전체 통과)" : "MOCK TEST FAILED"} — PASS ${results.filter((l) => l.includes("PASS")).length} / FAIL ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

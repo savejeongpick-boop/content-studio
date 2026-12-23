@@ -1,0 +1,1866 @@
+{
+  "at": "2026-12-23T09:38:07.844Z",
+  "cafe": {
+    "key": "savejeong",
+    "slug": "savejeongins",
+    "label": "savejeong / savejeongins",
+    "profile": "C:\\savejeong-profile",
+    "linkUrl": "https://caronda.co.kr/?utm_source=savejeongins&utm_medium=banner&utm_campaign=cafe",
+    "alt": "[광고·제휴] 카온다 신차 장기렌트 — 홈페이지 바로가기"
+  },
+  "home": "C:\\naver-cafe-setup",
+  "statePath": "C:\\naver-cafe-setup\\state.json",
+  "url": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305",
+  "title": "알면 아끼는 보험·청구 노트 : 네이버 카페",
+  "shot": "C:\\naver-cafe-setup\\logs\\err_banner_savejeongins_20261223-183807.png",
+  "info": {
+    "error": "모든 후보 페이지에서 배너 입력 폼/배너 진입 버튼을 찾지 못했습니다. 시도: studio-article-form=links, studio-creator-home-design=links, studio-decorate-banner=none, studio-decorate-banners=none, studio-decorate-widget=none, studio-decorate-layout=none, studio-decorate=none, legacy-manage-layout=none, legacy-manage-home=links, legacy-manage-skin=none, legacy-manage-widget=none, studio-home-links=links, cafe-main-links=none, link:글양식=links, link:스킨=links, link:타이틀=links, link:카페 대문=links, link:지난 카페 대문=none",
+    "code": 7,
+    "warnings": [],
+    "stage": "discover",
+    "clubId": "31837305",
+    "tried": [
+      {
+        "url": "https://studio.cafe.naver.com/@31837305/article/form",
+        "via": "studio-article-form",
+        "finalUrl": "https://studio.cafe.naver.com/@31837305/article/form?tab=general",
+        "status": "links",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페 스튜디오"
+      },
+      {
+        "url": "https://studio.cafe.naver.com/@31837305/creator/home-design",
+        "via": "studio-creator-home-design",
+        "finalUrl": "https://studio.cafe.naver.com/@31837305/creator/home-design",
+        "status": "links",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페 스튜디오"
+      },
+      {
+        "url": "https://studio.cafe.naver.com/@31837305/decorate/banner",
+        "via": "studio-decorate-banner",
+        "finalUrl": "https://studio.cafe.naver.com/@31837305/decorate/banner",
+        "status": "none",
+        "gotoErr": null,
+        "title": "네이버 카페 스튜디오"
+      },
+      {
+        "url": "https://studio.cafe.naver.com/@31837305/decorate/banners",
+        "via": "studio-decorate-banners",
+        "finalUrl": "https://studio.cafe.naver.com/@31837305/decorate/banners",
+        "status": "none",
+        "gotoErr": null,
+        "title": "네이버 카페 스튜디오"
+      },
+      {
+        "url": "https://studio.cafe.naver.com/@31837305/decorate/widget",
+        "via": "studio-decorate-widget",
+        "finalUrl": "https://studio.cafe.naver.com/@31837305/decorate/widget",
+        "status": "none",
+        "gotoErr": null,
+        "title": "네이버 카페 스튜디오"
+      },
+      {
+        "url": "https://studio.cafe.naver.com/@31837305/decorate/layout",
+        "via": "studio-decorate-layout",
+        "finalUrl": "https://studio.cafe.naver.com/@31837305/decorate/layout",
+        "status": "none",
+        "gotoErr": null,
+        "title": "네이버 카페 스튜디오"
+      },
+      {
+        "url": "https://studio.cafe.naver.com/@31837305/decorate",
+        "via": "studio-decorate",
+        "finalUrl": "https://studio.cafe.naver.com/@31837305/decorate",
+        "status": "none",
+        "gotoErr": null,
+        "title": "네이버 카페 스튜디오"
+      },
+      {
+        "url": "https://cafe.naver.com/ManageLayout.nhn?clubid=31837305",
+        "via": "legacy-manage-layout",
+        "finalUrl": "https://cafe.naver.com/ManageLayout.nhn?clubid=31837305",
+        "status": "none",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페"
+      },
+      {
+        "url": "https://cafe.naver.com/ManageHome.nhn?clubid=31837305",
+        "via": "legacy-manage-home",
+        "finalUrl": "https://cafe.naver.com/ManageHome.nhn?clubid=31837305",
+        "status": "links",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페"
+      },
+      {
+        "url": "https://cafe.naver.com/ManageSkin.nhn?search.clubid=31837305",
+        "via": "legacy-manage-skin",
+        "finalUrl": "https://cafe.naver.com/ManageSkin.nhn?search.clubid=31837305",
+        "status": "none",
+        "gotoErr": null,
+        "title": "네이버 카페"
+      },
+      {
+        "url": "https://cafe.naver.com/ManageWidget.nhn?search.clubid=31837305",
+        "via": "legacy-manage-widget",
+        "finalUrl": "https://cafe.naver.com/ManageWidget.nhn?search.clubid=31837305",
+        "status": "none",
+        "gotoErr": null,
+        "title": "네이버 카페 :: 서비스에 접속할 수 없습니다."
+      },
+      {
+        "url": "https://studio.cafe.naver.com/@31837305",
+        "via": "studio-home-links",
+        "finalUrl": "https://studio.cafe.naver.com/@31837305",
+        "status": "links",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페 스튜디오"
+      },
+      {
+        "url": "https://cafe.naver.com/savejeongins",
+        "via": "cafe-main-links",
+        "finalUrl": "https://cafe.naver.com/savejeongins",
+        "status": "none",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페"
+      },
+      {
+        "url": "https://cafe.naver.com/ManageArticleForm.nhn?clubid=31837305&type=seone&boardType=L",
+        "via": "link:글양식",
+        "finalUrl": "https://studio.cafe.naver.com/@31837305/article/form?tab=general",
+        "status": "links",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페 스튜디오"
+      },
+      {
+        "url": "https://cafe.naver.com/ManageSkin.nhn?clubid=31837305",
+        "via": "link:스킨",
+        "finalUrl": "https://cafe.naver.com/ManageSkin.nhn?clubid=31837305",
+        "status": "links",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페"
+      },
+      {
+        "url": "https://cafe.naver.com/ManageLogoUserImageView.nhn?clubid=31837305",
+        "via": "link:타이틀",
+        "finalUrl": "https://cafe.naver.com/ManageLogoUserImageView.nhn?clubid=31837305",
+        "status": "links",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페"
+      },
+      {
+        "url": "https://cafe.naver.com/ManageGateEditor.nhn?clubid=31837305",
+        "via": "link:카페 대문",
+        "finalUrl": "https://cafe.naver.com/ManageGateEditor.nhn?clubid=31837305",
+        "status": "links",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페"
+      },
+      {
+        "url": "https://cafe.naver.com/savejeongins.cafe?iframe_url=/CafeGateHistory.nhn?clubid=31837305",
+        "via": "link:지난 카페 대문",
+        "finalUrl": "https://cafe.naver.com/savejeongins.cafe?iframe_url=/CafeGateHistory.nhn?clubid=31837305",
+        "status": "none",
+        "gotoErr": null,
+        "title": "알면 아끼는 보험·청구 노트 : 네이버 카페"
+      }
+    ],
+    "assets": [
+      {
+        "key": "wide",
+        "file": "caronda-banner-wide-v2.png",
+        "width": 1080,
+        "height": 240,
+        "bytes": 227627,
+        "sha256": "c744a7272e421ccb661d65f7ac9571cc4c94ac3e5ab2dcb023d8ef406769d920"
+      },
+      {
+        "key": "square",
+        "file": "caronda-banner-square-v2.png",
+        "width": 640,
+        "height": 640,
+        "bytes": 375452,
+        "sha256": "ec9f9a3f5c273c0007e3272ffdf590c6640ac443d6b1e1197f38756a90eb7d88"
+      }
+    ]
+  },
+  "textSample": "게시판 목록 바로가기\n본문 바로가기\n웹 접근성이 좋은 모바일 웹에서 사용하겠습니까?\n알면 아끼는 보험·청구 노트\n\n카페홈 \n\n이웃 \n가입카페  \n새글 \n내소식 \n채팅 \n사용자 링크\n세픽기획\n내정보 보기\n네이버톡 새 창 알림\n서비스 더보기\n알면 아끼는 보험·청구 노트\n\nhttps://cafe.naver.com/savejeongins\n\n카페정보\n나의활동\n카페정보\n카페 프로필 변경하기\n앙몬드v2\n 매니저\n2026.12.23. 개설\n카페소개\n카페관리 통계 비즈센터\n카페등급\n씨앗1단계\n카페멤버수\n 1\n초대\n카페 글쓰기\n카페 채팅\n검색\n 즐겨찾는 게시판\n\n전체글보기\n2\n인기글\n자유 질문방\n생활·건강·병원비 정보\n약관·용어 쉽게 읽기\n보험금 청구·서류 체크리스트\n출석체크\n가입인사\n공지사항·광고/영업 금지 규칙\n자유게시판 \n최근 댓글ㆍ답글\n최근 댓글ㆍ답글이\n없습니다.\n알면 아끼는 보험·청구 노트\nhttps://cafe.naver.com/savejeongins\nNAVER 카페\n콘텐츠 상단\n\n\n\n\n\n지난 카페대문\n\n우리카페대문의 기록을 보는 곳입니다.\n\n카페 대문\n\n\n카페에 오신것을 환영합니다.\n\n혼자보단 둘이, 둘보단 셋이 더 재미있을 거예요.\n함께 재미있는 이야기 나누며 행복한 카페를 만들어가요!\n\n카페 대문 꾸미기\n\n\n\n대문꾸미기\n\n\n페이지 네비게이션\n1\n\n\n\n\n\n\n\n",
+  "clickables": [
+    {
+      "tag": "a",
+      "role": "",
+      "text": "게시판 목록 바로가기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#cafe-menu",
+      "id": "",
+      "scope": "",
+      "ctx": "게시판 목록 바로가기 본문 바로가기 웹 접근성이 좋은 모바일 웹에서 사용하겠습니까?"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "본문 바로가기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#main-area",
+      "id": "",
+      "scope": "",
+      "ctx": "게시판 목록 바로가기 본문 바로가기 웹 접근성이 좋은 모바일 웹에서 사용하겠습니까?"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "웹 접근성이 좋은 모바일 웹에서 사용하겠습니까?",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://m.cafe.naver.com/savejeongins",
+      "id": "u_skipToMobileweb",
+      "scope": "",
+      "ctx": "게시판 목록 바로가기 본문 바로가기 웹 접근성이 좋은 모바일 웹에서 사용하겠습니까?"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "카페홈",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://section.cafe.naver.com/",
+      "id": "",
+      "scope": "",
+      "ctx": "카페홈"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "이웃",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ca-fe/home/town",
+      "id": "",
+      "scope": "",
+      "ctx": "이웃"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "가입카페",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "가입카페"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "새글",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "새글"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "내소식",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "내소식"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "채팅",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "채팅"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "세픽기획 내정보 보기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "javascript:;",
+      "id": "gnb_my",
+      "scope": "",
+      "ctx": "세픽기획 내정보 보기"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "네이버톡 새 창 알림",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://talks.naver.com/?frm=pcgnb&anchor=&category=",
+      "id": "gnb_talks_button",
+      "scope": "",
+      "ctx": "네이버톡 새 창 알림"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "서비스 더보기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "javascript:;",
+      "id": "",
+      "scope": "",
+      "ctx": "서비스 더보기"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "알면 아끼는 보험·청구 노트 https://cafe.naver.com/savejeongins",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/MyCafeIntro.nhn?clubid=31837305",
+      "id": "",
+      "scope": "",
+      "ctx": "알면 아끼는 보험·청구 노트 https://cafe.naver.com/savejeongins"
+    },
+    {
+      "tag": "button",
+      "role": "",
+      "text": "카페정보",
+      "ariaLabel": "",
+      "disabled": true,
+      "inDialog": false,
+      "checked": null,
+      "href": "",
+      "id": "",
+      "scope": "",
+      "ctx": "카페정보"
+    },
+    {
+      "tag": "button",
+      "role": "",
+      "text": "나의활동",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "",
+      "id": "",
+      "scope": "",
+      "ctx": "나의활동"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "카페 프로필 변경하기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ManageBaseInformation.nhn?clubid=31837305",
+      "id": "",
+      "scope": "",
+      "ctx": "카페 프로필 변경하기"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "앙몬드v2",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/f-e/cafes/31837305/members/zcQ95PjG1_edId6elN7lnjkAPIvGquHKKN1fKtdZZzw",
+      "id": "",
+      "scope": "",
+      "ctx": "앙몬드v2 매니저 2026.12.23. 개설 카페소개"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "2026.12.23. 개설",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "2026.12.23. 개설"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "카페소개",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "카페소개"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "카페관리",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://studio.cafe.naver.com/@31837305",
+      "id": "",
+      "scope": "",
+      "ctx": "카페관리 통계 비즈센터"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "통계",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ManageNaverStat.nhn?type=daily&cafeId=31837305",
+      "id": "",
+      "scope": "",
+      "ctx": "카페관리 통계 비즈센터"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "비즈센터",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://biz.cafe.naver.com/",
+      "id": "",
+      "scope": "",
+      "ctx": "카페관리 통계 비즈센터"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "카페등급 씨앗1단계",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "카페등급 씨앗1단계"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "1",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "카페멤버수 1 초대"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "초대",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "카페멤버수 1 초대"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "카페 글쓰기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "카페 글쓰기"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "카페 채팅",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "카페 채팅"
+    },
+    {
+      "tag": "button",
+      "role": "",
+      "text": "검색",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "",
+      "id": "",
+      "scope": "",
+      "ctx": "검색"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "즐겨찾는 게시판",
+      "ariaLabel": "즐겨찾는 게시판",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "즐겨찾는 게시판"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "전체글보기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ArticleList.nhn?search.clubid=31837305&search.boardtype=L",
+      "id": "menuLink0",
+      "scope": "",
+      "ctx": "전체글보기 2"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "인기글",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/f-e/cafes/31837305/popular",
+      "id": "menuLink-7",
+      "scope": "",
+      "ctx": "인기글"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "자유 질문방",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ArticleList.nhn?search.clubid=31837305&search.menuid=8&search.boardtype=L",
+      "id": "menuLink8",
+      "scope": "",
+      "ctx": "자유 질문방"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "생활·건강·병원비 정보",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ArticleList.nhn?search.clubid=31837305&search.menuid=7&search.boardtype=L",
+      "id": "menuLink7",
+      "scope": "",
+      "ctx": "생활·건강·병원비 정보"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "약관·용어 쉽게 읽기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ArticleList.nhn?search.clubid=31837305&search.menuid=6&search.boardtype=L",
+      "id": "menuLink6",
+      "scope": "",
+      "ctx": "약관·용어 쉽게 읽기"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "보험금 청구·서류 체크리스트",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ArticleList.nhn?search.clubid=31837305&search.menuid=5&search.boardtype=L",
+      "id": "menuLink5",
+      "scope": "",
+      "ctx": "보험금 청구·서류 체크리스트"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "출석체크",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ArticleList.nhn?search.clubid=31837305&search.menuid=4&search.boardtype=L",
+      "id": "menuLink4",
+      "scope": "",
+      "ctx": "출석체크"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "가입인사",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ArticleList.nhn?search.clubid=31837305&search.menuid=3&search.boardtype=L",
+      "id": "menuLink3",
+      "scope": "",
+      "ctx": "가입인사"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "공지사항·광고/영업 금지 규칙",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ArticleList.nhn?search.clubid=31837305&search.menuid=2&search.boardtype=L",
+      "id": "menuLink2",
+      "scope": "",
+      "ctx": "공지사항·광고/영업 금지 규칙"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "자유게시판",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ArticleList.nhn?search.clubid=31837305&search.menuid=1&search.boardtype=L",
+      "id": "menuLink1",
+      "scope": "",
+      "ctx": "자유게시판"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "https://cafe.naver.com/savejeongins",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "알면 아끼는 보험·청구 노트 https://cafe.naver.com/savejeongins NAVER 카페"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "NAVER 카페",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": "NAVER 카페"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "콘텐츠 상단",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/savejeongins?iframe_url_utf8=%2FCafeGateHistory.nhn%253Fclubid%3D31837305#",
+      "id": "",
+      "scope": "",
+      "ctx": ""
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "카페 대문 꾸미기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ManageGateEditor.nhn?clubid=31837305",
+      "id": "cafeGateModifiableBtn",
+      "scope": "",
+      "ctx": "카페에 오신것을 환영합니다. 혼자보단 둘이, 둘보단 셋이 더 재미있을 거예요. 함께 재미있는 이야기 나누며 행복한 카페를 만들어가요! 카페 대문 꾸미기"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "대문꾸미기",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/ManageGateEditor.nhn?clubid=31837305",
+      "id": "",
+      "scope": "",
+      "ctx": "대문꾸미기"
+    },
+    {
+      "tag": "a",
+      "role": "",
+      "text": "1",
+      "ariaLabel": "",
+      "disabled": false,
+      "inDialog": false,
+      "checked": null,
+      "href": "https://cafe.naver.com/CafeGateHistory.nhn?clubid=31837305&search.clubid=31837305&search.totalCount=1&search.page=1",
+      "id": "",
+      "scope": "",
+      "ctx": "페이지 네비게이션 1"
+    }
+  ],
+  "inputs": [
+    {
+      "tag": "input",
+      "type": "text",
+      "ariaLabel": "카페글 검색어 입력",
+      "placeholder": "",
+      "value": "",
+      "disabled": false,
+      "readonly": false,
+      "id": "topLayerQueryInput",
+      "name": "query",
+      "scope": "",
+      "ctx": "검색"
+    }
+  ],
+  "fileInputs": [],
+  "dialogs": [],
+  "rows": [
+    {
+      "key": "",
+      "text": "알림의 버튼을 클릭하면, 알림을 설정할 수 있어요. 공지 닫기",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "로그인",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "세픽기획 내정보 보기",
+      "visible": true,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "네이버톡 새 창 알림",
+      "visible": true,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "알림 새 창 알림5전체 알림읽은 알림 삭제모두 삭제알림을 모두 삭제하시겠습니까?확인취소레이어 닫기내 알림 전체보기",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "메일99+",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "서비스 더보기",
+      "visible": true,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "추가",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "추가",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "추가",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "추가",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "카페",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "뉴스",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "웹툰",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "도서",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "지식iN",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "블로그",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "증권",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "치지직",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "캘린더",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "메일",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "부동산",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "날씨",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "스포츠",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "MYBOX",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "스토어",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "지도",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "페이",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "웹소설",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "VIBE",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "네이버게임",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "날씨",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "네이버+ 스토어",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "네이버페이",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "MYBOX",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "뉴스",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "웹툰",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "메모",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "메일",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "부동산",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "Keep",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "블로그",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "스마트보드",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "스포츠",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "시리즈",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "시리즈on",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "웹소설",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "주소록",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "증권",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "지도",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "지식iN",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "지식백과",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "도서",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "카페",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "캘린더",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "네이버TV",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "국어사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "영어사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "한자사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "일어사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "중국어사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "프랑스어사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "독일어사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "러시아어사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "베트남어사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "스페인어사전",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "파파고",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "치지직",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "헬스케어",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "밴드",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "라인",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "VIBE",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "프리미엄콘텐츠",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "모든 댓글알림 받기 이 카페의 모든 댓글알림을 받습니다.",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "참여글의 알림 받기 내 글, 내 댓글, 내가 댓글 쓴 글에 대한 댓글알림을 받습니다.",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "내 글/댓글의 알림 받기 내 글, 내 댓글에 대한 댓글알림을 받습니다.",
+      "visible": false,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "카페정보",
+      "visible": true,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "key": "",
+      "text": "나의활동",
+      "visible": true,
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    }
+  ],
+  "images": [
+    {
+      "src": "https://blogimgs.pstatic.net/blog20/blog/layout_photo/viewer2/lg_photoviewer.gif",
+      "alt": "NAVER PHOTO VIEWER",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://blogimgs.pstatic.net/blog20/blog/layout_photo/viewer2/btn_left.gif",
+      "alt": "이전",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://blogimgs.pstatic.net/blog20/blog/layout_photo/viewer2/btn_right.gif",
+      "alt": "다음",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://blogimgs.pstatic.net/blog20/blog/layout_photo/viewer2/btn_original2.png",
+      "alt": "원본보기",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://blogimgs.pstatic.net/blog20/blog/layout_photo/viewer2/btn_close.gif",
+      "alt": "닫기",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://ssl.pstatic.net/static/cafe/icon_naver_190423.png",
+      "alt": "NAVER",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/ico-blank.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/ico-blank.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "가입카페",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/ico-blank.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/ico-blank.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/ico-blank.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/ico-blank.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://phinf.pstatic.net/contact/20261214_188/1797231159737SJqBh_PNG/sepick-profile.png?type=s80",
+      "alt": "내 프로필 이미지",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://phinf.pstatic.net/contact/20261214_188/1797231159737SJqBh_PNG/sepick-profile.png?type=s160",
+      "alt": "프로필 이미지",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://ssl.pstatic.net/static/common/gnb/banner/promo_npay_2309.png",
+      "alt": "N페이, 이벤트 참여하면 포인트 적립!",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://ssl.pstatic.net/static/cafe/cafe_pc/default/cafe_thumb_noimg_55.png",
+      "alt": "카페아이콘",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://ssl.pstatic.net/static/cafe/cafe_pc/svg/aside_info_money.svg",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "열기/닫기",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    },
+    {
+      "src": "https://cafe.pstatic.net/cafe4/hidden.gif",
+      "alt": "",
+      "frameIndex": 0,
+      "frame": {
+        "_type": "Frame",
+        "_guid": "frame@09b0ae7662227a5b0d9ffc614e93fe2c"
+      }
+    }
+  ]
+}

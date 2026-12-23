@@ -18,13 +18,21 @@
 // 동작 원칙(실측 소스 기준 — 2026-12-23 Cafe studio v26.1221.0 프런트 번들 확인):
 //   - 후보 경로를 순서대로 실제로 열어 보며 배너 입력 UI를 탐색한다(추측 성공 보고 금지):
 //       1) https://studio.cafe.naver.com/@<cafeId>/article/form   ← v26.1221.0 번들에서 확인된 유일한 '배너' 입력 UI(글양식 > 배너)
+//            · 라우트: /@<clubId>/article/form?tab=general(목록) · ?tab=general&formId=new|N(편집)
+//            · 목록: 탭 칩(통합게시판/상품등록게시판 role=tab), '글양식 만들기'(데이터 로딩 중엔 disabled), 양식 행(제목 버튼·'수정'·'삭제')
+//            · 편집 화면은 FullPageDialog(role="dialog") 안에 렌더링된다 → 편집 화면의 버튼·입력칸은 inDialog=true
 //            · 배너 스위치: button[role="switch"][aria-label="배너"]
-//            · 대화상자: "이미지 추가" / 버튼 "배너 추가"·"선택"·"추가하기"
+//            · 배너 진입: "이미지 추가"/"이미지 수정" 버튼(대화상자 안) → 대화상자 "이미지 추가" / 버튼 "배너 추가"·"선택"·"추가하기"
 //            · 파일 입력: input[type=file][aria-label="배너 이미지 파일 선택"] (sr-only)
 //            · URL 입력: id="banner-url-<id>" placeholder "http:// 또는 https://로 시작하는 URL"
 //            · 대체 텍스트: id="banner-alt-<id>" placeholder "배너 내용과 동일한 텍스트 문구 입력" (필수·최대 200자)
-//            · 저장: "저장하기" → 알림 "글양식이 저장되었습니다."
-//            · 적용 게시판: "적용 게시판 선택" 대화상자(체크박스 id="article-form-menu-<menuId>", "확인")
+//            · 저장: "저장하기" → 알림(radix alertdialog) "글양식이 저장되었습니다."
+//            · 적용 게시판: "적용 게시판" 행의 '추가' 버튼 → "적용 게시판 선택" 대화상자(체크박스 role=checkbox id="article-form-menu-<menuId>", 라벨은 label[for], "확인")
+//            · 실측 진단(2026-12-23T09:38Z, diag_banner_savejeongins_20261223-183807.json): 위 목록 화면이 SPA 데이터를 불러오는 동안
+//              스캔이 먼저 돌면 '글양식 만들기'가 disabled 이거나 LoadingState 뿐이라 판별 근거가 없고, Studio 사이드바의
+//              레거시 꾸미기 링크(글양식·스킨·타이틀·카페 대문·지난 카페 대문)만 잡혀 status="links" 로 즉시 건너뛰었다.
+//              → 이제 '결정적 상태'(목록/편집/배너 대화상자/배너 진입/로그인)가 될 때까지 폴링하고, links/none/loading 은 대기한다.
+//       1b) https://studio.cafe.naver.com/@<cafeId>/article/form?tab=general&formId=new   ← 편집 화면 직접 URL(목록이 안 뜰 때의 폴백)
 //       2) https://studio.cafe.naver.com/@<cafeId>/creator/home-design (크리에이터 카페 '홈 꾸미기')
 //       3) https://studio.cafe.naver.com/@<cafeId>/decorate/... (꾸미기/배너/위젯 후보 라우트 — 번들에 아직 없음, 생기면 사용)
 //       4) 레거시 꾸미기: https://cafe.naver.com/ManageLayout.nhn?clubid=<cafeId> (Studio '보드상단 메뉴 설정' 링크로 확인)
@@ -129,13 +137,23 @@ const ALIASES = {
 };
 
 export const STUDIO_FORM_URL = (clubId) => `https://studio.cafe.naver.com/@${clubId}/article/form`;
+// Studio 글양식 편집 화면 직접 URL — 라우트 validateSearch 가 formId='new' | 숫자 를 받는다(v26.1221.0 index/form 번들 확인).
+export const STUDIO_FORM_NEW_URL = (clubId) => `https://studio.cafe.naver.com/@${clubId}/article/form?tab=general&formId=new`;
 export const STUDIO_HOME_URL = (clubId) => `https://studio.cafe.naver.com/@${clubId}`;
 export const STUDIO_CREATOR_HOME_DESIGN_URL = (clubId) => `https://studio.cafe.naver.com/@${clubId}/creator/home-design`;
+
+// 결정적 상태 = "이 화면이 배너 작업 화면(또는 로그인)이라고 판단할 근거가 있는 상태".
+// loading / links / none 은 아직 판단 보류(SPA 로딩 중 사이드바 링크만 보이는 상태 포함) → discover 가 계속 기다린다.
+export const DECISIVE_STATUSES = ["login", "banner-dialog", "banner-form", "article-form-edit", "article-form-list", "banner-entry"];
+export function isDecisiveStatus(st) {
+  return DECISIVE_STATUSES.includes(String(st || ""));
+}
 
 // 후보 경로(순서 중요). 근거는 파일 맨 위 주석 참조.
 export function bannerCandidates(clubId, slug) {
   return [
     { url: STUDIO_FORM_URL(clubId), via: "studio-article-form" },
+    { url: STUDIO_FORM_NEW_URL(clubId), via: "studio-article-form-new" },
     { url: STUDIO_CREATOR_HOME_DESIGN_URL(clubId), via: "studio-creator-home-design" },
     { url: `https://studio.cafe.naver.com/@${clubId}/decorate/banner`, via: "studio-decorate-banner" },
     { url: `https://studio.cafe.naver.com/@${clubId}/decorate/banners`, via: "studio-decorate-banners" },
@@ -576,14 +594,30 @@ function bannerScanDocument() {
   const ctxOf = (el) => {
     try {
       let cur = el;
-      for (let i = 0; i < 6 && cur; i++) {
+      let best = "";
+      for (let i = 0; i < 7 && cur; i++) {
         cur = cur.parentElement;
         if (!cur) break;
         const t = textOf(cur);
-        if (t && t.length <= 140) return t;
+        if (!t) continue;
+        if (t.length <= 180) best = t; // 가장 가까운 문맥을 시작으로, 180자 이내인 한 더 넓은 조상 문맥으로 갱신
+        else break;
       }
+      if (best) return best;
       const s = el.closest && el.closest('[role="dialog"], [role="alertdialog"], dialog, section, fieldset');
-      return s ? textOf(s).slice(0, 160) : "";
+      return s ? textOf(s).slice(0, 200) : "";
+    } catch (e) {
+      return "";
+    }
+  };
+  // 라디오/체크박스 버튼(Radix)은 텍스트도 aria-label 도 없고 <label for=id> 로만 이름을 가진다(Studio 게시판 선택 체크박스).
+  const labelOf = (el) => {
+    try {
+      const id = el.getAttribute("id");
+      if (!id) return "";
+      let sel = 'label[for="' + String(id).replace(/"/g, '\\"') + '"]';
+      const l = document.querySelector(sel);
+      return l ? textOf(l) : "";
     } catch (e) {
       return "";
     }
@@ -601,6 +635,7 @@ function bannerScanDocument() {
     try {
       if (el.getAttribute("aria-checked") != null) return el.getAttribute("aria-checked");
       if (el.getAttribute("aria-pressed") != null) return el.getAttribute("aria-pressed");
+      if (el.getAttribute("aria-selected") != null) return el.getAttribute("aria-selected");
       if (typeof el.checked === "boolean") return el.checked ? "true" : "false";
     } catch (e) {}
     return null;
@@ -617,7 +652,7 @@ function bannerScanDocument() {
     document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]').forEach((el) => {
       if (!isVisible(el)) return;
       const t = textOf(el);
-      if (t) dialogs.push({ text: t, ref: nextRef(el) });
+      if (t) dialogs.push({ text: t, role: el.getAttribute("role") || (String(el.tagName || "").toLowerCase() === "dialog" ? "dialog" : ""), ref: nextRef(el) });
     });
   } catch (e) {}
 
@@ -629,7 +664,8 @@ function bannerScanDocument() {
       const tag = String(el.tagName || "").toLowerCase();
       const role = el.getAttribute("role") || "";
       const text = textOf(el);
-      const ariaLabel = ariaOf(el);
+      let ariaLabel = ariaOf(el);
+      if (!text && !ariaLabel) ariaLabel = labelOf(el);
       if (!text && !ariaLabel) return;
       const rec = {
         ref: nextRef(el),
@@ -879,10 +915,25 @@ export function findBannerSwitch(snap) {
 }
 
 export function findBannerEntry(snap) {
-  const cl = (snap.clickables || []).filter((c) => !c.disabled && !c.inDialog);
+  // Studio 글양식 편집 화면은 FullPageDialog(role="dialog") 안에 렌더링된다 → inDialog 를 이유로 제외하지 않는다.
+  // 다만 배너 대화상자 안의 '배너 추가'(inDialog)는 진입 버튼이 아니므로, 정확히 '이미지 추가/이미지 수정' 만 inDialog 무관하게 허용한다.
+  const cl = (snap.clickables || []).filter((c) => !c.disabled);
   return (
     cl.find((c) => /^(이미지추가|이미지수정)$/.test(compact(c.text || ""))) ||
-    cl.find((c) => /(배너추가|배너등록|배너설정|배너편집|이미지추가|이미지수정|배너관리)/.test(compact((c.text || "") + " " + (c.ariaLabel || "")))) ||
+    cl.find((c) => !c.inDialog && /^(이미지추가|이미지수정)$/.test(compact(c.ariaLabel || ""))) ||
+    cl.find((c) => !c.inDialog && /(배너추가|배너등록|배너설정|배너편집|이미지추가|이미지수정|배너관리)/.test(compact((c.text || "") + " " + (c.ariaLabel || "")))) ||
+    null
+  );
+}
+
+// '적용 게시판' 행의 선택 버튼. 실측 번들에서는 FormRow(label '적용 게시판') 안의 '추가' 버튼이다.
+export function findBoardSelectOpenButton(snap) {
+  const cl = (snap.clickables || []).filter((c) => !c.disabled);
+  return (
+    cl.find((c) => compact(c.text || "") === "적용게시판선택") ||
+    cl.find((c) => compact(c.ariaLabel || "") === "적용게시판선택") ||
+    cl.find((c) => compact(c.text || "") === "추가" && /적용\s*게시판/.test(String(c.ctx || ""))) ||
+    cl.find((c) => /적용게시판/.test(compact(c.text || ""))) ||
     null
   );
 }
@@ -938,9 +989,14 @@ export function classifyBannerPage(snap) {
     };
   }
 
-  const createBtn = clickables.find((c) => !c.disabled && compact(c.text || "") === "글양식만들기");
+  const createBtn = clickables.find((c) => compact(c.text || "") === "글양식만들기" || compact(c.ariaLabel || "") === "글양식만들기");
+  // 실측 진단: 데이터 로딩 중에는 '글양식 만들기' button 이 disabled 로 렌더링된다 → 아직 판단 보류(loading).
+  if (createBtn && createBtn.disabled) return { status: "loading", hint: "article-form-list-loading" };
   const editBtns = clickables.filter((c) => !c.disabled && compact(c.text || "") === "수정");
-  if (createBtn || (editBtns.length && /글양식/.test(text))) return { status: "article-form-list" };
+  const tabChips = clickables.filter((c) => c.role === "tab" && /^(통합게시판|상품등록게시판)$/.test(compact(c.text || "")));
+  if (createBtn || (editBtns.length && /글양식/.test(text)) || (tabChips.length && /양식\s*제목|설정된\s*글양식이\s*없습니다/.test(text))) {
+    return { status: "article-form-list" };
+  }
 
   const entryBtn = findBannerEntry(s);
   if (entryBtn) return { status: "banner-entry", entryText: entryBtn.text || entryBtn.ariaLabel };
@@ -1071,6 +1127,14 @@ export async function resolveClubId(page, cafe, state) {
 
 // ------------------------------------------------------------------ 경로 탐색
 
+// 후보 페이지 종류별 '결정 상태' 대기 시간. Studio 글양식 화면은 SPA 데이터 로딩을 기다려야 한다
+// (실측 진단 2026-12-23T09:38Z: 로딩 중 스캔이 사이드바 링크만 보고 status="links" 로 즉시 건너뛰었음).
+export function candidateDwellMs(via) {
+  if (/^studio-article-form/.test(via || "")) return T(15000);
+  if (/^studio-/.test(via || "")) return T(3000);
+  return T(2500);
+}
+
 async function gotoAndSnap(page, url, first) {
   let gotoErr = null;
   try {
@@ -1078,13 +1142,17 @@ async function gotoAndSnap(page, url, first) {
   } catch (e) {
     gotoErr = shortErr(e);
   }
-  let snap = await waitForScan(page, (s) => isLoginUrl(s.url) || String(s.text || "").trim().length > 0, T(first ? 15000 : 6000));
+  let snap = await waitForScan(page, (s) => isLoginUrl(s.url) || String(s.text || "").trim().length > 0, T(first ? 15000 : 8000));
   if (!snap) snap = await scanPage(page);
-  if (first) {
-    const settled = await waitForScan(page, (s) => isLoginUrl(s.url) || classifyBannerPage(s).status !== "none", T(8000));
-    if (settled) snap = settled;
-  }
   return { snap, gotoErr };
+}
+
+function loginStageError() {
+  return new StageError(
+    "login",
+    "LOGIN_REQUIRED: 관리 페이지가 네이버 로그인으로 이동했습니다. 기존 프로필의 로그인 세션을 확인해 주세요.",
+    EXIT.LOGIN_REQUIRED
+  );
 }
 
 export async function discoverBannerTarget(page, cafe, clubId, opts) {
@@ -1092,22 +1160,30 @@ export async function discoverBannerTarget(page, cafe, clubId, opts) {
   const seen = new Set();
   const tried = [];
   let n = 0;
-  while (queue.length && n < 22) {
+  while (queue.length && n < 24) {
     const c = queue.shift();
     n++;
     if (!c.url || seen.has(c.url)) continue;
     seen.add(c.url);
     info(`후보 페이지 시도 [${n}]: ${c.url} (${c.via})`);
     const first = n === 1;
-    const { snap, gotoErr } = await gotoAndSnap(page, c.url, first);
-    if (isLoginUrl(snap.url) || isLoginText(snap.text)) {
-      throw new StageError(
-        "login",
-        "LOGIN_REQUIRED: 관리 페이지가 네이버 로그인으로 이동했습니다. 기존 프로필의 로그인 세션을 확인해 주세요.",
-        EXIT.LOGIN_REQUIRED
+    const { snap: openSnap, gotoErr } = await gotoAndSnap(page, c.url, first);
+    let snap = openSnap;
+    let cls = classifyBannerPage(snap);
+    if (isLoginUrl(snap.url) || isLoginText(snap.text)) throw loginStageError();
+    // loading / links / none 은 "아직 판단 보류" — 결정 상태(목록/편집/배너 대화상자/배너 진입/로그인)가 될 때까지 폴링한다.
+    if (!isDecisiveStatus(cls.status)) {
+      const dwell = candidateDwellMs(c.via);
+      const settled = await waitForScan(
+        page,
+        (s) => isLoginUrl(s.url) || isLoginText(s.text) || isDecisiveStatus(classifyBannerPage(s).status),
+        dwell
       );
+      snap = settled || (await scanPage(page));
+      cls = classifyBannerPage(snap);
+      if (isLoginUrl(snap.url) || isLoginText(snap.text)) throw loginStageError();
+      info(`  → ${dwell}ms 대기 후 판별: ${cls.status}`);
     }
-    const cls = classifyBannerPage(snap);
     tried.push({ url: c.url, via: c.via, finalUrl: snap.url, status: cls.status, gotoErr, title: snap.title });
     info(`  → 판별: ${cls.status}${gotoErr ? " (gotoErr: " + gotoErr + ")" : ""}`);
     if (["banner-dialog", "article-form-edit", "article-form-list", "banner-form"].includes(cls.status)) {
@@ -1269,8 +1345,8 @@ async function closeAnyDialog(page) {
 
 async function applyBoardsToForm(page) {
   let snap = await scanPage(page);
-  let openBtn = (snap.clickables || []).find((c) => !c.inDialog && !c.disabled && compact(c.text || "") === "적용게시판선택");
-  if (!openBtn) openBtn = (snap.clickables || []).find((c) => !c.inDialog && !c.disabled && /적용게시판/.test(compact(c.text || "")));
+  // 편집 화면은 FullPageDialog(role=dialog) 안 → inDialog 여부와 무관하게 찾는다(실제 버튼: '적용 게시판' 행의 '추가').
+  const openBtn = findBoardSelectOpenButton(snap);
   if (!openBtn) {
     warn("'적용 게시판 선택' 버튼을 찾지 못해 게시판 적용은 건너뜁니다.");
     return { applied: [], skipped: "no-button" };
@@ -1278,11 +1354,12 @@ async function applyBoardsToForm(page) {
   await clickItem(openBtn);
   const dlg = await waitForScan(
     page,
-    (s) => (s.clickables || []).some((c) => c.inDialog && (c.role === "checkbox" || compact(c.text || "") === "확인")),
+    (s) => (s.clickables || []).some((c) => c.inDialog && c.role === "checkbox"),
     T(8000)
   );
   if (!dlg) throw new StageError("board-dialog", "'적용 게시판 선택' 대화상자가 열리지 않았습니다.", EXIT.UI_FAILED);
   snap = dlg;
+  const boardName = (b) => String(b.ariaLabel || b.ctx || "").replace(/\(다른\s*글양식.*$/, "").trim();
   const boxes = (snap.clickables || []).filter((c) => c.inDialog && c.role === "checkbox");
   if (!boxes.length) {
     warn("게시판 목록(체크박스)을 찾지 못해 게시판 적용을 건너뜁니다.");
@@ -1296,7 +1373,7 @@ async function applyBoardsToForm(page) {
       const s = await scanPage(page);
       const now = (s.clickables || []).filter((c) => c.inDialog && c.role === "checkbox");
       if (!now.length) break;
-      const target = now.find((b) => String(b.checked) !== "true" && !/다른\s*글양식/.test(b.ctx || ""));
+      const target = now.find((b) => String(b.checked) !== "true" && !/다른\s*글양식/.test((b.ctx || "") + " " + (b.ariaLabel || "")));
       if (!target) break;
       await clickItem(target);
       await sleep(T(150));
@@ -1306,7 +1383,7 @@ async function applyBoardsToForm(page) {
   const boxesAfter = (snap.clickables || []).filter((c) => c.inDialog && c.role === "checkbox");
   const chosen = boxesAfter
     .filter((b) => String(b.checked) === "true")
-    .map((b) => String(b.ctx || "").replace(/\(다른\s*글양식.*$/, "").trim())
+    .map(boardName)
     .filter(Boolean);
   if (!chosen.length) {
     warn("선택된 게시판이 없어 게시판 적용을 건너뜁니다.");
@@ -1339,15 +1416,17 @@ export async function saveArticleForm(page) {
   let outcome = null;
   while (Date.now() <= deadline) {
     snap = await scanPage(page);
-    const dlg = (snap.dialogs || []).map((d) => d.text || "").join(" | ");
+    // 알림(radix AlertDialog, role="alertdialog")만 본다 — 편집 화면 자체도 dialog(FullPageDialog)라서
+    // 전체 dialogs 를 보면 편집 화면의 안내 문구(예: "...(최대 6개)")를 저장 오류로 오인한다.
+    const alertTexts = (snap.dialogs || []).filter((d) => !d.role || d.role === "alertdialog").map((d) => d.text || "");
+    const dlg = alertTexts.join(" | ");
     const all = String(snap.text || "") + " " + dlg;
     if (/글양식이\s*저장되었습니다/.test(all)) {
       outcome = { ok: true, message: "글양식이 저장되었습니다." };
       break;
     }
-    const errText = (snap.dialogs || [])
-      .map((d) => d.text || "")
-      .filter((t) => /실패|오류|입력해\s*주세요|선택하세요|추가하시거나|최대\s*\d+개|잘못|권한이\s*없/.test(t))
+    const errText = alertTexts
+      .filter((t) => /실패|오류|입력해\s*주세요|선택하세요|추가하시거나|최대\s*\d+개|잘못|권한이\s*없|삭제한\s*후\s*저장해/.test(t))
       .join(" | ");
     if (errText) {
       outcome = { ok: false, message: errText.slice(0, 300) };
@@ -1372,7 +1451,7 @@ export async function saveArticleForm(page) {
 async function verifyStudioForm(page, clubId, targets) {
   try {
     await page.goto(STUDIO_FORM_URL(clubId), { waitUntil: "domcontentloaded", timeout: T(45000) });
-    let snap = await waitForScan(page, (s) => isLoginUrl(s.url) || classifyBannerPage(s).status === "article-form-list", T(15000));
+    let snap = await waitForScan(page, (s) => isLoginUrl(s.url) || classifyBannerPage(s).status === "article-form-list", T(20000));
     if (!snap) return { ok: false, detail: "글양식 목록이 로드되지 않았습니다." };
     if (isLoginUrl(snap.url)) return { ok: false, detail: "로그인으로 이동됨" };
     const editBtn = findOurFormEditButton(snap);
@@ -1415,16 +1494,29 @@ async function runStudioArticleFormFlow(page, cafe, clubId, opts, targets, diagE
 
   if (cls.status === "article-form-list") {
     const ourEdit = findOurFormEditButton(snap);
+    let opened = false;
     if (ourEdit) {
       info(`기존 글양식 "${FORM_TITLE}" 수정으로 진입합니다.`);
       await clickItem(ourEdit);
+      opened = true;
     } else {
       const createBtn = (snap.clickables || []).find((c) => !c.disabled && compact(c.text || "") === "글양식만들기");
-      if (!createBtn) throw new StageError("form-create", "'글양식 만들기' 버튼을 찾지 못했습니다.", EXIT.UI_FAILED);
-      info(`새 글양식 "${FORM_TITLE}" 만들기로 진입합니다.`);
-      await clickItem(createBtn);
+      if (createBtn) {
+        info(`새 글양식 "${FORM_TITLE}" 만들기로 진입합니다.`);
+        await clickItem(createBtn);
+        opened = true;
+      } else {
+        // 폴백: 버튼이 없으면 Studio 라우트가 받는 편집 URL(?tab=general&formId=new)로 직접 진입한다.
+        warn("'글양식 만들기' 버튼이 없어 글양식 편집 URL(?tab=general&formId=new)로 직접 이동합니다.");
+        warnings.push({ type: "direct-new-url", message: "글양식 목록에서 '글양식 만들기' 버튼을 찾지 못해 편집 URL(?formId=new)로 직접 진입했습니다 — 같은 제목 양식이 중복됐는지 확인해 주세요." });
+        try {
+          await page.goto(STUDIO_FORM_NEW_URL(clubId), { waitUntil: "domcontentloaded", timeout: T(45000) });
+        } catch (e) {}
+      }
     }
-    const editor = await waitForScan(page, (s) => classifyBannerPage(s).status === "article-form-edit", T(12000));
+    const editor = opened
+      ? await waitForScan(page, (s) => classifyBannerPage(s).status === "article-form-edit", T(15000))
+      : await waitForScan(page, (s) => isLoginUrl(s.url) || classifyBannerPage(s).status === "article-form-edit", T(15000));
     if (!editor) throw new StageError("form-editor", "글양식 편집 화면(양식 제목/배너 스위치)이 열리지 않았습니다.", EXIT.UI_FAILED);
     snap = editor;
     cls = classifyBannerPage(snap);
@@ -1708,9 +1800,8 @@ async function runCafe(cafe, opts, state, bannerKeys) {
     diagExtra.targetStatus = cls.status;
 
     let result;
-    if (["article-form-list", "article-form-edit", "banner-dialog"].includes(cls.status) && target.via === "studio-article-form") {
-      result = await runStudioArticleFormFlow(page, cafe, clubId, opts, targets, diagExtra, warnings);
-    } else if (cls.status === "article-form-list" || cls.status === "article-form-edit") {
+    const viaStudioForm = /^studio-article-form/.test(target.via || "");
+    if (["article-form-list", "article-form-edit"].includes(cls.status) || (viaStudioForm && cls.status === "banner-dialog")) {
       result = await runStudioArticleFormFlow(page, cafe, clubId, opts, targets, diagExtra, warnings);
     } else {
       result = await runGenericBannerFlow(page, cls, cafe, clubId, opts, targets, diagExtra, warnings);
@@ -1926,6 +2017,41 @@ export function runSelftest() {
   });
   const clsLinks = classifyBannerPage(linkSnap);
   assert(clsLinks.status === "links" && clsLinks.links.length === 2 && clsLinks.links[0].url.includes("ManageLayout"), "분류: 꾸미기/대문 링크 수집");
+
+  // 4b) 실측 진단(2026-12-23T09:38Z, diag_banner_savejeongins_20261223-183807.json) 회귀
+  assert(cands[1].url === "https://studio.cafe.naver.com/@31837326/article/form?tab=general&formId=new" && cands[1].via === "studio-article-form-new", "2순위 = Studio 글양식 편집 직접 URL(?tab=general&formId=new)");
+  assert(DECISIVE_STATUSES.includes("article-form-list") && DECISIVE_STATUSES.includes("article-form-edit") && DECISIVE_STATUSES.includes("banner-dialog") && DECISIVE_STATUSES.includes("banner-entry") && DECISIVE_STATUSES.includes("login"), "결정 상태 목록");
+  assert(!isDecisiveStatus("loading") && !isDecisiveStatus("links") && !isDecisiveStatus("none"), "loading/links/none 은 결정 상태가 아님(계속 대기)");
+  const diagLinkClicks = [
+    { tag: "a", role: "", text: "글양식", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/ManageArticleForm.nhn?clubid=31837305&type=seone&boardType=L" },
+    { tag: "a", role: "", text: "스킨", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/ManageSkin.nhn?clubid=31837305" },
+    { tag: "a", role: "", text: "타이틀", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/ManageLogoUserImageView.nhn?clubid=31837305" },
+    { tag: "a", role: "", text: "카페 대문", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/ManageGateEditor.nhn?clubid=31837305" },
+    { tag: "a", role: "", text: "지난 카페 대문", ariaLabel: "", disabled: false, inDialog: false, href: "https://cafe.naver.com/savejeongins.cafe?iframe_url=/CafeGateHistory.nhn?clubid=31837305" },
+  ];
+  const diagChrome = classifyBannerPage(mkSnap({ url: "https://studio.cafe.naver.com/@31837305/article/form?tab=general", title: "알면 아끼는 보험·청구 노트 : 네이버 카페 스튜디오", text: "네이버 카페 스튜디오 카페 관리 홈", clickables: diagLinkClicks }));
+  assert(diagChrome.status === "links" && diagChrome.links.length === 5 && diagChrome.links[0].url.includes("ManageArticleForm"), "실측 진단: 사이드바 레거시 링크 5개만 보이면 links(결정 아님)");
+  // 로딩 중: '글양식 만들기'가 disabled + 사이드바 링크 → loading (links 로 떨어져 즉시 건너뛰지 않는다)
+  const diagLoading = classifyBannerPage(mkSnap({ url: "https://studio.cafe.naver.com/@31837305/article/form?tab=general", text: "네이버 카페 스튜디오", clickables: diagLinkClicks.concat([{ tag: "button", role: "", text: "글양식 만들기", ariaLabel: "", disabled: true, inDialog: false }]) }));
+  assert(diagLoading.status === "loading" && !isDecisiveStatus(diagLoading.status), "실측 진단: 목록 로딩 중(글양식 만들기 disabled) → loading(대기)");
+  // 탭 칩 + 표 헤더만 있어도 글양식 목록으로 인식
+  const listByTabs = classifyBannerPage(mkSnap({ text: "양식 제목 적용 게시판 관리 설정된 글양식이 없습니다.", clickables: [{ ref: "cms-1", tag: "button", role: "tab", text: "통합게시판", checked: "true" }, { ref: "cms-2", tag: "button", role: "tab", text: "상품등록게시판", checked: "false" }] }));
+  assert(listByTabs.status === "article-form-list", "분류: 탭 칩(통합게시판)+표 헤더 → article-form-list");
+  // 실제 편집 화면은 FullPageDialog(role=dialog) 안 → 버튼·입력칸 inDialog=true
+  const dlgEditSnap = mkSnap({
+    dialogs: [{ text: "글양식 만들기 양식 제목 적용 게시판", role: "dialog" }],
+    inputs: [{ ref: "cms-1", id: "", ariaLabel: "", placeholder: "제목을 입력해 주세요.", value: "", disabled: false, readonly: false }],
+    clickables: [
+      { ref: "cms-2", tag: "button", role: "switch", ariaLabel: "배너", checked: "true", text: "", disabled: false, inDialog: true },
+      { ref: "cms-3", tag: "button", role: "", text: "이미지 추가", ariaLabel: "", disabled: false, inDialog: true },
+      { ref: "cms-4", tag: "button", role: "", text: "추가", ariaLabel: "", disabled: false, inDialog: true, ctx: "적용 게시판 0 추가" },
+      { ref: "cms-5", tag: "button", role: "", text: "저장하기", ariaLabel: "", disabled: false, inDialog: true },
+    ],
+  });
+  assert(classifyBannerPage(dlgEditSnap).status === "article-form-edit", "분류: 대화상자 안 글양식 편집 → article-form-edit");
+  assert(!!findBannerEntry(dlgEditSnap) && findBannerEntry(dlgEditSnap).ref === "cms-3", "배너 진입: 대화상자 안 '이미지 추가'도 인식");
+  assert(!!findBoardSelectOpenButton(dlgEditSnap) && findBoardSelectOpenButton(dlgEditSnap).ref === "cms-4", "적용 게시판 버튼: '추가' + ctx '적용 게시판' 인식");
+  assert(findBannerEntry(mkSnap({ clickables: [{ ref: "cms-1", tag: "button", role: "", text: "배너 추가", ariaLabel: "", disabled: false, inDialog: true }] })) === null, "배너 대화상자 안 '배너 추가'는 진입 버튼 아님");
 
   // 5) 로그인 판별
   assert(isLoginUrl("https://nid.naver.com/nidlogin.login?mode=form&url=x") === true, "로그인 URL 판별");
