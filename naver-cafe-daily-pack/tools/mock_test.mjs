@@ -16,6 +16,9 @@
 //   M. 이전 본문 남음 → Control+A+Backspace 는 iframe 본문만 비우고 제목 유지
 //   N. 글쓰기 화면 게시판 버튼이 '자유게시판선택됨'으로 시작 → 목록에서 목표 게시판 클릭
 //   O. 게시판 목록에 목표 게시판이 없음 → 현재 게시판(자유게시판)으로 BOARD_FALLBACK 안전 등록
+//   P. 2026-12-23 16:23 진단(diag_editor_savejeongins_notice_20261223-162312.json — hasBody:false, bodySelector:null) 재현 —
+//      SE ONE 본문 래퍼 data-a11y-title="본문" + 제목 영역(data-a11y-title="제목") 문단 decoy 가 있어도 본문 문단을 골라 1편 게시
+//      (값 없는 [data-a11y-title] 제외이면 전부 걸러져 exit 7 editor-not-found)
 //
 // 사용: node tools/mock_test.mjs
 
@@ -379,7 +382,29 @@ const pubs = (r) => r.events.filter((e) => e.type === "publish");
   assert(st.boardFallback === true && st.boardUsed === "자유게시판", "state boardFallback=true · boardUsed=자유게시판");
 }
 
+// ---------------------------------------------------------------- P. 2026-12-23 16:23 진단 재현: data-a11y-title="본문" 래퍼 + 제목 영역 문단 decoy → 본문 문단으로 게시
+{
+  results.push("[P] SE ONE data-a11y-title=\"본문\" 래퍼 + 제목 영역 문단 decoy → 본문 문단을 골라 1편 게시(제목 보호 유지)");
+  const home = freshHome("P");
+  const q = dataOf("savejeongins");
+  const r = runCase("p_title_decoy", {
+    args: ["--cafe", "savejeong", "--now", "2026-12-23 19:00"],
+    home,
+    extraEnv: { CAFE_DAILY_MOCK_SE_ONE_TITLE_DECOY: "1" },
+  });
+  assert(r.status === 0, `exit 0 (got ${r.status} — 값 없는 [data-a11y-title] 이면 여기서 exit 7) ${r.status !== 0 ? r.stdout.slice(-600) + r.stderr.slice(-300) : ""}`);
+  const p = pubs(r);
+  assert(p.length === 1, `게시 1건 (got ${p.length})`);
+  assert(p[0] && p[0].title === q.posts[0].title, "제목이 정본과 일치(제목 영역 보호 유지)");
+  assert(p[0] && p[0].bodyLen === q.posts[0].body.length, "본문이 정본과 일치(decoy 문단이 아니라 본문 문단에 입력)");
+  assert(
+    r.stdout.includes("에디터 발견: 제목=textarea[placeholder*=\"제목\"] / 본문=.se-component.se-text .se-text-paragraph (se-one)"),
+    "본문 타깃 = .se-component.se-text .se-text-paragraph (se-one)"
+  );
+  assert(!/본문 입력을 확인하지 못했습니다/.test(r.stdout + r.stderr), "본문 검증 실패 없음");
+}
+
 console.log(results.join("\n"));
 console.log("");
-console.log(failures === 0 ? "MOCK TEST OK (A~O 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+console.log(failures === 0 ? "MOCK TEST OK (A~P 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
 process.exit(failures === 0 ? 0 : 1);

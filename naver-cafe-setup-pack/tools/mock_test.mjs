@@ -17,6 +17,10 @@
 //   P. board-select: URL 메뉴가 아니라 화면 기본 게시판('자유게시판')이 선택돼 있으면 게시판 버튼을 눌러 목표 게시판을 클릭
 //   Q. trap-only   : 문단이 없고 .se-component.se-text 안 contenteditable 함정(rect -9999)만 있을 때 함정을 고르지 않고 placeholder 로 감
 //   R. board-fb    : 글쓰기 화면 게시판 목록에 목표 게시판이 없음 → 현재 선택된 자유게시판으로 BOARD_FALLBACK 안전 등록
+//   S. a11y-title  : 2026-12-23 16:23 진단(diag_editor_savejeongins_notice_20261223-162312.json — hasBody:false, bodySelector:null) 재현 —
+//                    SE ONE 본문 컴포넌트 래퍼에 data-a11y-title="본문" 이 붙어 있고 제목 영역(data-a11y-title="제목")에 문단 decoy 가 있어도
+//                    제목 문단은 건너뛰고 본문 문단(.se-component.se-text .se-text-paragraph)을 본문으로 골라 5편 게시해야 한다.
+//                    (값 없는 [data-a11y-title] 로 제외하던 이전 코드에서는 전부 걸러져 exit 7 editor-not-found 가 난다)
 //
 // 사용: node tools/mock_test.mjs
 
@@ -491,6 +495,30 @@ function dataOf(slug) {
   assert(st && st.posts.notice.boardFallback === true && st.posts.notice.boardUsed === "자유게시판", "state boardFallback=true · boardUsed=자유게시판");
 }
 
+// ---------------- S. 2026-12-23 16:23 진단 재현: data-a11y-title="본문" 래퍼 + 제목 영역 문단 decoy → 본문 문단을 골라 5편 게시
+{
+  const home = freshHome("S");
+  const data = dataOf("savejeongins");
+  const r = runCase("S", {
+    scenario: "existing",
+    slug: "savejeongins",
+    dataFile: "savejeongins.json",
+    args: ["--cafe", "savejeong"],
+    home,
+    extraEnv: { CAFE_SETUP_MOCK_SE_ONE: "1", CAFE_SETUP_MOCK_SE_ONE_TITLE_DECOY: "1" },
+  });
+  results.push("[S] SE ONE data-a11y-title=\"본문\" 래퍼 + 제목 영역 문단 decoy → 본문 문단만 골라 5편 등록(제목 보호 유지)");
+  assert(r.status === 0, `exit 0 (got ${r.status} — 값 없는 [data-a11y-title] 이면 여기서 exit 7) ${r.status !== 0 ? r.stdout.slice(-500) + r.stderr.slice(-300) : ""}`);
+  const pubs = r.events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5, `publish 5건 (got ${pubs.length})`);
+  assert(pubs.every((p, i) => p.title === data.posts[i].title), "제목 5편이 정본과 일치(제목 영역 보호 유지)");
+  assert(pubs.every((p, i) => p.bodyLen === data.posts[i].body.length), "본문 5편이 정본 원문과 일치(decoy 문단이 아니라 본문 문단에 입력)");
+  assert(r.stdout.includes("본문=.se-component.se-text .se-text-paragraph (se-one)"), "본문 타컷 = .se-component.se-text .se-text-paragraph (se-one)");
+  assert(!/본문 입력을 확인하지 못했습니다/.test(r.stdout + r.stderr), "본문 검증 실패 없음");
+  const st = r.state && r.state.cafes && r.state.cafes.savejeongins;
+  assert(st && st.posts.notice.status === "posted" && st.posts.seed3.status === "posted", "state 5편 모두 posted");
+}
+
 // ---------------- F. selftest / plan
 {
   const r = spawnSync(process.execPath, [SCRIPT, "--selftest"], { encoding: "utf8", timeout: 30000 });
@@ -507,5 +535,5 @@ function dataOf(slug) {
 
 console.log(results.join("\n"));
 console.log("");
-console.log(failures === 0 ? "MOCK TEST OK (A~R 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+console.log(failures === 0 ? "MOCK TEST OK (A~S 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
 process.exit(failures === 0 ? 0 : 1);

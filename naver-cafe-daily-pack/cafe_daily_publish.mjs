@@ -1121,7 +1121,12 @@ const SMART_ONE_PARA_LOOSE = ".se-text-paragraph";
 const SMART_ONE_PLACEHOLDER = ".se-placeholder";
 const SMART_ONE_PLACEHOLDER_TEXT = "내용을 입력해주세요";
 const SMART_ONE_BLIND_TEXTS = [SMART_ONE_PLACEHOLDER_TEXT, "본문 컴포넌트 빈 줄"];
-const SMART_ONE_TITLE_EXCLUDE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title], .se-title";
+// 2026-12-23 16:23 실제 진단(diag_editor_savejeongins_notice_20261223-162312.json — hasBody:false, bodySelector:null) 원인:
+//   SmartEditor ONE 은 **모든 컴포넌트 래퍼**에 data-a11y-title 를 붙인다(제목="제목", 본문="본문", 구분선="구분선" …).
+//   값 없는 `[data-a11y-title]` 로 제목을 제외하니 본문 문단(.se-text-paragraph)·placeholder 의 조상 `[data-a11y-title="본문"]` 까지
+//   전부 "제목 영역"으로 걸러져 findSmartOneBody 가 null → findEditor 40초 타임아웃(hasBody:false, bodySelector:null)이 났다.
+//   → 제목만 제외하도록 값이 '제목' 인 것만 매칭한다(readSmartOneBody·getFocusInfo 의 TITLE 도 같은 문자열).
+const SMART_ONE_TITLE_EXCLUDE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title='제목'], .se-title";
 const SMART_ONE_EDITABLE = ".se-component.se-text [contenteditable='true']";
 const SMART_ONE_OFFSCREEN_X = -1000;
 const SMART_ONE_PARA_CANDIDATES = [SMART_ONE_PARA, SMART_ONE_PARA_LOOSE];
@@ -1328,7 +1333,7 @@ async function readSmartOneBody(frame) {
   let res = null;
   try {
     res = await frame.evaluate(function readSeOneParagraphs() {
-      const TITLE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title], .se-title";
+      const TITLE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title='제목'], .se-title";
       const A11Y = "본문 컴포넌트 빈 줄";
       const PH_TEXT = "내용을 입력해주세요";
       const offscreen = (r) => !r || r.width <= 0 || r.height <= 0 || r.x < -1000;
@@ -1398,7 +1403,7 @@ async function getFocusInfo(frame) {
   if (!frame) return { ok: false, bodyFocused: false, isTitle: false };
   try {
     const ae = await frame.evaluate(function editorActiveElementInfo() {
-      const TITLE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title], .se-title";
+      const TITLE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title='제목'], .se-title";
       const placeholderVisible = Array.from(document.querySelectorAll(".se-component.se-text .se-placeholder, .se-placeholder")).some((el) => {
         try {
           const r = el.getBoundingClientRect();
@@ -2312,6 +2317,22 @@ export function runSelftest() {
     }
     if (EDITOR_BODY_SELECTORS.some((s) => s.trim() === "[contenteditable='true']" || s.includes("body[contenteditable"))) fail(errors, "범용 [contenteditable] 셀렉터 잔존 (GNB 포함 컨테이너 오인 위험)");
     if (SMART_ONE_SELECTORS.bodyEditableFallback !== ".se-component.se-text [contenteditable='true']") fail(errors, "SmartEditor ONE contenteditable 폴백 셀렉터 오류");
+    // 2026-12-23 16:23 진단 회귀 가드: 값 없는 [data-a11y-title] 는 본문 컴포넌트(data-a11y-title="본문")까지 제외해 버린다.
+    if (!/\[data-a11y-title='제목'\]/.test(SMART_ONE_SELECTORS.titleExclude)) fail(errors, "SmartEditor ONE 제목 제외가 [data-a11y-title='제목'] 로 한정되지 않음");
+    if (/\[data-a11y-title\]/.test(SMART_ONE_SELECTORS.titleExclude)) fail(errors, "SmartEditor ONE 제목 제외에 값 없는 [data-a11y-title] 잔존(본문 컴포넌트까지 제외됨)");
+    {
+      // evaluate 안으로 들어가는 TITLE 문자열(readSmartOneBody·getFocusInfo)도 [data-a11y-title='제목'] 로 한정됐는지 소스에서 확인한다.
+      let selfSrc = "";
+      try {
+        selfSrc = String(fs.readFileSync(new URL(import.meta.url), "utf8"));
+      } catch (e) {}
+      const CT = "const " + "TITLE = ";
+      const titleLines = selfSrc.split(/\r?\n/).filter((l) => l.includes(CT));
+      const badTitle = titleLines.filter((l) => !l.includes("[data-a11y-title='제목']"));
+      if (titleLines.length < 2 || badTitle.length) {
+        fail(errors, `evaluate 내부 TITLE 이 [data-a11y-title='제목'] 로 한정되지 않음(${badTitle.length}/${titleLines.length}줄)`);
+      }
+    }
     if (SMART_ONE_SELECTORS.offscreenX !== -1000) fail(errors, "SmartEditor ONE 오프스크린 기준(x < -1000) 상수 오류");
     if (!isOffscreenRect({ x: -9999, y: 0, width: 17, height: 889 })) fail(errors, "isOffscreenRect: -9999 함정을 화면 밖으로 보지 않음");
     if (isOffscreenRect({ x: 764, y: 613, width: 800, height: 24 })) fail(errors, "isOffscreenRect: 실제 .se-text-paragraph 를 화면 밖으로 오판");

@@ -166,5 +166,8 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
   - M. 이전 본문 남음 → `Control+A`·`Backspace` 는 본문 포커스에서만, 제목 유지
   - N. 게시판 버튼이 `자유게시판선택됨` → 목록에서 목표 게시판 클릭
   - O. 게시판 목록에 목표 게시판 없음 → 자유게시판으로 `BOARD_FALLBACK(글쓰기 화면)` 안전 등록
+  - P. 2026-12-23 16:23 진단 재현 — SE ONE 본문 래퍼 `data-a11y-title="본문"` + 제목 영역(`data-a11y-title="제목"`) 문단 decoy → 제목 문단은 건너뛰고 본문 문단으로 1편 게시(제목 보호 유지)
+
+- 2026-12-23 16:23 진단(`diag_editor_savejeongins_notice_20261223-162312.json` — `hasBody:false, bodySelector:null`) 반영: 제목 제외 셀렉터의 **값 없는 `[data-a11y-title]` → `[data-a11y-title='제목']`**(`SMART_ONE_TITLE_EXCLUDE` + `readSmartOneBody`·`getFocusInfo` 의 `TITLE`, 3곳). SE ONE 은 모든 컴포넌트 래퍼에 `data-a11y-title`(본문=`본문` 등)을 붙여서, 예전에는 본문 문단까지 "제목 영역"으로 걸러져 `findSmartOneBody` 가 null → 40초 타임아웃이 났다. mock 에 `data-a11y-title="본문"` 부모 체인 + `el.closest` 실제 판정 + 회귀 P(제목 decoy) 추가, selftest 가드 추가. 수정 전 코드에서는 mock 이 실제와 같은 `code=7 제목=OK, 본문=없음` 로 실패했고, 수정 후 A~P 전부 통과.
 
 > 실제 네이버 대상 실행은 이 환경에서 하지 않았습니다(PC 전용). 설치 후 첫 실행은 열린 Chrome 창에서 로그인 세션만 확인하면 됩니다.

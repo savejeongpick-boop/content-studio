@@ -34,6 +34,7 @@ const SE_ONE_FAIL = process.env.CAFE_DAILY_MOCK_SE_ONE_FAIL === "1";
 const PREFILL_BODY = process.env.CAFE_DAILY_MOCK_PREFILL_BODY === "1";
 const BOARD_FORCE_DEFAULT = process.env.CAFE_DAILY_MOCK_BOARD_FORCE_DEFAULT === "1";
 const BOARD_DROPDOWN_DEFAULT_ONLY = process.env.CAFE_DAILY_MOCK_BOARD_DROPDOWN_DEFAULT_ONLY === "1";
+const TITLE_DECOY = process.env.CAFE_DAILY_MOCK_SE_ONE_TITLE_DECOY === "1";
 
 const CAFE_ID = "555000111";
 const WRITE_RE = /https:\/\/cafe\.naver\.com\/ca-fe\/cafes\/(\d+)\/menus\/(\d+)\/articles\/write/;
@@ -124,11 +125,13 @@ function menuElements() {
 }
 
 // SmartEditor ONE 문단 부모 체인(.se-main-container 없음 — 카페 SE ONE 실측)
+// 2026-12-23 16:23 실측(diag_editor_...162312.json): SE ONE 컴포넌트 래퍼에는 data-a11y-title 이 붙는다
+//  (제목="제목", 본문="본문", 구분선="구분선" …) → 본문 문단의 조상에 data-a11y-title="본문" 이 있다.
 const SE_ONE_PARA_PARENTS = [
   { tag: "div", attrs: { class: "se-module se-module-text" } },
   { tag: "div", attrs: { class: "se-section se-section-text se-layout-normal" } },
   { tag: "div", attrs: { class: "se-component-content" } },
-  { tag: "div", attrs: { class: "se-component se-text se-l-default" } },
+  { tag: "div", attrs: { class: "se-component se-text se-l-default", id: "SE-body", "data-compid": "SE-body", "data-a11y-title": "본문" } },
 ];
 const SE_ONE_PLACEHOLDER_PARENTS = [{ tag: "p", attrs: { class: "se-text-paragraph se-text-paragraph-align-left" } }, ...SE_ONE_PARA_PARENTS];
 
@@ -140,6 +143,22 @@ function writeDom() {
     el("iframe", { attrs: {}, iframeEditor: true, rect: [764, 633, 1273, 1], text: "" }),
   ];
   const pText = sim.editorText ? String(sim.editorText) : "";
+  if (TITLE_DECOY) {
+    // 제목 영역(data-a11y-title="제목") 안의 문단 — 본문으로 고르면 안 된다(제목 보호 회귀용)
+    els.push(
+      el("p", {
+        attrs: { class: "se-text-paragraph se-text-paragraph-align-left" },
+        titleDecoy: true,
+        parents: [
+          { tag: "div", attrs: { class: "se-module se-module-text" } },
+          { tag: "div", attrs: { class: "se-component-content" } },
+          { tag: "div", attrs: { class: "se-component se-text se-documentTitle se-l-default", "data-a11y-title": "제목" } },
+        ],
+        rect: [764, 380, 800, 24],
+        text: "제목 자리 문단(본문으로 고르면 안 됨)",
+      })
+    );
+  }
   els.push(
     el("p", {
       attrs: { class: "se-text-paragraph se-text-paragraph-align-left" },
@@ -485,6 +504,17 @@ class MockLocator {
     return this.page.locator(sub);
   }
   async evaluate(fn, arg) {
+    // el.closest(sel) 판정 — MockPage.evaluate 로 넘기면 null → false 가 되어
+    //  [data-a11y-title] 같은 부모 속성 제외가 실제로는 한 번도 동작하지 않았다(실제 SE ONE data-a11y-title="본문" 회귀를 놓친 원인).
+    if (/closest/.test(String(fn))) {
+      const e = this._els[0];
+      if (!e) return false;
+      const groups = splitTop(String(arg || ""), ",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const chain = [e, ...(e.parents || [])];
+      return chain.some((n) => groups.some((g) => matchOne(n, g)));
+    }
     return this.page.evaluate(fn, arg);
   }
 }
@@ -609,6 +639,7 @@ class MockPage {
       return true;
     }
     if (/closest/.test(src)) {
+      // Locator.evaluate 가 MockLocator.evaluate 에서 요소·parents 로 먼저 판정한다(여기는 page 단위 호출 폴백).
       return false;
     }
     if (/innerText/.test(src)) {
