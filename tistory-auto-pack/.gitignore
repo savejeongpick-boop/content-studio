@@ -1,0 +1,8 @@
+node_modules
+logs/
+state.json
+session-cookies.json
+queue.json.bak
+*.bak
+*.tmp
+*.tmp-*

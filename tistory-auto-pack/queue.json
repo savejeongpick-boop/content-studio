@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "blogHost": "dodoapple0331.tistory.com",
+  "blogName": "세픽기획",
+  "timezone": "Asia/Seoul",
+  "defaults": {
+    "minGapHours": 4.5,
+    "minGapHardMinHours": 4,
+    "dailyLimit": 2,
+    "maxTags": 10,
+    "minCharsNoSpace": 2000,
+    "categoryFallbacks": [
+      "짠테크·가계부",
+      "생활비·고지서",
+      "세금·연말정산",
+      "보험",
+      "직장인 제도"
+    ],
+    "keepDefaultIfCategoryMissing": true
+  },
+  "generatedAt": "2026-12-24T08:20:00+09:00",
+  "note": "티스토리(dodoapple0331.tistory.com) 전용 자동 발행 큐. Windows Task Scheduler 'TistoryAutoPublish' 가 매일 09:30·14:30 두 번 실행한다. publishAfter(KST) 이후이고 마지막 발행 후 minGapHours(4.5h, 하한 4h) 경과 + 오늘(KST) dailyLimit(2편) 미달일 때 미발행 글 중 가장 이른 1편만 발행한다. --publish-now 는 publishAfter/간격을 건너뛰고 바로 발행하지만 '오늘 이미 dailyLimit 편 발행' 중복 방지 가드는 유지한다. 카테고리는 요청값이 블로그에 없으면 categoryFallbacks 순서로 자동 대체하고, 그것도 없으면 기본 카테고리를 유지한다(멈추지 않음).",
+  "posts": [
+    {
+      "id": "a1-20261224-npay-cake",
+      "title": "뚜레쥬르 3만 원 이상 사면 1.5만 원 적립? 2026 크리스마스 Npay 케이크 5곳 결제 조건 총정리",
+      "category": "짠테크·가계부",
+      "tags": [
+        "뚜레쥬르네이버페이",
+        "Npay케이크할인",
+        "크리스마스케이크할인",
+        "파리바게뜨Npay",
+        "배스킨라빈스할인",
+        "한스케익적립",
+        "파리크라상XMAS",
+        "네이버페이삼성페이",
+        "2026크리스마스케이크",
+        "세픽기획"
+      ],
+      "publishAfter": "2026-12-24T09:30:00+09:00",
+      "minGapHours": 4.5,
+      "dir": "posts\\a1-20261224-npay-cake",
+      "postFile": "post.json",
+      "sourceMd": "downloads/daily-blog-20261224/a1-tistory-npay-cake.md",
+      "expected": {
+        "charsNoSpace": 2495,
+        "tables": 1,
+        "faq": 3,
+        "h2": 8,
+        "h3": 3
+      }
+    },
+    {
+      "id": "b1-20261224-stock-deemed-dividend",
+      "title": "주식매수청구권도 2027년부터 배당소득세 내나요? 개정 소득세법(양도세 22%→의제배당 15.4%)과 건보료·ISA 주의점",
+      "category": "세금·연말정산",
+      "tags": [
+        "주식매수청구권",
+        "의제배당",
+        "배당소득세",
+        "개정소득세법",
+        "금융소득종합과세",
+        "건강보험료피부양자",
+        "ISA가입제한",
+        "주식양도소득세",
+        "2027세법개정",
+        "세픽기획"
+      ],
+      "publishAfter": "2026-12-24T14:30:00+09:00",
+      "minGapHours": 4.5,
+      "dir": "posts\\b1-20261224-stock-deemed-dividend",
+      "postFile": "post.json",
+      "sourceMd": "downloads/daily-blog-20261224/b1-tistory-stock-deemed-dividend.md",
+      "expected": {
+        "charsNoSpace": 2508,
+        "tables": 1,
+        "faq": 3,
+        "h2": 7,
+        "h3": 3
+      }
+    }
+  ]
+}
