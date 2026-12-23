@@ -16,8 +16,9 @@
 //   node cafe_setup.mjs --retry-unverified   'unverified' 상태 글도 재시도
 //
 // 원칙:
-//   - 카페 개설 화면은 '가능한 범위'에서 입력값만 미리 채운다. 실명확인·약관·캡차·최종 '만들기' 클릭은
-//     눈에 보이는 Chrome 창에서 원영님이 직접 한다(최대 180초 대기하며 개설 완료를 자동 감지).
+//   - 카페 개설 화면(https://cafe.naver.com/ca-fe/home/create)은 '가능한 범위'에서 입력값만 미리 채운다.
+//     실명확인·약관·캡차·최종 '만들기' 클릭은 눈에 보이는 Chrome 창에서 원영님이 직접 한다(최대 180초 대기).
+//     폼을 못 찾으면 exit 7 대신 수동 입력 안내를 띄우고 180초 더 기다린다(방탄 폴백).
 //   - 캡차·본인인증을 우회하거나 자동으로 풀지 않는다.
 //   - 글은 state.json 으로 멱등성 관리(attempting 기록 → posted 면 재실행 시 스킵 → 실패 시 재시도 가능).
 //   - 게시판이 아직 없으면(기본 게시판만 있으면) keepDefaultBoardIfMissing 으로 사용 가능한 게시판에 올리고 로그로 안내.
@@ -102,9 +103,29 @@ const ALIASES = {
   all: "all",
 };
 
+// 2026-12-23 확인: 네이버 카페 PC(web-section SPA)의 카페 만들기 라우트는 `/ca-fe/home/create` 이다.
+// (vue-router 상 `/home` 의 자식 라우트 `create` → `/home/create`). `/ca-fe/create` 는 어떤 라우트도 매칭하지 않아
+// `#app` 이 `<!---->` 빈 화면으로 끝나고 입력 폼도 실명확인 블록도 나타나지 않는다 → code=7 의 원인.
+const CREATE_URL_DEFAULT = "https://cafe.naver.com/ca-fe/home/create";
+const CREATE_URL_CANDIDATES = (() => {
+  const env = String(process.env.CAFE_SETUP_CREATE_URL || "").trim();
+  const list = [
+    env || CREATE_URL_DEFAULT,
+    "https://cafe.naver.com/ca-fe/home/create",
+    "https://cafe.naver.com/ca-fe/create",
+    "https://section.cafe.naver.com/ca-fe/home/create",
+  ];
+  return [...new Set(list.filter(Boolean))];
+})();
+// /ca-fe/create, /ca-fe/home/create, section.cafe.naver.com/ca-fe/home/create ...
+export const CREATE_ROUTE_RE = /\/ca-fe\/(?:home\/)?create(?:[/?#]|$)/i;
+export function isCreateRouteUrl(url) {
+  return CREATE_ROUTE_RE.test(String(url || ""));
+}
+
 const URLS = {
   base: "https://cafe.naver.com",
-  create: process.env.CAFE_SETUP_CREATE_URL || "https://cafe.naver.com/ca-fe/create",
+  create: CREATE_URL_CANDIDATES[0],
   home: "https://cafe.naver.com/ca-fe/home",
   login: "https://nid.naver.com/nidlogin.login",
   naver: "https://www.naver.com",
@@ -826,7 +847,19 @@ async function probeCafeViaHttp(slug) {
 
 // ------------------------------------------------------------------ 개설 보조
 
+// 2026-12-23 실제 배포 JS(SectionCreateCafe.e1846a7b.js)의 렌더 구조 기준 (커밋 전 것과 동일 확인됨):
+//   .CafeCreationContainer > .layer[role=dialog] > .CafeCreateForm
+//   input#cafe-create-N-name (placeholder "카페 이름을 입력해 주세요.")
+//   input#cafe-create-N-url  (placeholder "카페 주소")
+//   p#cafe-create-N-name-message / p#cafe-create-N-url-message (.CafeCreateHelperText)
+//   div.realname > button.realname_button (실명 확인 안내)
+//   button[role=combobox][aria-label="대분류"] / [aria-label="소분류"]
+//   button[role=combobox][aria-labelledby="cafe-create-N-open-type-label"]
+//   li[role=option].option > .option_text (+ .option_description)
+//   button.button.create ("만들기")
 const CREATE_SELECTORS = {
+  container: ".CafeCreationContainer",
+  form: ".CafeCreateForm",
   name: ['input[id$="-name"]', 'input[placeholder*="카페 이름"]', 'input[aria-label*="카페 이름"]'],
   url: ['input[id$="-url"]', 'input[placeholder="카페 주소"]', 'input[placeholder*="카페 주소"]'],
   nameMsg: ['[id$="-name-message"]'],
@@ -837,6 +870,54 @@ const CREATE_SELECTORS = {
   openType: 'button[aria-labelledby$="open-type-label"]',
   options: 'li[role="option"]',
 };
+
+async function isCreateFormVisible(page) {
+  for (const sel of [CREATE_SELECTORS.form, ...CREATE_SELECTORS.name]) {
+    if (await isVisible(page, sel)) return true;
+  }
+  return false;
+}
+
+async function isRealnameVisible(page) {
+  for (const sel of CREATE_SELECTORS.realname) {
+    if (await isVisible(page, sel)) return true;
+  }
+  return false;
+}
+
+// SPA 라우트가 매칭되지 않아 #app 이 빈 껍데기("<!---->")인지 확인. (mock 브라우저는 null 반환 → 검사 생략)
+// /ca-fe/create 에서 실제로 확인된 상태: #app.__vue__.$router.currentRoute.name === null, matched === [], innerHTML === "<!---->"
+async function probeCreatePageState(page) {
+  try {
+    const r = await page.evaluate(() => {
+      const app = document.getElementById("app");
+      const txt = app ? String(app.textContent || "").replace(/\s+/g, "") : "";
+      let hasVue = false;
+      let routeName = null;
+      let routeFull = null;
+      try {
+        const v = app && app.__vue__;
+        if (v && v.$router && v.$router.currentRoute) {
+          hasVue = true;
+          routeName = v.$router.currentRoute.name || null;
+          routeFull = v.$router.currentRoute.fullPath || null;
+        }
+      } catch (e) {}
+      return {
+        hasApp: !!app,
+        appEmpty: !!app && txt.length === 0,
+        appTextLen: txt.length,
+        hasVue,
+        routeName,
+        routeFull,
+        href: String(location.href),
+      };
+    });
+    return r && typeof r === "object" ? r : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 async function selectComboboxOption(page, triggerSelector, wantedLabel, keywords) {
   const trigger = page.locator(triggerSelector).first();
@@ -856,34 +937,55 @@ async function selectComboboxOption(page, triggerSelector, wantedLabel, keywords
   } catch (e) {
     return { ok: false, reason: "click-trigger:" + shortErr(e) };
   }
-  const opts = page.locator(CREATE_SELECTORS.options);
+  let opts = page.locator(CREATE_SELECTORS.options);
   let count = await opts.count().catch(() => 0);
   if (!count) {
-    // 옵션이 다른 프레임/다른 role 일 수 있음
+    // 옵션이 다른 프레임에 렌더될 수 있음 → 실제로 옵션이 있는 프레임의 locator 를 쓴다.
     for (const frame of allFrames(page)) {
-      const c = await frame.locator('[role="option"]').count().catch(() => 0);
+      const loc = frame.locator(CREATE_SELECTORS.options);
+      const c = await loc.count().catch(() => 0);
       if (c > 0) {
+        opts = loc;
         count = c;
         break;
       }
     }
   }
   const texts = await readTexts(opts);
+  // 실제 옵션 li 안에는 .option_text(라벨) 와 .option_description 이 함께 들어 있어 innerText 가
+  // "공개 카페(가입 승인) 매니저 승인 후 가입할 수 있습니다." 처럼 길어진다 → 라벨만 따로 읽어 둔다.
+  let labels = [];
+  try {
+    const labelLoc = opts.locator(".option_text");
+    const ln = await labelLoc.count().catch(() => 0);
+    for (let i = 0; i < ln; i++) {
+      let t = "";
+      try {
+        t = await labelLoc.nth(i).innerText({ timeout: T(1500) });
+      } catch (e) {}
+      labels.push(String(t || "").replace(/\s+/g, " ").trim());
+    }
+  } catch (e) {}
+  const squash = (t) => normText(t).replace(/\s+/g, "");
+  const labelOf = (i) => (labels[i] !== undefined && labels[i] !== "" ? labels[i] : texts[i] || "");
   const findIdx = () => {
     if (wantedLabel) {
-      const exact = texts.findIndex((t) => normText(t) === normText(wantedLabel));
+      const exact = texts.findIndex((t, i) => normText(t) === normText(wantedLabel) || normText(labelOf(i)) === normText(wantedLabel) || squash(labelOf(i)) === squash(wantedLabel));
       if (exact >= 0) return exact;
     }
     if (keywords && keywords.length) {
       for (const k of keywords) {
         const kn = normText(k);
-        const i = texts.findIndex((t) => normText(t).includes(kn));
-        if (i >= 0) return i;
+        const kq = squash(k);
+        for (let i = 0; i < texts.length; i++) {
+          const hay = normText(texts[i]) + " " + normText(labelOf(i));
+          if (hay.includes(kn) || squash(labelOf(i)).includes(kq)) return i;
+        }
       }
     }
     if (wantedLabel) {
       const w = normText(wantedLabel);
-      return texts.findIndex((t) => normText(t).includes(w));
+      return texts.findIndex((t, i) => normText(t).includes(w) || normText(labelOf(i)).includes(w));
     }
     return -1;
   };
@@ -941,13 +1043,16 @@ export async function prefillCreateForm(page, data) {
   result.url = !!urlEl;
   await sleep(T(300));
 
+  const BAD_RE = /이미\s*사용\s*중|사용할\s*수\s*없는|금칙어|글자수가\s*초과|최대\s*\d+자|영문\s*소문자|필수\s*입력/;
   if (result.name) {
+    // 성공 문구("사용 가능한 이름입니다.")는 그 입력칸에 포커스가 있을 때만 렌더된다(실제 JS 확인).
+    // 오류 문구는 항상 렌더된다 → 성공 문구 대기는 짧게, 오류만 확실히 본다.
     const nm = await waitForMessage(
       page,
       CREATE_SELECTORS.nameMsg,
       /사용\s*가능한\s*이름|사용할\s*수\s*있습니다/,
-      /이미\s*사용\s*중|사용할\s*수\s*없는|금칙어|글자수가\s*초과|필수\s*입력/,
-      T(8000)
+      BAD_RE,
+      T(2500)
     );
     result.messages.name = nm;
   }
@@ -956,8 +1061,8 @@ export async function prefillCreateForm(page, data) {
       page,
       CREATE_SELECTORS.urlMsg,
       /사용\s*가능한\s*주소|사용할\s*수\s*있습니다/,
-      /이미\s*사용\s*중|사용할\s*수\s*없는|금칙어|글자수가\s*초과|필수\s*입력/,
-      T(8000)
+      BAD_RE,
+      T(4000)
     );
     result.messages.url = um;
   }
@@ -978,8 +1083,13 @@ export async function prefillCreateForm(page, data) {
   // 카페 타입: 기본값 일반 카페(NORMAL) 유지 (명시 선택은 하지 않는다)
 
   // 카페 공개 설정: '공개(가입 승인)' (Launch pack: 전체 공개 + 가입 승인)
+  // 실제 옵션 li 텍스트는 listLabel '공개 카페(가입 승인)' + 설명이라 '공개(가입 승인)'와 글자가 다르다 → 키워드로 매칭.
   try {
-    const o = await selectComboboxOption(page, CREATE_SELECTORS.openType, data.openTypeLabel, null);
+    const o = await selectComboboxOption(page, CREATE_SELECTORS.openType, data.openTypeLabel, [
+      "가입 승인",
+      "공개 카페(가입 승인)",
+      data.openTypeLabel,
+    ]);
     result.openType = o;
   } catch (e) {
     result.openType = { ok: false, reason: shortErr(e) };
@@ -994,98 +1104,16 @@ function banner(lines) {
   console.log(bar + "\n");
 }
 
-async function runCreateFlow(context, page, cafe, data, state) {
-  info(`[개설 보조] ${cafe.label} → ${URLS.create}`);
-  await ensureLogin(context, page, cafe);
-
-  let resp = null;
-  try {
-    resp = await page.goto(URLS.create, { waitUntil: "domcontentloaded", timeout: T(60000) });
-  } catch (e) {
-    throw new StageError("create", "카페 만들기 화면을 열지 못했습니다: " + shortErr(e), EXIT.ERROR);
-  }
-  await sleep(T(2500));
-
-  if (/nidlogin|nid\.naver\.com/.test(safeUrl(page))) {
-    await ensureLogin(context, page, cafe);
-    await page.goto(URLS.create, { waitUntil: "domcontentloaded", timeout: T(60000) }).catch(() => {});
-    await sleep(T(2500));
-  }
-
-  // 폼 또는 실명확인 안내가 뜰 때까지 대기
-  let realnameNotified = false;
-  const formDeadline = Date.now() + T(30000);
-  let formReady = false;
-  let realnameSeen = false;
-  while (Date.now() < formDeadline) {
-    if (await isVisible(page, CREATE_SELECTORS.name[0])) {
-      formReady = true;
-      break;
-    }
-    if (await isVisible(page, ".realname, .realname_button")) {
-      realnameSeen = true;
-      if (!realnameNotified) {
-        realnameNotified = true;
-        banner([
-          "실명 확인이 필요합니다 (네이버 카페 개설 조건).",
-          "열린 Chrome 창에서 [실명 확인하기] 버튼을 눌러 본인인증을 직접 완료해 주세요.",
-          "완료 후 이 화면으로 돌아오면 자동으로 입력을 이어갑니다. (최대 " + Math.round(CREATE_WAIT_MS / 1000 / SCALE) + "초 대기)",
-        ]);
-      }
-    }
-    await sleep(T(800));
-  }
-
-  if (realnameSeen && !formReady) {
-    // 실명확인 후 돌아오기를 기다린다
-    const d2 = Date.now() + CREATE_WAIT_MS;
-    while (Date.now() < d2) {
-      await sleep(T(1200));
-      if (await isVisible(page, CREATE_SELECTORS.name[0])) {
-        formReady = true;
-        break;
-      }
-    }
-  }
-
-  if (!formReady) {
-    await dumpDiagnostics(page, `create_form_${data.slug}`, { stage: "create-form-not-found", realnameSeen });
-    throw new StageError("create", "카페 만들기 입력 폼을 찾지 못했습니다. 진단 파일을 확인해 주세요.", EXIT.UI_FAILED);
-  }
-
-  await sleep(T(500));
-  const prefill = await prefillCreateForm(page, data);
-  info(
-    `[개설 보조] 자동 입력: 이름=${prefill.name ? "OK" : "미입력"} 주소=${prefill.url ? "OK" : "미입력"} ` +
-      `대분류=${prefill.themeParent && prefill.themeParent.ok ? "OK" : "미입력"} 소분류=${prefill.themeChild && prefill.themeChild.ok ? "OK" : "미입력"} ` +
-      `공개설정=${prefill.openType && prefill.openType.ok ? "OK" : "미입력"}`
-  );
-
-  const badName = prefill.messages.name && prefill.messages.name.status === "bad";
-  const badUrl = prefill.messages.url && prefill.messages.url.status === "bad";
-  if (badName || badUrl) {
-    await dumpDiagnostics(page, `create_badvalue_${data.slug}`, { stage: "create-badvalue", prefill });
-    throw new StageError(
-      "create",
-      "카페 이름/주소가 사용할 수 없는 값으로 나왔습니다: " + (badName ? "이름=" + prefill.messages.name.text + " " : "") + (badUrl ? "주소=" + prefill.messages.url.text : ""),
-      EXIT.ERROR
-    );
-  }
-
-  banner([
-    `[${data.name}] 입력값을 채웠습니다. 아래를 확인한 뒤 직접 [만들기]를 눌러 주세요.`,
-    ` - 카페 주소: cafe.naver.com/${data.slug}  (한 번 정하면 바꿀 수 없으니 꼭 확인!)`,
-    " - 약관 동의·캡차·본인확인이 나오면 창에서 직접 처리해 주세요.",
-    " - 개설이 완료되면 자동으로 감지해 초기 글 등록으로 넘어갑니다. (최대 " + Math.round(CREATE_WAIT_MS / 1000 / SCALE) + "초 대기)",
-  ]);
-
-  // 개설 완료 대기: 원래 탭의 URL 이 카페 주소로 바뀌거나(코드상 window.location.replace),
-  // 카페가 실제로 열리는지로 판단한다.
+async function waitForCreateComplete(page, data, opts = {}) {
+  // 개설 완료 대기: 탭 URL이 카페 주소로 바뀌거나(사이트 코드상 window.location.replace("https://cafe.naver.com/"+url)),
+  // 공개 주소가 실제로 열리는지로 판단한다.
   const deadline = Date.now() + CREATE_WAIT_MS;
   let created = false;
   let lastProbe = null;
   let lastHttpProbe = 0;
   let httpCreated = null;
+  let backToCreateAttempts = 0;
+  let lastFormFill = 0;
   while (Date.now() < deadline) {
     await sleep(T(1500));
     if (Date.now() - lastHttpProbe > T(8000)) {
@@ -1098,38 +1126,199 @@ async function runCreateFlow(context, page, cafe, data, state) {
       }
     }
     const u = safeUrl(page);
-    const leftCreate = !/\/ca-fe\/create/.test(u);
-    if (leftCreate && /cafe\.naver\.com/.test(u)) {
+    if (!isCreateRouteUrl(u) && /cafe\.naver\.com/.test(u)) {
       lastProbe = await probeCafeOnPage(page, data.slug);
-      if (lastProbe.exists) {
+      if (lastProbe && lastProbe.exists) {
         created = true;
         break;
       }
-      // 개설 페이지로 돌아왔으면 계속 대기
-      try {
-        await page.goto(URLS.create, { waitUntil: "domcontentloaded", timeout: T(30000) });
-        await sleep(T(1200));
-        // 실명확인/입력 유실 대비: 다시 한 번만 채워준다
-        if (await isVisible(page, CREATE_SELECTORS.name[0])) {
-          await prefillCreateForm(page, data);
-        }
-      } catch (e) {}
+      // 개설 화면으로 복귀(최대 2회). 폼이 보이면 다시 채워준다.
+      if (backToCreateAttempts < 2) {
+        backToCreateAttempts++;
+        try {
+          await page.goto(URLS.create, { waitUntil: "domcontentloaded", timeout: T(30000) });
+          await sleep(T(1200));
+          if (opts.onPrefill && (await isCreateFormVisible(page))) {
+            await opts.onPrefill("return");
+            lastFormFill = Date.now();
+          }
+        } catch (e) {}
+      }
+    } else if (isCreateRouteUrl(u) && opts.manualMode) {
+      // 수동 안내 모드: 사용자가 주소를 직접 열었거나 입력 중이면 한 번만 자동으로 채워준다.
+      if (opts.onPrefill && Date.now() - lastFormFill > T(15000) && (await isCreateFormVisible(page))) {
+        await opts.onPrefill("manual");
+        lastFormFill = Date.now();
+      }
     }
   }
-
   if (!created) {
     // 마지막으로 한 번 더 확인
     lastProbe = await probeCafeOnPage(page, data.slug).catch(() => null);
     if (lastProbe && lastProbe.exists) created = true;
   }
-  if (!created) {
-    await dumpDiagnostics(page, `create_timeout_${data.slug}`, { stage: "create-timeout", prefill, lastProbe });
+  return { created, lastProbe, httpCreated };
+}
+
+async function runCreateFlow(context, page, cafe, data, state) {
+  info(`[개설 보조] ${cafe.label} → ${URLS.create}`);
+  await ensureLogin(context, page, cafe);
+
+  const waitSec = Math.round(CREATE_WAIT_MS / 1000 / SCALE);
+  let formReady = false;
+  let realnameSeen = false;
+  let realnameNotified = false;
+  let openedUrl = "";
+  const tried = [];
+  const blankRoutes = [];
+
+  // 후보 주소를 차례로 시도한다. 1순위: https://cafe.naver.com/ca-fe/home/create (2026-12-23 실제 라우트)
+  for (let ci = 0; ci < CREATE_URL_CANDIDATES.length && !formReady; ci++) {
+    const target = CREATE_URL_CANDIDATES[ci];
+    openedUrl = target;
+    tried.push(target);
+    info(`[개설 보조] 카페 만들기 화면 열기 (${ci + 1}/${CREATE_URL_CANDIDATES.length}): ${target}`);
+    try {
+      await page.goto(target, { waitUntil: "domcontentloaded", timeout: T(60000) });
+    } catch (e) {
+      warn("[개설 보조] 화면 열기 실패: " + shortErr(e));
+      continue;
+    }
+    await sleep(T(2500));
+
+    if (/nidlogin|nid\.naver\.com/.test(safeUrl(page))) {
+      await ensureLogin(context, page, cafe);
+      await page.goto(target, { waitUntil: "domcontentloaded", timeout: T(60000) }).catch(() => {});
+      await sleep(T(2500));
+    }
+
+    const startedAt = Date.now();
+    const deadline = startedAt + T(30000);
+    let blankStreak = 0;
+    while (Date.now() < deadline) {
+      if (await isCreateFormVisible(page)) {
+        formReady = true;
+        break;
+      }
+      if (!realnameSeen && (await isRealnameVisible(page))) {
+        realnameSeen = true;
+        if (!realnameNotified) {
+          realnameNotified = true;
+          banner([
+            "실명 확인이 필요합니다 (네이버 카페 개설 조건).",
+            "열린 Chrome 창에서 [실명 확인하기] 버튼을 눌러 본인인증을 직접 완료해 주세요.",
+            "완료 후 이 화면으로 돌아오면 자동으로 입력을 이어갑니다. (최대 " + waitSec + "초 대기)",
+          ]);
+        }
+      }
+      // SPA 라우트 미매칭(빈 화면)은 30초를 버리지 않고 일찍 다음 후보 주소로 넘어간다.
+      // Vue 라우터가 매칭된 라우트가 없다고 말해 줄 때(routeName === null)만 확실한 빈 화면으로 본다.
+      if (!realnameSeen && Date.now() - startedAt > T(5000)) {
+        const ps = await probeCreatePageState(page);
+        const definitelyBlank = !!ps && ps.appEmpty && (ps.hasVue ? ps.routeName === null : Date.now() - startedAt > T(12000));
+        if (definitelyBlank) {
+          blankStreak++;
+          if (blankStreak >= 2) {
+            warn(`[개설 보조] ${target} → 빈 화면(SPA 라우트 미매칭)입니다. 다음 후보 주소로 넘어갑니다.`);
+            blankRoutes.push(target);
+            break;
+          }
+        } else {
+          blankStreak = 0;
+        }
+      }
+      await sleep(T(800));
+    }
+  }
+
+  let prefill = null;
+  let manualMode = false;
+
+  if (formReady) {
+    await sleep(T(500));
+    prefill = await prefillCreateForm(page, data);
+    info(
+      `[개설 보조] 자동 입력: 이름=${prefill.name ? "OK" : "미입력"} 주소=${prefill.url ? "OK" : "미입력"} ` +
+        `대분류=${prefill.themeParent && prefill.themeParent.ok ? "OK" : "미입력"} 소분류=${prefill.themeChild && prefill.themeChild.ok ? "OK" : "미입력"} ` +
+        `공개설정=${prefill.openType && prefill.openType.ok ? "OK" : "미입력"}`
+    );
+
+    const badName = prefill.messages.name && prefill.messages.name.status === "bad";
+    const badUrl = prefill.messages.url && prefill.messages.url.status === "bad";
+    if (badName || badUrl) {
+      await dumpDiagnostics(page, `create_badvalue_${data.slug}`, { stage: "create-badvalue", prefill });
+      throw new StageError(
+        "create",
+        "카페 이름/주소가 사용할 수 없는 값으로 나왔습니다: " + (badName ? "이름=" + prefill.messages.name.text + " " : "") + (badUrl ? "주소=" + prefill.messages.url.text : ""),
+        EXIT.ERROR
+      );
+    }
+
+    banner([
+      `[${data.name}] 입력값을 채웠습니다. 아래를 확인한 뒤 직접 [만들기]를 눌러 주세요.`,
+      ` - 카페 주소: cafe.naver.com/${data.slug}  (한 번 정하면 바꿀 수 없으니 꼭 확인!)`,
+      " - 약관 동의·캡차·본인확인이 나오면 창에서 직접 처리해 주세요.",
+      " - 개설이 완료되면 자동으로 감지해 초기 글 등록으로 넘어갑니다. (최대 " + waitSec + "초 대기)",
+    ]);
+  } else {
+    // 방탄 폴백: 폼 자동 탐색이 실패해도 바로 exit 7 로 죽지 않고, 수동 개설 안내 후 계속 기다린다.
+    manualMode = true;
+    if (!isCreateRouteUrl(safeUrl(page))) {
+      try {
+        await page.goto(URLS.create, { waitUntil: "domcontentloaded", timeout: T(60000) });
+        await sleep(T(2500));
+      } catch (e) {}
+    }
+    banner([
+      "카페 만들기 입력 폼을 자동으로 찾지 못했습니다. (" + (blankRoutes.length ? "빈 화면 주소: " + blankRoutes.join(", ") : "폼 미발견") + ")",
+      "열린 Chrome 창에서 카페 이름·주소만 직접 입력해 [만들기]를 눌러 주세요.",
+      ` 1) 주소창이 ${URLS.create} 인지 확인해 주세요. 아니라면 그 주소를 직접 열어 주세요.`,
+      ` 2) 카페 이름: ${data.name}`,
+      ` 3) 카페 주소: ${data.slug}  (cafe.naver.com/${data.slug} — 한 번 정하면 바꿀 수 없으니 꼭 확인!)`,
+      ` 4) 카페 주제: ${(data.theme && data.theme.parentKeywords && data.theme.parentKeywords[0]) || "-"} → ${(data.theme && data.theme.childKeywords && data.theme.childKeywords[0]) || "-"} / 공개 설정: ${data.openTypeLabel}`,
+      " 5) 실명확인·약관·캡차가 나오면 창에서 직접 처리하고 [만들기]를 눌러 주세요.",
+      " 6) 입력 화면이 보이면 이름·주소 등은 스크립트가 다시 자동으로 채워 드립니다.",
+      "개설이 완료되면 자동으로 감지해 초기 글 5편 등록으로 넘어갑니다. (최대 " + waitSec + "초 대기)",
+    ]);
+  }
+
+  const onPrefill = async (why) => {
+    try {
+      const p2 = await prefillCreateForm(page, data);
+      if (!prefill) prefill = p2;
+      info(
+        `[개설 보조] 입력값 다시 채움(${why}): 이름=${p2.name ? "OK" : "미입력"} 주소=${p2.url ? "OK" : "미입력"} ` +
+          `대분류=${p2.themeParent && p2.themeParent.ok ? "OK" : "미입력"} 소분류=${p2.themeChild && p2.themeChild.ok ? "OK" : "미입력"} ` +
+          `공개설정=${p2.openType && p2.openType.ok ? "OK" : "미입력"}`
+      );
+    } catch (e) {}
+  };
+
+  const res = await waitForCreateComplete(page, data, { manualMode, onPrefill });
+
+  if (!res.created) {
+    const label = manualMode ? `create_manual_timeout_${data.slug}` : `create_timeout_${data.slug}`;
+    await dumpDiagnostics(page, label, {
+      stage: manualMode ? "create-manual-timeout" : "create-timeout",
+      triedUrls: tried,
+      blankRoutes,
+      manualMode,
+      openedUrl,
+      prefill,
+      lastProbe: res.lastProbe,
+    });
     throw new StageError(
       "create",
-      "카페 개설이 확인되지 않았습니다(시간 초과). 열린 창에서 개설을 마쳤는지 확인한 뒤 다시 실행해 주세요. (이미 개설됐다면 재실행 시 자동으로 글 등록 단계로 넘어갑니다.)",
+      (manualMode
+        ? "카페 만들기 화면을 자동으로 열지 못해 수동 개설 안내 후 " + waitSec + "초 기다렸지만 개설이 확인되지 않았습니다. 열린 창에서 안내대로 개설을 마친 뒤 다시 실행해 주세요."
+        : "카페 개설이 확인되지 않았습니다(시간 초과). 열린 창에서 개설을 마쳤는지 확인한 뒤 다시 실행해 주세요.") +
+        " (이미 개설됐다면 재실행 시 자동으로 글 등록 단계로 넘어갑니다.)",
       EXIT.CREATE_UNCONFIRMED
     );
   }
+
+  let lastProbe = res.lastProbe;
+  const httpCreated = res.httpCreated;
   if (!lastProbe || !lastProbe.exists) {
     lastProbe = { exists: true, cafeId: httpCreated && httpCreated.cafeId ? httpCreated.cafeId : null, via: httpCreated ? "http" : "tab" };
   }
@@ -1804,6 +1993,15 @@ export function runSelftest() {
   const tMenus = extractMenusFromHtml('<a href="/ArticleList.nhn?search.clubid=1&search.menuid=96"> 자유게시판 </a>');
   if (tMenus.length !== 1 || tMenus[0].menuId !== "96" || tMenus[0].text !== "자유게시판") fail(errors, "extractMenusFromHtml 테스트 실패");
   if (extractCafeIdFromText("https://cafe.naver.com/f-e/cafes/12345678") !== "12345678") fail(errors, "extractCafeIdFromText 테스트 실패");
+
+  // 카페 만들기 라우트 검사 (2026-12-23 실제 라우트 = /ca-fe/home/create — /ca-fe/create 는 빈 화면)
+  if (!process.env.CAFE_SETUP_CREATE_URL && URLS.create !== "https://cafe.naver.com/ca-fe/home/create") fail(errors, `카페 만들기 URL 기본값 오류: ${URLS.create}`);
+  if (!CREATE_URL_CANDIDATES.length || CREATE_URL_CANDIDATES[0] !== URLS.create) fail(errors, "CREATE_URL_CANDIDATES 1순위가 URLS.create 가 아님");
+  if (!isCreateRouteUrl("https://cafe.naver.com/ca-fe/home/create")) fail(errors, "isCreateRouteUrl(/ca-fe/home/create) 실패");
+  if (!isCreateRouteUrl("https://cafe.naver.com/ca-fe/home/create?x=1")) fail(errors, "isCreateRouteUrl(query) 실패");
+  if (!isCreateRouteUrl("https://section.cafe.naver.com/ca-fe/create")) fail(errors, "isCreateRouteUrl(section /ca-fe/create) 실패");
+  if (isCreateRouteUrl("https://cafe.naver.com/ca-fe/home")) fail(errors, "isCreateRouteUrl(/ca-fe/home) 오탐");
+  if (isCreateRouteUrl("https://cafe.naver.com/moneysidejob_note")) fail(errors, "isCreateRouteUrl(카페 주소) 오탐");
 
   if (errors.length) {
     console.error("SELFTEST FAILED:");

@@ -57,16 +57,20 @@ naver-cafe-setup-pack/
 ### 3-1. 단계 1 — 카페 존재 확인 & 개설 보조 (멱등)
 
 1. `https://cafe.naver.com/{slug}` 접속 → HTTP 404/“존재하지 않는 카페” 문구면 **미개설**, `cafeId`·f-e/cafes 경로가 보이면 **이미 개설**로 판정하고 개설을 건너뜁니다.
-2. 미개설이면 `https://cafe.naver.com/ca-fe/create`(네이버 현행 카페 만들기 화면)로 이동해 **가능한 범위에서 자동 입력**:
+2. 미개설이면 `https://cafe.naver.com/ca-fe/home/create`(네이버 PC 카페 만들기 실제 라우트 — 2026-12-23 JS 번들로 확인)로 이동해 **가능한 범위에서 자동 입력**:
    - 카페 이름(정본 값) · 카페 주소(slug) — 입력 후 “사용 가능한 이름/주소입니다.” 확인
    - 카페 주제(대분류 → 소분류) — 경제·금융 → 재테크 / 생활·건강 → 금융·보험
-   - 카페 공개 설정 — **공개(가입 승인)** (런칭팩의 가입 질문·승인·등업 운영에 맞춤)
+   - 카페 공개 설정 — **공개(가입 승인)** (실제 옵션 라벨은 ‘공개 카페(가입 승인)’라 키워드로 매칭)
    - 카페 타입 — 기본값 **일반 카페** 유지
+   - 후보 주소(`/ca-fe/home/create` → `/ca-fe/create` → `section.cafe.naver.com/ca-fe/home/create`)를 차례로 시도하고, `#app`이 빈 화면(SPA 라우트 미매칭)이면 30초를 기다리지 않고 다음 후보로 넘어갑니다.
 3. 아래는 스크립트가 하지 않고 **눈에 보이는 Chrome 창에서 원영님이 직접** 합니다(최대 180초 대기하며 개설 완료를 자동 감지):
    - 실명 확인(본인인증) — 안내가 뜨면 `[실명 확인하기]` 직접 클릭
    - 약관 동의·캡차·최종 **[만들기]** 버튼 클릭
    - 캡차 자동 풀이·본인인증 우회는 절대 하지 않습니다.
-4. 개설 완료를 감지하면(원래 탭 URL 변경 또는 공개 주소 HTTP 확인) `state.json`에 `created=true` 기록 후 바로 글 등록 단계로 넘어갑니다.
+4. **방탄 폴백(2026-12-23 추가)**: 폼을 자동으로 찾지 못해도 바로 `exit 7`로 죽지 않습니다. 열린 창에서 카페 이름(`data.name`)·주소(`data.slug`)를 직접 입력해 [만들기]를 누르라는 안내를 띄우고 최대 180초 더 기다립니다. 입력 화면이 보이면 이름·주소 등은 그때 다시 자동으로 채워 드립니다. 개설이 확인되면 그대로 글 등록으로 이어지고, 끝내 확인되지 않을 때만 `exit 5`(개설 미확인)로 끝납니다.
+5. 개설 완료를 감지하면(원래 탭 URL 변경 또는 공개 주소 HTTP 확인) `state.json`에 `created=true` 기록 후 바로 글 등록 단계로 넘어갑니다.
+
+> 2026-12-23 이전 버전의 `code=7` 원인: `https://cafe.naver.com/ca-fe/create` 는 라우트가 매칭되지 않는 주소여서 `#app`이 `<!---->` 빈 화면으로 끝났습니다(입력 폼도 실명확인 블록도 없음). 실제 라우트는 `/ca-fe/home/create` 입니다.
 
 > 참고: 네이버 카페 만들기 화면에는 ‘한 줄 소개·상세 소개·검색어·가입 질문’ 입력란이 없습니다(개설 후 카페 관리에서 설정). 이 값들은 JSON에 정리해 두었고, 마지막에 수동 설정 안내로 출력됩니다.
 
@@ -132,13 +136,14 @@ naver-cafe-setup-pack/
 
 - `node --check cafe_setup.mjs` · `tools/build_data.mjs` · `tools/mock_browser.mjs` · `tools/mock_test.mjs` 통과
 - `node cafe_setup.mjs --selftest` → `SELFTEST OK: cafes=2 posts=10 (5+5) banned(savejeong seed+welcome)=0 sourceBlocks=2~3lines`
-- `node tools/mock_test.mjs` → `MOCK TEST OK (A~G 전체 통과)`
+- `node tools/mock_test.mjs` → `MOCK TEST OK (A~H 전체 통과)`
   - A. existing → 5편 등록 → 재실행 시 전부 skip
-  - B. not exists → 개설 폼 자동 입력(이름/주소/대분류/소분류/공개설정) → 개설 감지 → 5편 등록 → 재실행 skip
+  - B. not exists → 개설 폼 자동 입력(이름/주소/대분류/소분류/공개설정) → 개설 감지 → 5편 등록 → 재실행 skip (`/ca-fe/home/create` 이동 확인)
   - C. `--seed-only` + 미개설 → 개설·게시 없이 exit 1
   - D. 캡차 → exit 6 · `state=failed(CAPTCHA)` · `err_*.png`/`diag_*.json` 생성
   - E. savejeong existing → 5편 등록
   - G. 기본 게시판만 있을 때 `BOARD_FALLBACK`으로 등록 + 수동 안내 출력
+  - H. 폼 미발견(manualform) → exit 7이 아니라 수동 개설 안내 배너 → 개설 감지 → 5편 등록
   - F. `--selftest` / `--plan` 정상
 
 > 실제 네이버 대상 실행은 이 환경에서 하지 않았습니다(PC 전용 원칙). 실제 첫 실행은 열린 창에서 실명확인/만들기 버튼을 직접 눌러 주세요.

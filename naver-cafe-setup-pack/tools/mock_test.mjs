@@ -6,6 +6,7 @@
 //   C. seed-only : 카페 없음 + --seed-only → 개설하지 않고 오류 종료
 //   D. captcha   : 글쓰기 화면 캡차 → exit 6 + state failed(CAPTCHA) + 진단 파일
 //   E. savejeong : 두 번째 카페(existing) 흐름 확인
+//   H. manualform : 카페 만들기 폼 미발견 → exit 7 대신 수동 개설 안내 → 개설 감지 → 5편 등록
 //
 // 사용: node tools/mock_test.mjs
 
@@ -114,12 +115,13 @@ function dataOf(slug) {
   results.push("[B] not exists → create prefill → seed");
   assert(r1.status === 0, `exit 0 (got ${r1.status}) ${r1.status !== 0 ? r1.stdout.slice(-600) + r1.stderr.slice(-400) : ""}`);
   const fills = r1.events.filter((e) => e.type === "fill");
+  assert(r1.events.some((e) => e.type === "goto" && e.url === "https://cafe.naver.com/ca-fe/home/create"), "카페 만들기 실제 라우트 /ca-fe/home/create 로 이동");
   assert(fills.some((f) => f.field === "name" && f.value === data.name), "카페 이름 자동 입력");
   assert(fills.some((f) => f.field === "url" && f.value === "moneysidejob_note"), "카페 주소(slug) 자동 입력");
   const opts = r1.events.filter((e) => e.type === "option");
   assert(opts.some((o) => o.select === "parent" && o.value.includes("경제")), "대분류 선택(경제·금융)");
   assert(opts.some((o) => o.select === "child" && o.value === "재테크"), "소분류 선택(재테크)");
-  assert(opts.some((o) => o.select === "openType" && o.value === "공개(가입 승인)"), "공개 설정 '공개(가입 승인)'");
+  assert(opts.some((o) => o.select === "openType" && o.value.includes("가입 승인")), "공개 설정 '공개(가입 승인)' (실제 li 라벨 '공개 카페(가입 승인)')");
   assert(r1.events.some((e) => e.type === "human-create-complete"), "개설 완료 감지 후 자동 진행");
   const pubs = r1.events.filter((e) => e.type === "publish");
   assert(pubs.length === 5, `개설 후 글 5편 등록 (got ${pubs.length})`);
@@ -141,7 +143,7 @@ function dataOf(slug) {
   assert(r.status === 1, `exit 1 (got ${r.status})`);
   assert(countEvents(r.events, "fill") === 0, "개설 폼 자동 입력 없음");
   assert(countEvents(r.events, "publish") === 0, "게시 시도 없음");
-  assert(!r.events.some((e) => e.type === "goto" && /ca-fe\/create/.test(e.url)), "개설 화면 진입 없음");
+  assert(!r.events.some((e) => e.type === "goto" && /ca-fe\/(home\/)?create/.test(e.url)), "개설 화면 진입 없음");
 }
 
 // ---------------- D. captcha → exit 6 + diagnostics
@@ -209,6 +211,22 @@ function dataOf(slug) {
   assert(/임시 등록된 글/.test(r.stdout), "수동 안내(기본 게시판 임시 등록) 출력");
 }
 
+// ---------------- H. manualform: 폼 미발견 → exit 7 로 죽지 않고 수동 안내 폴백 → 개설 감지 → 글 5편
+{
+  const home = freshHome("H");
+  const r = runCase("H", { scenario: "manualform", args: ["--cafe", "myungli"], home });
+  results.push("[H] 폼 미발견 → 수동 개설 안내 폴백(방탄) → 개설 감지 → seed");
+  assert(r.status === 0, `exit 7 이 아니라 exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-500) + r.stderr.slice(-300) : ""}`);
+  assert(/입력 폼을 자동으로 찾지 못했습니다/.test(r.stdout), "수동 개설 안내 배너 출력");
+  assert(/카페 이름: /.test(r.stdout) && /카페 주소: moneysidejob_note/.test(r.stdout), "카페 이름·주소 수동 입력 안내 출력");
+  assert(/ca-fe\/home\/create/.test(r.stdout), "직접 열 주소 안내(/ca-fe/home/create)");
+  const pubs = r.events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5, `수동 개설 감지 후 글 5편 등록 (got ${pubs.length})`);
+  const st = r.state && r.state.cafes && r.state.cafes.moneysidejob_note;
+  assert(st && st.created === true, "state.created=true");
+  assert(r.events.some((e) => e.type === "human-create-complete"), "개설 완료 감지 이벤트");
+}
+
 // ---------------- F. selftest / plan
 {
   const r = spawnSync(process.execPath, [SCRIPT, "--selftest"], { encoding: "utf8", timeout: 30000 });
@@ -225,5 +243,5 @@ function dataOf(slug) {
 
 console.log(results.join("\n"));
 console.log("");
-console.log(failures === 0 ? "MOCK TEST OK (A~G 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+console.log(failures === 0 ? "MOCK TEST OK (A~H 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
 process.exit(failures === 0 ? 0 : 1);

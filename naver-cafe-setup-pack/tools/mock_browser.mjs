@@ -6,6 +6,7 @@
 //   existing  — 카페가 이미 존재 → 바로 초기 글 등록(재실행 시 전부 skip)
 //   notexists — 카페 없음 → 개설 폼 자동 입력 확인 → (mock 사람이 만들기 완료) → 초기 글 등록
 //   captcha   — 글쓰기 화면에 캡차 문구 → 즉시 exit 6
+//   manualform — 카페 만들기 화면에 폼이 안 떠도 exit 7로 죽지 않고 수동 안내 후 개설 감지 → 글 5편
 
 import fs from "node:fs";
 import path from "node:path";
@@ -29,7 +30,7 @@ const BOARDS =
     : (data && data.boards) || [{ name: "자유게시판" }];
 
 const CAFE_ID = "555000111";
-const CREATE_URL = "https://cafe.naver.com/ca-fe/create";
+const CREATE_URL = "https://cafe.naver.com/ca-fe/home/create";
 const WRITE_RE = /https:\/\/cafe\.naver\.com\/ca-fe\/cafes\/(\d+)\/menus\/(\d+)\/articles\/write/;
 
 function emit(ev) {
@@ -41,7 +42,7 @@ function emit(ev) {
 
 const sim = {
   scenario: SCENARIO,
-  exists: SCENARIO !== "notexists",
+  exists: SCENARIO !== "notexists" && SCENARIO !== "manualform",
   mode: "blank", // blank | cafe | create | write | article
   articleId: 7000,
   creationPolls: 0,
@@ -91,13 +92,22 @@ function optionElements() {
     if (sim.parentTheme === "경제·금융") texts = ["재테크", "부동산", "주식"];
     else if (sim.parentTheme === "생활·건강") texts = ["금융·보험", "건강", "취미"];
     else texts = ["기타"];
-  } else if (sim.openSelect === "openType") texts = ["공개(바로 가입)", "공개(가입 승인)", "비공개(초대 승인)"];
+  } else if (sim.openSelect === "openType") {
+    // 실제 사이트 DOM: li[role=option] 안에 .option_text(라벨) + .option_description 이 들어 있어 innerText 가 길다.
+    return [
+      ["공개 카페(바로 가입)", "누구나 바로 가입할 수 있습니다."],
+      ["공개 카페(가입 승인)", "매니저 승인 후 가입할 수 있습니다."],
+      ["비공개 카페(초대 승인)", "초대를 통해 가입할 수 있습니다."],
+    ].map(([label, desc]) => el("li", { attrs: { role: "option" }, text: `${label} ${desc}`, visible: true, optionText: label }));
+  }
   return texts.map((t) => el("li", { attrs: { role: "option" }, text: t, visible: true, optionText: t }));
 }
 
 function dom() {
   if (sim.mode === "cafe") return menuElements();
   if (sim.mode === "create") {
+    // manualform: 폼 자동 탐색 실패(수동 개설 안내 폴백) 시나리오 — 화면에 아무 입력칸도 없음
+    if (SCENARIO === "manualform") return [];
     const els = [
       el("input", { attrs: { id: "cafe-create-1-name", placeholder: "카페 이름을 입력해 주세요." }, name: true }),
       el("input", { attrs: { id: "cafe-create-1-url", placeholder: "카페 주소" }, url: true }),
@@ -335,9 +345,9 @@ class MockPage {
     return [this];
   }
   url() {
-    if (sim.mode === "create" && sim.prefillDone) {
+    if (sim.mode === "create" && (sim.prefillDone || SCENARIO === "manualform")) {
       sim.creationPolls++;
-      if (sim.creationPolls >= 2) {
+      if (sim.creationPolls >= (SCENARIO === "manualform" ? 8 : 2)) {
         // 사람이 만들기를 완료했다고 가정
         sim.exists = true;
         sim.mode = "cafe";
@@ -356,7 +366,7 @@ class MockPage {
   async goto(url) {
     this._currentUrl = String(url);
     emit({ type: "goto", url: String(url) });
-    if (/\/ca-fe\/create/.test(url)) {
+    if (/\/ca-fe\/(home\/)?create/.test(url)) {
       sim.mode = "create";
       sim.openSelect = null;
       return { status: () => 200 };
