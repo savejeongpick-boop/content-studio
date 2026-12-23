@@ -37,12 +37,21 @@
 //     Y5 realgate 재실행 → skip, 업로드/저장 0
 //     Y6 realicon    : 아이콘 — 저장 버튼은 '수정하기', 함정 '등록'(검색어) 은 클릭하지 않음 → 저장·재조회 검증 OK
 //     Y7 realicon 재실행 → skip
+//     Y8 realiconintro : 소개 필수 검증 알림이 뜨면 카페 데이터 소개로 채우고 재저장 (2차: 저장 전 미리 채움)
+//   Z. 2차 실측 진단 회귀 (2026-12-23T11:25~11:27Z diag_round2)
+//     Z1 titleopaque        : 타이틀 img src 깨짐(undefined) + 카페 메인에 우리 파일명 → skip(OK), 교체 0
+//     Z2 titleopaquenoimg   : 카페 메인엔 우리 파일명 없음 + state 시도 기록(stage=title-apply, 같은 sha) + '등록한 사진' 신호 → ours-attempted skip
+//     Z3 titleopaqueunknown : 위 근거 전무 → 기존처럼 exit 9 차단
+//     Z4 realgate2          : 포토업로더 팝업 확인 버튼이 이미지 링크(ariaLabel '확인' 만) → 눌러서 업로드·삽입·저장
+//     Z5 realiconr2         : 소개 칸 라벨 '카페 설명 *' · 빈 채로 저장하면 조용히 실패 → 저장 전에 미리 채우고 성공
+//     Z6 realiconr2 재실행 → skip
 //
 // 사용: node tools/design_mock_test.mjs
 
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -601,23 +610,139 @@ function partState(r, cafeKey, part) {
   assert(r.stdout.includes("existing(skip)"), "요약 existing(skip)");
 }
 
-// ---------------- Y8. realiconintro — '카페 소개 *' 빈 값이 필수라 저장이 막히면 카페 데이터 한 줄 소개로 채우고 재시도
+// ---------------- Y8. realiconintro — 소개 필수 검증 알림이 뜨면 소개를 채우고 재저장 (2차: 저장 전에 미리 채움)
 {
   const home = freshHome("Y8");
   const r = runCase("Y8", { scenario: "realiconintro", args: ["--cafe", "savejeong", "--part", "icon"], home });
   assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
-  assert(countEvents(r.events, "iconSaveValidation") === 1 && countEvents(r.events, "fillIntro") === 1, "'카페 소개를 입력해 주세요.' → 소개 칸 채움 1회");
+  assert(countEvents(r.events, "iconSaveValidation") === 1 && countEvents(r.events, "fillIntro") === 1, "'카페 소개를 입력해 주세요.' 검증 1회 · 소개 칸 채움 1회");
   const filled = ofType(r.events, "fillIntro");
   assert(filled.length === 1 && String(filled[0].value).length > 0 && String(filled[0].value).length <= 50, "채운 소개는 50자 이내(cafe 데이터 요약)");
   const types8 = r.events.map((e) => e.type);
-  assert(types8.indexOf("iconSaveValidation") < types8.indexOf("fillIntro") && types8.indexOf("fillIntro") < types8.indexOf("saveIcon"), "저장 시도 → 검증 오류 → 소개 채움 → 재저장 순서");
+  assert(types8.indexOf("fillIntro") < types8.indexOf("iconSaveValidation") && types8.indexOf("iconSaveValidation") < types8.indexOf("saveIcon"), "소개 미리 채움 → 저장 시도 → 검증 오류 → 재저장 순서");
   assert(countEvents(r.events, "saveIcon") === 1 && ofType(r.events, "saveIcon")[0].button === "수정하기", "재시도 저장 1회 ('수정하기')");
   assert(partState(r, "savejeong", "icon").status === "done", "state: icon done");
   assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
 }
 
+// ================ 2026-12-23 2차 실측 진단 (titleopaque / realgate2 / realiconr2) 회귀 ================
+function sha256OfAsset(file) {
+  const p = path.join(PACK_ROOT, "assets", "design", file);
+  return crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+}
+function seedTitleBlocked(home, slug, file, sha) {
+  const state = {
+    version: 1,
+    cafes: {
+      [slug]: {
+        slug,
+        name: slug,
+        cafeId: slug === "savejeongins" ? "31837305" : "31837326",
+        designSetup: {
+          parts: {
+            title: {
+              status: "blocked",
+              stage: "title-apply",
+              reason: "unknown-existing",
+              via: "legacy-title",
+              file,
+              sha256: sha,
+              existingSrc: "https://cafeptthumb-phinf.pstatic.netundefined/",
+              blockedAt: "2026-12-23T11:25:40.900Z",
+              lastError: "타이틀 적용 결과(성공/오류 알림)를 확인하지 못했습니다.",
+              failedAt: "2026-12-23T10:56:09.758Z",
+            },
+          },
+        },
+      },
+    },
+  };
+  fs.writeFileSync(path.join(home, "state.json"), JSON.stringify(state, null, 2), "utf8");
+}
+
+// ---------------- Z1. titleopaque — 2차 실측: 타이틀 img src 가 깨져(undefined) 있고, 카페 메인에 우리 파일명이 렌더됨
+{
+  const home = freshHome("Z1");
+  seedTitleBlocked(home, "savejeongins", FILES.savejeong.title, sha256OfAsset(FILES.savejeong.title));
+  const r = runCase("Z1", { scenario: "titleopaque", args: ["--cafe", "savejeong", "--part", "title"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "uploadTitle") === 0 && countEvents(r.events, "applyTitle") === 0, "깨진 기존 타이틀: 업로드/적용 0 (되돌릴 수 없는 교체 없음)");
+  assert(r.stdout.includes("ours-by-cafe-main"), "카페 메인 화면 타이틀 이미지 URL 의 파일명으로 우리 시안 확인");
+  assert(r.stdout.includes("existing(skip)"), "요약 existing(skip)");
+  const pt = partState(r, "savejeong", "title");
+  assert(!!pt && pt.status === "done" && pt.file === FILES.savejeong.title, "state: title done + file");
+  assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
+}
+
+// ---------------- Z2. titleopaquenoimg — 카페 메인에 우리 파일명은 없지만, state 에 '바로적용 시도' 기록 + '등록한 사진' 화면 신호 → skip
+{
+  const home = freshHome("Z2");
+  seedTitleBlocked(home, "savejeongins", FILES.savejeong.title, sha256OfAsset(FILES.savejeong.title));
+  const r = runCase("Z2", { scenario: "titleopaquenoimg", args: ["--cafe", "savejeong", "--part", "title"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "uploadTitle") === 0 && countEvents(r.events, "applyTitle") === 0, "업로드/적용 0");
+  assert(r.stdout.includes("ours-attempted"), "state 시도 기록(stage=title-apply, 같은 sha) + 등록된 사진 신호 → ours-attempted");
+  assert(partState(r, "savejeong", "title").status === "done", "state: title done");
+}
+
+// ---------------- Z3. titleopaqueunknown — 깨진 기존 타이틀 + 우리 시안이라는 근거가 전혀 없음 → 기존처럼 exit 9 차단(안전)
+{
+  const home = freshHome("Z3");
+  const r = runCase("Z3", { scenario: "titleopaqueunknown", args: ["--cafe", "savejeong", "--part", "title"], home });
+  assert(r.status === 9, `exit 9 (got ${r.status}) ${r.status !== 9 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "uploadTitle") === 0 && countEvents(r.events, "applyTitle") === 0, "근거 없으면 교체하지 않음 (업로드/적용 0)");
+  assert(r.diag.length === 1 && r.png.length === 1, "diag/png 생성");
+  assert(r.stdout.includes("BLOCKED code=9") && r.stdout.includes("--replace-title"), "BLOCKED code=9 + --replace-title 안내");
+  let d = null;
+  try {
+    d = JSON.parse(fs.readFileSync(r.diag[0], "utf8"));
+  } catch (e) {}
+  assert(!!d && d.info && d.info.titlePolicy && d.info.titlePolicy.action === "block", "diag: titlePolicy.action=block");
+}
+
+// ---------------- Z4. realgate2 — 2차 실측: 포토업로더 팝업의 확인 버튼이 이미지 링크(ariaLabel '확인' 만) → 눌러서 업로드·삽입
+{
+  const home = freshHome("Z4");
+  const r = runCase("Z4", { scenario: "realgate2", args: ["--cafe", "savejeong", "--part", "gate"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "photoPopupOpen") === 1 && countEvents(r.events, "chooseGatePhoto") === 1, "프레임6 '사진' → 포토업로더 팝업 → 파일 선택 1");
+  const up = ofType(r.events, "uploadGate");
+  assert(up.length === 1 && up[0].via === "popup" && up[0].fileName === FILES.savejeong.gate, "이미지 링크 확인 버튼(ariaLabel) → 업로드 1 (팝업 경로)");
+  assert(countEvents(r.events, "saveGate") === 1 && ofType(r.events, "saveGate")[0].via === "바로적용", "저장 = '바로적용' 1");
+  assert(countEvents(r.events, "layoutApplied") === 1, "레이아웃(대문 사용) 적용 1");
+  assert(partState(r, "savejeong", "gate").status === "done", "state: gate done");
+  assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
+}
+
+// ---------------- Z5. realiconr2 — 2차 실측: 소개 칸 라벨 '카페 설명 *' · 빈 채로 저장하면 조용히 실패 → 저장 전에 미리 채워 통과
+{
+  const home = freshHome("Z5");
+  const r = runCase("Z5", { scenario: "realiconr2", args: ["--cafe", "savejeong", "--part", "icon"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? tailOf(r) : ""}`);
+  assert(countEvents(r.events, "chooseIconFile") === 1 && countEvents(r.events, "uploadIcon") === 1, "아이콘 파일 선택 1 · 크롭 완료 후 업로드 1");
+  const filled = ofType(r.events, "fillIntro");
+  assert(filled.length === 1 && /보험금|보험/.test(String(filled[0].value || "")), "'카페 설명 *' 빈 칸을 카페 데이터 소개(보험)로 채움 1회");
+  const t5 = r.events.map((e) => e.type);
+  assert(t5.indexOf("fillIntro") < t5.indexOf("saveIcon"), "저장 클릭 전에 소개를 먼저 채움");
+  assert(countEvents(r.events, "iconSaveValidationSilent") === 0, "조용한 검증 실패 없음");
+  const si = ofType(r.events, "saveIcon");
+  assert(si.length === 1 && si[0].button === "수정하기" && si[0].fileName === FILES.savejeong.icon, "저장 1회 ('수정하기')");
+  assert(partState(r, "savejeong", "icon").status === "done", "state: icon done");
+  assert(r.diag.length === 0 && r.png.length === 0, "성공 시 진단 파일 없음");
+}
+
+// ---------------- Z6. realiconr2 재실행 → skip (멱등)
+{
+  const home = freshHome("Z6");
+  runCase("Z6a", { scenario: "realiconr2", args: ["--cafe", "savejeong", "--part", "icon"], home });
+  const r = runCase("Z6", { scenario: "realiconr2", args: ["--cafe", "savejeong", "--part", "icon"], home });
+  assert(r.status === 0, `재실행 exit 0 (got ${r.status})`);
+  assert(countEvents(r.events, "chooseIconFile") === 0 && countEvents(r.events, "saveIcon") === 0, "재실행: 파일 선택/저장 0건 (멱등)");
+  assert(r.stdout.includes("existing(skip)"), "요약 existing(skip)");
+}
+
 // ---------------- report
 console.log("=== cafe_design_setup.mjs mock test ===");
 for (const l of results) console.log(l);
-console.log(`\n${failures === 0 ? "MOCK TEST OK (A~Y 전체 통과)" : "MOCK TEST FAILED"} — PASS ${results.filter((l) => l.includes("PASS")).length} / FAIL ${failures}`);
+console.log(`\n${failures === 0 ? "MOCK TEST OK (A~Z 전체 통과)" : "MOCK TEST FAILED"} — PASS ${results.filter((l) => l.includes("PASS")).length} / FAIL ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

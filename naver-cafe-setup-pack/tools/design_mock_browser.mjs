@@ -44,10 +44,17 @@ const SLUG_BY_ID = { "31837326": "moneysidejobnote", "31837305": "savejeongins" 
 
 // 2026-12-23 실측 진단 3종 재현 시나리오
 const IS_REALTITLE = SCENARIO === "realtitle" || SCENARIO === "realtitleours";
-const IS_REALGATE = SCENARIO === "realgate";
-const IS_REALICON = SCENARIO === "realicon" || SCENARIO === "realiconintro";
+const IS_REALGATE = SCENARIO === "realgate" || SCENARIO === "realgate2";
+const IS_REALICON = SCENARIO === "realicon" || SCENARIO === "realiconintro" || SCENARIO === "realiconr2";
 // 실측 기본 정보: textarea '카페 소개 *' 값이 빈 상태 → 저장이 이 칸을 필수로 요구하는 경우를 별도 시나리오로 검증
 const REAL_ICON_REQUIRED_INTRO = SCENARIO === "realiconintro";
+// 2026-12-23 2차 실측(11:25~11:27Z)
+//  · titleopaque: 라운드1에서 이미 우리 타이틀이 적용된 뒤 — 타이틀 화면 img src 가 깨져(undefined) 나오고
+//    "등록한 사진을 클릭하면 편집할 수 있습니다" + '사진변경'(newLogoBtn) + '바로적용' 만 있다.
+const IS_TITLE_OPAQUE = SCENARIO === "titleopaque" || SCENARIO === "titleopaquenoimg" || SCENARIO === "titleopaqueunknown";
+//  · realgate2: 포토업로더 팝업의 확인 버튼이 <a><img alt="확인"></a> 이미지 링크(스캔에 ariaLabel='확인'으로만 잡힘)
+//  · realiconr2: Studio 기본 정보의 소개 칸 라벨이 '카페 설명 *' 이고, 빈 채로 저장하면 알림 없이 반영 안 됨
+const REAL_ICON_R2 = SCENARIO === "realiconr2";
 
 // 팝업(포토업로더) 페이지 — realgate 시나리오에서만
 let popupPage = null;
@@ -100,6 +107,10 @@ function newCafeStore(cafeId) {
     // 이전 실행에서 이미 적용됐지만 state.json 기록이 없는 상황(파일명으로 우리 자산 확인)
     const fname = cafeId === "31837326" ? "myungli-title-1080x260.png" : "savejeong-title-1080x260.png";
     st.title = { applied: true, fileName: fname, src: `https://phinf.pstatic.net/cafe_title_${cafeId}/${fname}` };
+  }
+  if (IS_TITLE_OPAQUE) {
+    // 실측 2차 그대로: 적용된 타이틀 이미지의 src 가 "https://cafeptthumb-phinf.pstatic.netundefined/" 로 깨져 있다(alt 카페로고, 955x16)
+    st.title = { applied: true, fileName: "", src: "https://cafeptthumb-phinf.pstatic.netundefined/" };
   }
   return st;
 }
@@ -275,6 +286,12 @@ function buildScan(page, frameKind) {
     addClick("link", { tag: "a", text: "카페 대문 꾸미기", href: `https://cafe.naver.com/ManageGateEditor.nhn?clubid=${cafeId}` });
     addClick("link", { tag: "a", text: "대문꾸미기", href: `https://cafe.naver.com/ManageGateEditor.nhn?clubid=${cafeId}` });
     addClick("link", { tag: "a", text: "카페 프로필 변경하기", href: `https://cafe.naver.com/ManageBaseInformation.nhn?clubid=${cafeId}` });
+    if (SCENARIO === "titleopaque") {
+      // 공개 카페 메인에는 우리 타이틀 이미지 URL(파일명 포함)이 정상으로 렌더된다
+      addImg({ src: `https://cafeptthumb-phinf.pstatic.net/MjAyNjEyMjNfMS9NREF4/savejeong-title-1080x260.png?type=w1080`, alt: "카페 타이틀", w: 1080, h: 260 });
+    } else if (SCENARIO === "titleopaquenoimg" || SCENARIO === "titleopaqueunknown") {
+      addImg({ src: `https://cafeptthumb-phinf.pstatic.net/MjAyNDAxMDFfMS9NREF4/other-title-2024.png?type=w1080`, alt: "카페 타이틀", w: 1080, h: 260 });
+    }
   } else if (mode === "title") {
     if (slowFor("title") && !page._slowDone.title) {
       page._titleScans = (page._titleScans || 0) + 1;
@@ -286,7 +303,15 @@ function buildScan(page, frameKind) {
       }
     }
     if (!text) {
-      if (IS_REALTITLE) {
+      if (IS_TITLE_OPAQUE) {
+        // 2026-12-23 2차 실측 그대로: 적용된 타이틀이 있는 화면 — "등록한 사진을 클릭하면 편집할 수 있습니다."
+        // + '사진변경'(newLogoBtn) · '바로적용'(submitBtn) · '미리보기' · 깨진 <img alt="카페로고"> · file input 없음
+        text = "카페 타이틀 이미지 최적 사이즈는 가로 1080px, 세로 50~340px 입니다. 등록한 사진을 클릭하면 편집할 수 있습니다. 사진변경 바로적용 미리보기";
+        addImg({ src: "https://cafeptthumb-phinf.pstatic.netundefined/", alt: "카페로고", w: 955, h: 16 });
+        addClick("newlogo-btn", { tag: "a", text: "사진변경", id: "newLogoBtn", href: `${page._currentUrl}#` });
+        addClick("real-title-apply", { tag: "a", text: "바로적용", id: "submitBtn", href: `${page._currentUrl}#` });
+        addClick("noop-preview", { tag: "a", text: "미리보기", href: `${page._currentUrl}#` });
+      } else if (IS_REALTITLE) {
         // 2026-12-23 실측 그대로: '사진 첨부하기' 는 clickables 에 없음(label) · input#uploadLogo · '바로적용' 은 업로드 전에도 활성
         text = "메뉴 바로가기 본문 바로가기 NAVER카페관리 카페 꾸미기 레이아웃 스킨 타이틀 카페 대문 타이틀 이미지 최적 사이즈는 가로 1080px, 세로 50~340px 입니다. 사진 첨부하기 바로적용 미리보기";
         const applied = !!(st && st.title.applied);
@@ -388,7 +413,10 @@ function buildScan(page, frameKind) {
     if (!text) {
       if (IS_REALICON) {
         // 2026-12-23 실측 그대로: 저장 버튼은 '수정하기' · 그 외에 검색어 '등록' 버튼(함정) · 아이콘 편집 버튼(aria '카페 아이콘 편집')
-        text = "기본 정보 카페 주소 PC 카페 이름 모바일 카페 이름 카페 소개 카페 태그 카페 아이콘 카페 프로필 이미지 수정하기";
+        // 2차 실측(realiconr2): 소개 칸 라벨은 '카페 설명 *' 이다.
+        text = REAL_ICON_R2
+          ? "기본 정보 카페 주소 PC 카페 이름 모바일 카페 이름 카페 설명 카페 태그 카페 아이콘 카페 프로필 이미지 수정하기"
+          : "기본 정보 카페 주소 PC 카페 이름 모바일 카페 이름 카페 소개 카페 태그 카페 아이콘 카페 프로필 이미지 수정하기";
         const src = page._iconPending ? page._iconPending.src : (st && st.icon.src) || DEFAULT_PROFILE;
         addImg({ src, alt: "카페 프로필 이미지", w: 360, h: 360 });
         addClick("icon-edit", { tag: "button", ariaLabel: "카페 아이콘 편집", text: "" });
@@ -409,7 +437,9 @@ function buildScan(page, frameKind) {
           id: "form-control-_r_16_",
           name: "",
           scope: "",
-          ctx: "카페 소개 * 카페 소개를 입력해 주세요. 입력하신 내용은 카페 메인, 검색결과 등에 카페리스트에 반영됩니다.",
+          ctx: REAL_ICON_R2
+            ? "카페 설명 * 카페 설명을 입력해 주세요. 입력하신 내용은 카페 메인, 검색결과등에 카페리스트에 반영됩니다."
+            : "카페 소개 * 카페 소개를 입력해 주세요. 입력하신 내용은 카페 메인, 검색결과 등에 카페리스트에 반영됩니다.",
         });
         if (page._cropOpen) {
           addDlg(
@@ -485,7 +515,7 @@ function buildScan(page, frameKind) {
   };
 }
 
-// ---- 팝엥(포토업로더) 창 스캔/동작 (realgate)
+// ---- 팝엥(포토업로더) 창 스캔/동작 (realgate / realgate2)
 function buildPopupScan(p) {
   const refs = new Map();
   let seq = 0;
@@ -494,32 +524,25 @@ function buildPopupScan(p) {
     refs.set(r, { ref: r, kind });
     return r;
   };
-  const clickables = [
-    {
-      ref: ref("popup-upload-btn"),
-      tag: "button",
-      role: "",
-      text: "올리기",
-      ariaLabel: "",
-      disabled: false,
-      inDialog: false,
-      checked: null,
-      href: "",
-      id: "",
-      type: "button",
-      scope: "",
-      ctx: "",
-    },
-  ];
+  // realgate2: 확인 버튼이 <a><img alt="확인"></a> 이미지 링크 — 스캔에는 text='' / ariaLabel='확인' 으로만 잡힌다.
+  const uploadBtn =
+    SCENARIO === "realgate2"
+      ? { ref: ref("popup-upload-btn"), tag: "a", role: "", text: "", ariaLabel: "확인", disabled: false, inDialog: false, checked: null, href: "#", id: "btn_confirm", type: "", scope: "", ctx: "" }
+      : { ref: ref("popup-upload-btn"), tag: "button", role: "", text: "올리기", ariaLabel: "", disabled: false, inDialog: false, checked: null, href: "", id: "", type: "button", scope: "", ctx: "" };
+  const clickables = [uploadBtn];
+  if (SCENARIO === "realgate2") {
+    clickables.push({ ref: ref("popup-cancel"), tag: "a", role: "", text: "취소", ariaLabel: "", disabled: false, inDialog: false, checked: null, href: "#", id: "btn_cancel", type: "", scope: "", ctx: "" });
+  }
   const fileInputs = [
     { ref: ref("popup-file"), id: "uploadInputBox", name: "", ariaLabel: "사진 파일", accept: "image/*", disabled: false, inDialog: false, scope: "", frameIndex: 0 },
   ];
   const images = p._pendingPhotoFile ? [{ src: `blob:popup/${p._pendingPhotoFile}`, alt: "", w: 0, h: 0, frameIndex: 0 }] : [];
   p._refs = refs;
+  p._upBtnKind = "popup-upload-btn";
   return {
     url: p.url(),
     title: "사진 첨부",
-    text: "사진 첨부 내 PC 올리기",
+    text: SCENARIO === "realgate2" ? "사진 첨부 내 PC 확인 취소" : "사진 첨부 내 PC 올리기",
     clickables,
     inputs: [],
     fileInputs,
@@ -657,6 +680,7 @@ function resetPageState(page, cafeId) {
   page._chooserKind = null;
   page._frameKinds = null;
   page._introValue = "";
+  page._introValidationDone = false;
   popupPage = null;
 }
 
@@ -893,9 +917,16 @@ function clickRef(page, selector) {
         page._alert = "변경된 내용이 없습니다.";
         return;
       }
-      if (REAL_ICON_REQUIRED_INTRO && !String(page._introValue || "").trim()) {
+      if (REAL_ICON_REQUIRED_INTRO && !page._introValidationDone) {
+        // 실측 재현: 첫 저장에서 소개 필수 검증 알림 1회 → 소개를 채우고 재저장하면 통과
+        page._introValidationDone = true;
         page._alert = "카페 소개를 입력해 주세요.";
         emit({ type: "iconSaveValidation", field: "intro", cafeId: page._cafeId });
+        return;
+      }
+      if (SCENARIO === "realiconr2" && !String(page._introValue || "").trim()) {
+        // 실측 2차: '카페 설명 *' 이 비어 있으면 알림 없이(성공·오류 신호 없이) 저장이 반영되지 않는다 — 조용한 실패
+        emit({ type: "iconSaveValidationSilent", field: "intro", cafeId: page._cafeId });
         return;
       }
       const { fileName, src } = page._iconPending;

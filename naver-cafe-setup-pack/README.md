@@ -141,7 +141,10 @@
     - **타이틀**: 실측은 `input#uploadLogo` + `a#submitBtn`('바로적용', 업로드 전에도 활성) + `'사진 첨부하기'`(버튼·링크가 아닌 label → `photoTriggers` 로 수집). 업로드 **미리보기(새 이미지/파일명/알림)** 가 나타날 때까지 기다린 뒤 '바로적용'을 누릅니다(예전에는 업로드 전에 눌러 결과 알림 없음 → code=7). 성공 결과는 DOM alertdialog 가 아니라 **네이티브 `alert()`**(`타이틀 이미지가 적용되었습니다.`) 로도 판별하고, 재조회(타이틀 이미지 파일명 = 자산 파일명) 로 검증합니다. 우리 자산 파일명이 이미 적용 중이면 state 기록이 없어도 **SKIP(OK)** 합니다.
     - **카페 대문**: 실측 편집기는 iframe(`Gate.nhn?...&m=viewEditorIframe`)의 **'사진' 링크** + `#elHtmlMode` 뿐이고 `input[type=file]` 이 없습니다. '사진' 클릭 → **포토업로더 팝업 창**(별도 page)을 잡아 파일 입력 → '올리기' → 창 닫힘을 처리하고, 편집 프레임(`common/editor/default.html`)에 새 이미지가 끼면 통과. 저장 버튼은 '저장' 이 아니라 메인 프레임의 **'바로적용'** 입니다. 이후 재조회 → 레이아웃 '대문 사용' + 바로적용까지 이어갑니다.
     - **아이콘**: 실측 저장 버튼은 **'수정하기'** (그 외 검색어 '등록' 버튼은 함정 — 문맥 `검색어` 로 제외). '저장하기' 가 없어도 '수정하기' 를 찾고, 저장 결과는 alertdialog/네이티브 대화상자/재조회로 확인합니다.
-  - **SPA 로딩 대기**: 후보 화면이 로딩 중(`loading`)이거나 링크만 보이면(`links`) 결정 상태(작업 UI/로그인)가 될 때까지 폴링합니다. **`disabled` 버튼(사진 첨부하기·대문 만들기·완료·바로적용 등)은 즉시 실패로 보지 않고 활성화를 기다립니다.**
+  - **2026-12-23 2차 실측 진단(`diag_round2`) 반영 수정**:
+    - **타이틀**: 1차 실행에서 실제로는 적용이 성공했는데(화면 문구가 `사진 첨부하기` → `등록한 사진을 클릭하면 편집할 수 있습니다` + `사진변경` 으로 바뀜) 타이틀 관리 화면의 `<img alt="카페로고">` src 가 `https://cafeptthumb-phinf.pstatic.netundefined/` 로 깨져 나와 파일명 비교가 안 되어 `BLOCKED code=9` 로 막혔습니다. 이제 기존 타이틀 URL 이 **불투명(undefined·파일명 없음)** 이면 ① 타이틀 화면 DOM/HTML·CSS background-image ② 카페 메인(공개 화면)의 타이틀 이미지 URL ③ `state.json` 의 **`바로적용` 시도 기록**(`applying`/`stage=title-apply` + 같은 sha256) + '등록한 사진' 신호 로 우리 시안 여부를 확인하고, 확인되면 SKIP(OK). 어느 근거도 없으면 예전처럼 **차단(exit 9)** 합니다(교체 안 함). 되돌릴 수 없는 '바로적용' 클릭 직전에 `status:"applying"` 시도 기록을 `state.json` 에 남깁니다.
+    - **카페 대문**: 포토업로더 팝업의 확인 버튼이 `<a><img alt="확인"></a>` 같은 **이미지 링크**라 innerText·aria-label 이 비어 스캔에 안 잡혔고, 파일만 넣고 확인을 못 눌러 `gate-upload-wait` 로 끝났습니다. 스캔이 자식 `img alt`·`input[type=image]` 까지 이름으로 읽고, 팝업 진행 버튼(`확인`/`올리기`/`삽입`…)을 role=dialog 여부와 무관하게 찾아 누릅니다(취소·닫기 제외). 대문 삽입 대기에서도 대화상자 밖 같은 이름 버튼을 누를 수 있게 했고, diag `info.gateUpload.method·popup` 에 경로·팝업 버튼 목록을 남깁니다.
+    - **아이콘**: Studio 기본 정보의 소개 칸 실제 라벨은 `카페 소개 *` 가 아니라 **`카페 설명 *`** 이었고, 비어 있으면 저장이 **알림 없이** 반영되지 않았습니다(1차 코드는 `카페소개` 만 찾아 필드를 못 찾음). 이제 업로드 직후 빈 소개/설명 칸을 카페 데이터 한 줄 소개로 **미리 채우고** 저장하며, `aria-invalid`·일반 확인 대화상자·`수정하기` 뒤에 나타나는 추가 저장 버튼(`저장하기`/`완료` 등)까지 처리하고, 신호가 없을 때의 화면 흔적을 `info.iconSaveProbe` 에 남깁니다.
 - **타이틀 안전장치 (삭제/미사용 전환 불가 대응 — 네이버 고객센터 15727)**:
   - 기존 타이틀이 없으면 → 새 시안 적용 (로그로 "적용 후 삭제/미사용 전환 불가" 명시)
   - `state.json` 에 기록된 **우리 시안이 그대로** 적용 중 → **SKIP** (재실행해도 중복 0)
@@ -151,8 +154,8 @@
 - **진단**: 실패(또는 타이틀 교체 차단) 시 `logs\diag_design_<slug>_<part>_<ts>.json` (URL·title·frames(iframe 구조)·input[type=file]·버튼/링크 목록·입력칸·대화상자·이미지·편집영역·select) + `logs\err_design_<slug>_<part>_<ts>.png` 저장. 저장 성공 신호 후 재조회에서 확인되지 않으면 **exit 8**.
 - 종료 코드: `0` OK · `2` 로그인 필요 · `3` PNG 자산 없음 · `4` 브라우저 실패/PROFILE_BUSY · `7` UI 실패(진단 저장) · `8` 저장 후 재확인 실패 · `9` 타이틀 교체 차단
 - 지원 플래그: `--cafe all|myungli|savejeong` · `--part all|title|gate|icon` · `--dry-run` · `--replace-title` · `--selftest` · `--help`
-- ⚠ **실화면 검증 범위**: 2026-12-23 실측 진단 3종(`title`·`gate`·`icon`, savejeongins)의 화면 구조·버튼·실패 지점을 그대로 재현한 mock 회귀(Y1~Y7)까지 통과했습니다. 대문 포토업로더 팝업의 내부 DOM 은 진단에 안 잡힌 부분이라 'file input 또는 내 PC 버튼 → 올리기' 범용 패턴으로 처리합니다 — 실패하면 남는 diag JSON 으로 1회 보정하면 됩니다.
-- 검증: `node --check cafe_design_setup.mjs` · `--selftest` (`checks=121`) · `node tools/design_mock_test.mjs` → `MOCK TEST OK (A~Y 전체 통과)` 191 PASS (기존 A~X + 실측 진단 3종 회귀 Y1~Y7 포함).
+- ⚠ **실화면 검증 범위**: 2026-12-23 실측 진단 1·2차(`title`·`gate`·`icon`, savejeongins)의 화면 구조·버튼·실패 지점을 그대로 재현한 mock 회귀(Y1~Y8 · 2차 Z1~Z6)까지 통과했습니다. 대문 포토업로더 팝업의 내부 DOM 전체(파일 선택 후 확인 버튼의 정확한 이름)는 진단에 안 잡힌 부분이라 'file input 또는 내 PC 버튼 → 이미지 링크 alt 포함 진행 버튼' 범용 패턴으로 처리합니다 — 실패하면 남는 diag JSON(`info.gateUpload.method·popup`) 으로 1회 보정하면 됩니다.
+- 검증: `node --check cafe_design_setup.mjs` · `--selftest` (`checks=137`) · `node tools/design_mock_test.mjs` → `MOCK TEST OK (A~Z 전체 통과)` 231 PASS (기존 A~X + 1차 실측 회귀 Y1~Y8 + 2차 실측 회귀 Z1~Z6 포함).
 
 ---
 
@@ -188,7 +191,7 @@ naver-cafe-setup-pack/
 │  ├─ banner_mock_browser.mjs ← Playwright mock (Cafe studio 글양식 > 배너 화면 모의)
 │  ├─ banner_mock_test.mjs ← cafe_banner_setup.mjs mock 테스트 A~U
 │  ├─ design_mock_browser.mjs ← Playwright mock (타이틀·대문 편집·레이아웃·Studio 기본 정보 아이콘 화면 모의)
-│  ├─ design_mock_test.mjs ← cafe_design_setup.mjs mock 테스트 A~Y (실측 진단 3종 회귀 Y1~Y7 포함)
+│  ├─ design_mock_test.mjs ← cafe_design_setup.mjs mock 테스트 A~Z (실측 진단 1·2차 회귀 Y1~Y8 · Z1~Z6 포함)
 │  └─ fixtures/diag_banner_savejeongins_20261223-183807.json ← 2026-12-23 실측 진단 JSON (회귀 테스트 고정본)
 └─ README.md
 ```

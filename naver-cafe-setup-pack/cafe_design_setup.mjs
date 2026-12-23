@@ -801,7 +801,7 @@ function designScanDocument() {
   } catch (e) {}
 
   const clickSel =
-    'button, a, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="option"], [role="tab"], [role="menuitem"], input[type="checkbox"], input[type="radio"], input[type="button"], input[type="submit"]';
+    'button, a, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="option"], [role="tab"], [role="menuitem"], input[type="checkbox"], input[type="radio"], input[type="button"], input[type="submit"], input[type="image"]';
   try {
     document.querySelectorAll(clickSel).forEach((el) => {
       if (!isVisible(el)) return;
@@ -809,6 +809,21 @@ function designScanDocument() {
       const role = el.getAttribute("role") || "";
       const text = textOf(el);
       let ariaLabel = ariaOf(el);
+      // 실측(2026-12-23 2차 PhotoUploader 팝업): 버튼이 <a><img alt="확인"></a> 같은 이미지 링크라
+      // innerText·aria-label·title 이 모두 비어 있다 → 자식 img 의 alt / 요소 자신의 alt 를 이름으로 쓴다.
+      if (!ariaLabel) {
+        try {
+          const im = el.matches && el.matches("img") ? el : el.querySelector && el.querySelector("img[alt]");
+          const al = im ? String(im.getAttribute("alt") || "").trim() : "";
+          if (al) ariaLabel = al;
+        } catch (e) {}
+      }
+      if (!ariaLabel) {
+        try {
+          const al2 = String(el.getAttribute("alt") || "").trim();
+          if (al2) ariaLabel = al2;
+        } catch (e) {}
+      }
       if (!text && !ariaLabel) ariaLabel = labelOf(el);
       if (!text && !ariaLabel) return;
       clickables.push({
@@ -862,6 +877,7 @@ function designScanDocument() {
           value: String(el.value == null ? "" : el.value),
           disabled: !!el.disabled || el.getAttribute("aria-disabled") === "true",
           readonly: !!el.readOnly || el.getAttribute("readonly") != null,
+          invalid: String(el.getAttribute("aria-invalid") || ""),
           id: el.getAttribute("id") || "",
           name: el.getAttribute("name") || "",
           scope: scopeOf(el),
@@ -1041,17 +1057,23 @@ async function waitForScan(page, pred, timeoutMs) {
 }
 
 // 업로드 진행 중 대화상자 안의 단계 버튼(올리기·추가하기 등)이 있으면 눌러 가며 결과를 기다린다.
-async function waitWithProgressClicks(page, pred, progressRe, timeoutMs, maxClicks) {
+// allowAny=true 면 role=dialog 밖의 같은 이름 버튼(예: 레이어/확인 링크)까지 누른다(대문 삽입 대기에서 사용).
+async function waitWithProgressClicks(page, pred, progressRe, timeoutMs, maxClicks, allowAny) {
   const deadline = Date.now() + Math.max(5, timeoutMs);
   const limit = maxClicks == null ? 3 : maxClicks;
   let clicks = 0;
+  const lastName = { v: "" };
   while (true) {
     const snap = await scanPage(page);
     if (pred(snap)) return snap;
     if (clicks < limit) {
-      const pb = (snap.clickables || []).find((c) => c.inDialog && !c.disabled && progressRe.test(compact(c.text || "")));
+      const pick = (c) => !c.disabled && progressRe.test(compact((c.text || "") + (c.ariaLabel || "")));
+      const pb =
+        (snap.clickables || []).find((c) => c.inDialog && pick(c)) ||
+        (allowAny ? (snap.clickables || []).find((c) => pick(c) && compact((c.text || "") + (c.ariaLabel || "")) !== lastName.v) : null);
       if (pb) {
         info(`업로드 진행 버튼 클릭: '${pb.text || pb.ariaLabel}'`);
+        lastName.v = compact((pb.text || "") + (pb.ariaLabel || ""));
         try {
           await clickItem(pb);
         } catch (e) {}
@@ -1221,6 +1243,43 @@ export function decideTitlePolicy({ existingSrc, record, assetSha, replaceTitle,
   }
   if (replaceTitle) return { action: "replace", reason: "forced" };
   return { action: "block", reason: "unknown-existing" };
+}
+
+// 실측(2026-12-23 2차 진단): 타이틀이 실제로 적용된 뒤 타이틀 관리 화면의 <img alt="카페로고"> src 가
+// "https://cafeptthumb-phinf.pstatic.netundefined/" 처럼 호스트/경로가 깨져(undefined) 나온다.
+// 이런 URL 은 파일명이 없어 우리 자산과 맞춰볼 수 없다 → '불투명(opaque)' 판정 후 별도 근거로 우리 시안인지 확인한다.
+export function isOpaqueTitleSrc(src) {
+  const s = String(src || "").trim();
+  if (!s) return true;
+  if (/undefined|null/i.test(s)) return true;
+  if (!/^https?:\/\//i.test(s)) return true;
+  try {
+    const u = new URL(s);
+    const base = decodeURIComponent(u.pathname || "").split("/").filter(Boolean).pop() || "";
+    if (!base || !/\.[a-z0-9]{2,5}$/i.test(base)) return true;
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+// 타이틀 관리 화면이 '등록된 사진이 있음'을 보여주는지(실측: "등록한 사진을 클릭하면 편집할 수 있습니다" + '사진변경' 링크)
+export function titlePageShowsRegisteredPhoto(snap) {
+  const s = snap || {};
+  const t = String(s.text || "");
+  if (/등록한\s*사진|등록된\s*(타이틀|사진)/.test(t)) return true;
+  const cl = s.clickables || [];
+  if (cl.some((c) => /^(사진변경|사진 변경)$/.test(String(c.text || "").trim()))) return true;
+  return false;
+}
+
+// state 기록이 '이 자산(sha)으로 타이틀 적용을 시도했다'는 근거인지.
+//  · status 'applying' = 되돌릴 수 없는 '바로적용' 클릭 직전에 남기는 시도 기록
+//  · stage 'title-apply' = 업로드까지 가서 '바로적용' 단계에서 결과 확인에 실패한 기록(1차 실측)
+export function titleRecordShowsApplyAttempt(rec, assetSha) {
+  if (!rec || !assetSha) return false;
+  if (rec.sha256 !== assetSha) return false;
+  return rec.status === "applying" || rec.stage === "title-apply" || rec.status === "applied-unverified";
 }
 
 // ---------------- 카페 대문
@@ -1675,18 +1734,46 @@ async function clickAndCatchChooser(page, item, assetPath, timeoutMs) {
   return false;
 }
 
+// 사진 업로더(팝업) 창의 진행 버튼 탐색 — 실측 2차: 버튼이 <a><img alt="확인"></a> 이미지 링크라
+// text 가 비어 있고 ariaLabel(스캔의 img-alt 폴백) 에만 이름이 있다. inDialog 여부도 따지지 않는다(팝업 자체가 창).
+const UPLOADER_PROGRESS_RE = /^(올리기|확인|등록|등록하기|첨부|첨부하기|적용|추가|추가하기|저장|완료|삽입|삽입하기|업로드|전송)$/;
+export function findUploaderProgressButton(snap) {
+  const cl = (snap && snap.clickables) || [];
+  const name = (c) => String((c.text || "") + " " + (c.ariaLabel || "")).trim();
+  const bad = (c) => /^(취소|닫기|취소하기|close|닫기버튼|prev|next)$/.test(compact(name(c)));
+  const list = cl.filter((c) => !c.disabled && !bad(c) && UPLOADER_PROGRESS_RE.test(compact(name(c))));
+  if (!list.length) return null;
+  const rank = (c) => {
+    const t = compact(name(c));
+    if (/^(올리기|확인|삽입|등록하기|추가하기|완료)$/.test(t)) return 0;
+    if (/^(등록|첨부|첨부하기|추가|저장|적용|업로드|전송|삽입하기)$/.test(t)) return 1;
+    return 2;
+  };
+  list.sort((a, b) => rank(a) - rank(b));
+  return list[0];
+}
+
 // 레거시 스마트에디터·타이틀 화면의 '사진' 은 파일 선택창을 바로 열지 않고 포토업로더 팝업 창을 여는 경우가 있다(실측 진단: 사진 링크 클릭 후 input[type=file] 없음).
-// 팝업 창에서 파일 입력 → '올리기' 등 진행 버튼 → 창 닫힘까지 처리한다.
+// 팝업 창에서 파일 입력 → '올리기/확인' 등 진행 버튼 → 창 닫힘까지 처리한다.
 async function handlePhotoUploaderPopup(popup, asset) {
+  const seen = { url: "", files: 0, buttons: [], clicked: [] };
   let snap = await waitForScan(
     popup,
     (s) =>
       (s.fileInputs || []).length > 0 ||
-      (s.clickables || []).some((c) => !c.disabled && /(내pc|컴퓨터|찾아보기|사진선택|파일선택|사진첨부|사진추가|파일추가|올리기)/.test(compact((c.text || "") + (c.ariaLabel || "")))),
+      (s.clickables || []).some((c) => !c.disabled && /(내pc|컴퓨터|찾아보기|사진선택|파일선택|사진첨부|사진추가|파일추가|올리기|확인)/.test(compact((c.text || "") + (c.ariaLabel || "")))),
     T(12000)
   );
   if (!snap) snap = await scanPage(popup).catch(() => null);
   if (!snap) throw new StageError("gate-upload", "사진 업로더 창의 내용을 읽지 못했습니다.", EXIT.UI_FAILED);
+  try {
+    seen.url = String(snap.url || "").slice(0, 300);
+    seen.files = (snap.fileInputs || []).length;
+    seen.buttons = (snap.clickables || [])
+      .filter((c) => !c.disabled && String(c.text || c.ariaLabel || "").trim())
+      .map((c) => String(c.text || c.ariaLabel || "").trim().slice(0, 30))
+      .slice(0, 15);
+  } catch (e) {}
   let method = "popup";
   const fi = (snap.fileInputs || [])[0];
   if (fi) {
@@ -1702,9 +1789,9 @@ async function handlePhotoUploaderPopup(popup, asset) {
     method = "popup-chooser";
   }
   info(`사진 업로더 창에 파일 넣음 (${method}) — 올리기/확인 진행 대기`);
-  const progressRe = /^(올리기|확인|등록|등록하기|첨부|첨부하기|적용|추가|추가하기|저장|완료)$/;
   const deadline = Date.now() + T(30000);
   let lastClick = 0;
+  let lastKey = "";
   while (Date.now() < deadline) {
     if (isPageClosed(popup)) break;
     let s = null;
@@ -1715,28 +1802,31 @@ async function handlePhotoUploaderPopup(popup, asset) {
     }
     if (!s) break;
     if (alertErrorText(s)) throw new StageError("gate-upload-fail", "사진 업로더 오류 알림: " + alertErrorText(s), EXIT.UI_FAILED);
-    const pb =
-      (s.clickables || []).find((c) => c.inDialog && !c.disabled && progressRe.test(compact(c.text || ""))) ||
-      (s.clickables || []).find((c) => !c.disabled && /^(올리기)$/.test(compact(c.text || "")));
-    if (pb && Date.now() - lastClick > T(700)) {
-      info(`업로더 '${pb.text || pb.ariaLabel}' 클릭`);
+    const pb = findUploaderProgressButton(s);
+    const pk = pb ? compact((pb.text || "") + (pb.ariaLabel || "")) : "";
+    if (pb && (lastClick === 0 || Date.now() - lastClick > T(800) || pk !== lastKey)) {
+      info(`업로더 '${String(pb.text || pb.ariaLabel || "").trim()}' 클릭`);
+      if (seen.clicked.length < 10) seen.clicked.push(String(pb.text || pb.ariaLabel || "").trim().slice(0, 30));
       try {
         await clickItem(pb);
       } catch (e) {}
       lastClick = Date.now();
+      lastKey = pk;
+    } else if (lastClick && Date.now() - lastClick > T(8000)) {
+      break; // 버튼을 누른 뒤 창이 안 닫혀도 업로드 결과를 메인 화면에서 기다린다
     }
-    if (lastClick && Date.now() - lastClick > T(4000)) break; // 올리기 후 창이 안 닫혀도 업로드 결과를 메인 화면에서 기다린다
-    await sleep(T(300));
+    await sleep(T(250));
   }
   if (!isPageClosed(popup)) {
     try {
       await popup.close();
     } catch (e) {}
   }
-  return method;
+  return { method, seen };
 }
 
 // 트리거(사진 첨부하기 label/링크/버튼) 클릭 → (1) 파일 선택창(filechooser) (2) 팝업(사진 업로더 창) (3) 현재 페이지의 input[type=file] 순으로 파일을 넣는다.
+// 반환: { method, seen? }
 async function pickPhotoUpload(page, trigger, asset) {
   let chooserP = null;
   if (typeof page.waitForEvent === "function") {
@@ -1750,7 +1840,7 @@ async function pickPhotoUpload(page, trigger, asset) {
       const ch = await Promise.race([chooserP, sleep(T(120)).then(() => null)]);
       if (ch && typeof ch.setFiles === "function") {
         await ch.setFiles(asset.path);
-        return "chooser";
+        return { method: "chooser" };
       }
     }
     const fresh = getContextPages(page).filter((p) => p !== page && !beforePages.includes(p));
@@ -1764,15 +1854,129 @@ async function pickPhotoUpload(page, trigger, asset) {
       const loc = refLocator(fi);
       if (typeof loc.setInputFiles === "function") {
         await loc.setInputFiles(asset.path);
-        return "direct";
+        return { method: "direct" };
       }
     }
     await sleep(T(200));
   }
-  return "";
+  return { method: "" };
 }
 
 // ------------------------------------------------------------------ 타이틀 흐름
+
+// 페이지 DOM 전체(HTML · img 속성 · CSS background-image)에서 우리 자산 파일명을 찾는다.
+// 실측 2차: 적용된 타이틀의 img.src 가 "https://cafeptthumb-phinf.pstatic.netundefined/" 로 깨져 보여도
+// 실제 업로드 URL 이 다른 요소/스크립트 데이터에 남아 있을 수 있다 → '우리 시안' 확인 근거로만 쓴다.
+async function probePageForAssetName(page, assetFile) {
+  const out = { ok: false, html: false, img: [], bg: [] };
+  const base = String(assetFile || "").replace(/\.[a-z0-9]+$/i, "").toLowerCase();
+  try {
+    const r = await page.evaluate((args) => {
+      const low = String((args && args.file) || "").toLowerCase();
+      const base = String((args && args.base) || "").toLowerCase();
+      const hit = (s) => {
+        const v = String(s || "").toLowerCase();
+        if (!v) return false;
+        return v.includes(low) || v.includes(encodeURIComponent(low)) || (base.length >= 6 && v.includes(base));
+      };
+      const res = { html: false, img: [], bg: [] };
+      try {
+        const h = document.documentElement ? document.documentElement.innerHTML || "" : "";
+        res.html = hit(h);
+      } catch (e) {}
+      try {
+        document.querySelectorAll("img, source, video").forEach((el) => {
+          for (const a of ["src", "srcset", "data-src"]) {
+            let v = "";
+            try {
+              v = el.getAttribute(a) || "";
+            } catch (e) {}
+            if (hit(v)) res.img.push(String(v).slice(0, 300));
+          }
+          try {
+            if (hit(el.currentSrc)) res.img.push(String(el.currentSrc).slice(0, 300));
+          } catch (e) {}
+        });
+      } catch (e) {}
+      try {
+        const els = document.querySelectorAll("*");
+        const n = Math.min(els.length, 5000);
+        for (let i = 0; i < n; i++) {
+          let bg = "";
+          try {
+            bg = window.getComputedStyle(els[i]).backgroundImage || "";
+          } catch (e) {}
+          if (bg && bg.indexOf("url(") !== -1 && hit(bg)) res.bg.push(String(bg).slice(0, 300));
+        }
+      } catch (e) {}
+      res.img = Array.from(new Set(res.img)).slice(0, 5);
+      res.bg = Array.from(new Set(res.bg)).slice(0, 5);
+      return res;
+    }, { file: assetFile || "", base });
+    if (r && typeof r === "object") {
+      out.html = !!r.html;
+      out.img = Array.isArray(r.img) ? r.img : [];
+      out.bg = Array.isArray(r.bg) ? r.bg : [];
+      out.ok = out.html || out.img.length > 0 || out.bg.length > 0;
+    }
+  } catch (e) {}
+  return out;
+}
+
+// 기존 타이틀의 URL 이 깨져(불투명) 파일명 비교가 안 될 때, '우리 시안'임을 다른 근거로 확인한다:
+//  1) 타이틀 화면 DOM/HTML/배경이미지에 우리 파일명
+//  2) 카페 메인(공개 화면)의 타이틀 이미지 URL/HTML 에 우리 파일명
+//  3) state 에 이 자산(sha)으로 '바로적용' 시도 기록 + 타이틀 화면의 '등록된 사진 있음' 신호
+// 어느 것도 확인되지 않으면 ok=false → 기존처럼 차단(교체하지 않음).
+async function verifyTitleIsOursByEvidence(page, cafe, clubId, asset, rec, titleSnap, existingSrc) {
+  const ev = { ok: false, reason: "unknown-existing", steps: {} };
+  const probe1 = await probePageForAssetName(page, asset.file);
+  ev.steps.titlePage = probe1;
+  if (probe1.ok) {
+    ev.ok = true;
+    ev.reason = "ours-by-page-dom";
+    return ev;
+  }
+  const imgHit = findTitleImage(titleSnap);
+  if (imgHit && srcMatchesAsset(imgHit.src, asset.file)) {
+    ev.ok = true;
+    ev.reason = "ours-by-image";
+    return ev;
+  }
+  try {
+    await page.goto(CAFE_MAIN_URL(cafe.slug), { waitUntil: "domcontentloaded", timeout: T(45000) });
+    const s2 = await waitForScan(page, (s) => String(s.text || "").trim().length > 0 || (s.images || []).length > 0, T(15000));
+    const snap2 = s2 || (await scanPage(page));
+    const hit = (snap2.images || []).find((i) => srcMatchesAsset(i.src, asset.file));
+    ev.steps.cafeMain = { imgHit: hit ? String(hit.src).slice(0, 300) : null, images: (snap2.images || []).length };
+    if (hit) {
+      ev.ok = true;
+      ev.reason = "ours-by-cafe-main";
+      return ev;
+    }
+    const probe2 = await probePageForAssetName(page, asset.file);
+    ev.steps.cafeMainProbe = probe2;
+    if (probe2.ok) {
+      ev.ok = true;
+      ev.reason = "ours-by-cafe-main-dom";
+      return ev;
+    }
+  } catch (e) {
+    ev.steps.cafeMainError = shortErr(e);
+  }
+  if (isOpaqueTitleSrc(existingSrc) && titleRecordShowsApplyAttempt(rec, asset.sha256) && titlePageShowsRegisteredPhoto(titleSnap)) {
+    ev.ok = true;
+    ev.reason = "ours-attempted";
+    ev.steps.record = { status: rec.status || null, stage: rec.stage || null, failedAt: rec.failedAt || null, blockedAt: rec.blockedAt || null };
+    return ev;
+  }
+  // 확인 실패 → 차단 진단을 타이틀 화면에서 남기도록 원래 화면으로 되돌린다.
+  try {
+    await page.goto(TITLE_URL(clubId), { waitUntil: "domcontentloaded", timeout: T(45000) });
+    await waitForScan(page, (s) => classifyTitlePage(s).status === "title-ready", T(15000));
+  } catch (e) {}
+  return ev;
+}
 
 async function verifyTitleApplied(page, clubId, prevSrc, asset) {
   try {
@@ -1794,7 +1998,7 @@ async function verifyTitleApplied(page, clubId, prevSrc, asset) {
   }
 }
 
-async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warnings) {
+async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warnings, state) {
   let snap = await scanPage(page);
   let cls = classifyTitlePage(snap);
   if (cls.status !== "title-ready") {
@@ -1809,6 +2013,16 @@ async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warn
   info(`타이틀 정책 판정: ${policy.action} (${policy.reason}) · 기존 타이틀=${existingSrc || "없음"} · 기존 기록=${rec ? rec.status + " " + String(rec.sha256 || "").slice(0, 12) : "없음"}`);
 
   if (policy.action === "block") {
+    // 실측 2차: 기존 타이틀이 이미 적용돼 있는데 DOM URL 이 깨져(undefined) 파일명 비교가 안 되는 경우 —
+    // 페이지 DOM·카페 메인·state 시도 기록으로 '우리 시안' 여부를 확인한다. 확인 안 되면 기존처럼 차단(교체 안 함).
+    if (isOpaqueTitleSrc(existingSrc) || titlePageShowsRegisteredPhoto(snap)) {
+      const ev = await verifyTitleIsOursByEvidence(page, cafe, clubId, asset, rec, snap, existingSrc);
+      diagExtra.titleOursProbe = ev;
+      if (ev.ok) {
+        ok(`기존 타이틀이 이미 우리 시안(${asset.file})으로 확인되었습니다 (${ev.reason}) — 타이틀은 삭제/미사용 전환이 불가하므로 그대로 둡니다(건너뜀).`);
+        return { exitCode: EXIT.OK, skipped: true, existing: true, existingSrc, appliedSrc: existingSrc, policy: { action: "skip", reason: ev.reason } };
+      }
+    }
     warn("⚠ 타이틀은 네이버 안내상 한 번 적용하면 삭제/미사용 전환이 불가합니다.");
     warn("⚠ 기존 타이틀이 이미 적용되어 있지만 우리가 올린 시안인지 확인할 수 없어 자동 교체하지 않습니다.");
     warn("⚠ 기존 시안이 이미 업로드된 경우에만 교체하도록 막았습니다 — 교체하려면 --replace-title 옵션을 붙여 다시 실행해 주세요.");
@@ -1843,8 +2057,12 @@ async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warn
   const uMark = dialogMark();
   let method = "";
   if (addBtn) method = await attachViaButtonOrInput(page, addBtn, asset.path);
-  else if (photoTrigger) method = await pickPhotoUpload(page, photoTrigger, asset);
-  else method = await attachViaButtonOrInput(page, null, asset.path);
+  else if (photoTrigger) {
+    const up = await pickPhotoUpload(page, photoTrigger, asset);
+    method = up && up.method ? up.method : String(up || "");
+    if (up && up.seen) diagExtra.titleUpload.popup = up.seen;
+  } else method = await attachViaButtonOrInput(page, null, asset.path);
+  diagExtra.titleUpload.method = method || null;
   if (!method) throw new StageError("file-input", "타이틀 사진 첨부를 열지 못했습니다(input[type=file]·트리거 없음).", EXIT.UI_FAILED);
   info(`타이틀 이미지 업로드: ${asset.file} (${method})`);
 
@@ -1889,6 +2107,15 @@ async function runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warn
   const applyBtn = findTitleApplyButton(applySnap);
   const aMark = dialogMark();
   info(`'${applyBtn.text || applyBtn.ariaLabel}' 클릭`);
+  // 되돌릴 수 없는 '바로적용' 직전에 시도 기록을 state 에 남긴다 — 결과 확인에 실패해 다음 실행이 다시 볼 때
+  // "이 자산(sha)으로 적용을 시도했다"는 근거가 된다.
+  if (state) {
+    try {
+      const prev = getPartRecord(cs, "title") || {};
+      setPartRecord(cs, "title", Object.assign({}, prev, { status: "applying", stage: "title-apply", via: prev.via || null, file: asset.file, sha256: asset.sha256, applyingAt: nowIso() }));
+      saveState(state);
+    } catch (e) {}
+  }
   await clickItem(applyBtn);
   await sleep(T(200));
   await confirmDialogIfNeeded(page);
@@ -2105,12 +2332,17 @@ async function runGateFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warni
   const baselineImgs = new Set((snap.images || []).map((i) => String(i.src || "")).filter(Boolean));
   const gMark = dialogMark();
   let method = "";
-  if (gateTrigger) method = await pickPhotoUpload(page, gateTrigger, asset);
-  else method = await attachViaButtonOrInput(page, null, asset.path);
+  if (gateTrigger) {
+    const up = await pickPhotoUpload(page, gateTrigger, asset);
+    method = up && up.method ? up.method : String(up || "");
+    if (up && up.seen) diagExtra.gateUpload.popup = up.seen;
+  } else method = await attachViaButtonOrInput(page, null, asset.path);
+  diagExtra.gateUpload.method = method || null;
   if (!method) throw new StageError("file-input", "대문 사진 첨부를 열지 못했습니다(사진 버튼·파일 선택창·업로더 창을 찾지 못함).", EXIT.UI_FAILED);
   info(`대문 이미지 업로드: ${asset.file} (${method})`);
 
   // 이미지가 편집 화면에 들어올 때까지 폴링 (새 이미지 src 등장 / 파일명 노출 / 오류 알림)
+  // allowAny=true: 삽입 확인 레이어가 role=dialog 없이 뜰 수 있어 같은 이름의 보이는 버튼도 누른다.
   const insSnap = await waitWithProgressClicks(
     page,
     (s) => {
@@ -2129,7 +2361,9 @@ async function runGateFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warni
       return ed;
     },
     /^(확인|삽입|추가|추가하기|업로드|등록하기|적용|올리기)$/,
-    T(30000)
+    T(30000),
+    4,
+    true
   );
   if (!insSnap) throw new StageError("gate-upload-wait", "대문 이미지가 편집 화면에 반영되지 않았습니다: " + asset.file, EXIT.UI_FAILED);
   const insErr = alertErrorText(insSnap) || dialogsSince(gMark).map((d) => d.message).find(isFailDialogText) || "";
@@ -2236,14 +2470,27 @@ function cafeIntroFromData(cafe) {
   return "";
 }
 
+// Studio 기본 정보의 필수 소개 칸 판별 — 실측 2차: 페이지 라벨이 '카페 소개 *' 가 아니라 '카페 설명 *'이다
+// (진단 본문: "카페 설명 * 카페 설명을 입력해 주세요. 입력하신 내용은 카페 메인, 검색결과등에 카페리스트에 반영됩니다.").
+// 예전 코드는 '카페소개' 만 찾아서 실제 페이지에서 이 칸을 못 찾았다.
+export function isCafeIntroFieldCtx(ctx, placeholder) {
+  const c = compact(ctx || "");
+  const p = compact(placeholder || "");
+  if (c.includes("카페소개") || c.includes("카페설명")) return true;
+  if (c.includes("카페") && (c.includes("소개") || c.includes("설명"))) return true;
+  if (p.includes("50자")) return true;
+  return false;
+}
+
 async function fillEmptyCafeIntro(page, cafe) {
   const val = cafeIntroFromData(cafe);
   if (!val) return false;
   const s = await scanPage(page);
-  const field = (s.inputs || []).find((i) => i.tag === "textarea" && compact(i.ctx || "").includes("카페소개"));
+  const tas = (s.inputs || []).filter((i) => i.tag === "textarea");
+  const field = tas.find((i) => isCafeIntroFieldCtx(i.ctx, i.placeholder)) || (tas.length === 1 ? tas[0] : null);
   if (!field || String(field.value || "").trim()) return false;
   await fillItem(field, val);
-  info(`카페 소개(필수 칸)가 비어 있어 카페 데이터의 한 줄 소개로 채웠습니다: ${val}`);
+  info(`카페 소개/설명(필수 칸)이 비어 있어 카페 데이터의 한 줄 소개로 채웠습니다: ${val}`);
   return true;
 }
 
@@ -2316,6 +2563,13 @@ async function runStudioIconFlow(page, cafe, clubId, opts, asset, cs, diagExtra,
   await dismissAlert(page);
 
   diagExtra.stage = "icon-save";
+  // 실측 2차: '카페 설명 *' 이 필수인데 비어 있으면 저장이 조용히 막혔고(성공/오류 알림 없음) 재조회에도 기본 아이콘 그대로였다.
+  // → 저장 직전에 빈 필수 소개 칸을 카페 데이터 한 줄 소개로 미리 채운다(이미 값이 있으면 건드리지 않음).
+  let introFilled = false;
+  try {
+    introFilled = await fillEmptyCafeIntro(page, cafe);
+  } catch (e) {}
+  diagExtra.iconIntroFilled = introFilled;
   const saveSnap = await waitForScan(page, (s) => !!findIconSaveButton(s), T(10000));
   const saveBtn = saveSnap ? findIconSaveButton(saveSnap) : null;
   if (!saveBtn) throw new StageError("icon-save-button", "기본 정보 '수정하기'(저장) 버튼을 찾지 못했습니다.", EXIT.UI_FAILED);
@@ -2329,29 +2583,64 @@ async function runStudioIconFlow(page, cafe, clubId, opts, asset, cs, diagExtra,
     const nd = dialogsSince(mark);
     if (nd.some((d) => isFailDialogText(d.message))) return "err";
     if (nd.some((d) => isSuccessDialogText(d.message))) return "ok";
+    if ((s.inputs || []).some((i) => String(i.invalid || "") === "true")) return "err";
     if (/성공적으로\s*반영되었습니다|저장되었습니다|수정되었습니다|변경되었습니다/.test(String(s.text || ""))) return "ok";
     return "";
   };
   let iMark = iMark0;
-  let okSnap = await waitForScan(page, (s) => !!iconOutcome(iMark)(s), T(20000));
-  let ioc = okSnap ? iconOutcome(iMark)(okSnap) : "";
+  let okSnap = null;
+  let ioc = "";
+  {
+    // 신호 대기 — 일반 확인 대화상자(확인/예)는 눌러 주고, '수정하기' 가 편집 모드 전환뿐이어서
+    // 새 저장 버튼(저장하기/완료 등)이 나타나면 한 번 더 누른다.
+    const deadline = Date.now() + T(20000);
+    let clickedSecond = false;
+    const clickedName = compact(saveBtn.text || saveBtn.ariaLabel || "");
+    while (Date.now() < deadline) {
+      const s = await scanPage(page);
+      const oc = iconOutcome(iMark)(s);
+      if (oc) {
+        okSnap = s;
+        ioc = oc;
+        break;
+      }
+      const conf = (s.clickables || []).find((c) => !c.disabled && c.inDialog && /^(확인|예|계속)$/.test(compact(c.text || "")));
+      if (conf) {
+        try {
+          await clickItem(conf);
+        } catch (e) {}
+        await sleep(T(250));
+        continue;
+      }
+      if (!clickedSecond) {
+        const b2 = (s.clickables || []).find((c) => !c.disabled && /^(저장하기|저장|완료|등록하기|적용하기)$/.test(compact(c.text || "")) && compact(c.text || "") !== clickedName);
+        if (b2) {
+          clickedSecond = true;
+          info(`추가 저장 버튼 '${b2.text || b2.ariaLabel}' 클릭`);
+          try {
+            await clickItem(b2);
+          } catch (e) {}
+        }
+      }
+      await sleep(T(250));
+    }
+  }
   if (ioc === "err") {
     let saveErr = alertErrorText(okSnap) || dialogsSince(iMark).map((d) => d.message).find(isFailDialogText) || "";
-    // 실측: '카페 소개 *' 칸이 비어 있다 — 필수 입력 안내가 나오면 카페 데이터 한 줄 소개로 채우고 한 번 더 저장한다.
-    if (/소개/.test(saveErr) && /입력|주세요|필수/.test(saveErr)) {
+    // 실측: '카페 소개/설명 *' 칸이 비어 있다 — 필수 입력 안내가 나오면 카페 데이터 한 줄 소개로 채우고 한 번 더 저장한다.
+    if (/소개|설명/.test(saveErr) && /입력|주세요|필수/.test(saveErr)) {
       try {
         await dismissAlert(page);
       } catch (e) {}
       const filled = await fillEmptyCafeIntro(page, cafe);
-      if (filled) {
-        const sb2 = findIconSaveButton(await scanPage(page));
-        if (sb2) {
-          iMark = dialogMark();
-          await clickItem(sb2);
-          okSnap = await waitForScan(page, (s) => !!iconOutcome(iMark)(s), T(20000));
-          ioc = okSnap ? iconOutcome(iMark)(okSnap) : "";
-          saveErr = ioc === "err" ? alertErrorText(okSnap) || dialogsSince(iMark).map((d) => d.message).find(isFailDialogText) || saveErr : "";
-        }
+      const sb2 = findIconSaveButton(await scanPage(page));
+      if (sb2) {
+        iMark = dialogMark();
+        info(`소개 입력 ${filled ? "완료" : "(이미 값 있음)"} — '${sb2.text || sb2.ariaLabel}' 재클릭`);
+        await clickItem(sb2);
+        okSnap = await waitForScan(page, (s) => !!iconOutcome(iMark)(s), T(20000));
+        ioc = okSnap ? iconOutcome(iMark)(okSnap) : "";
+        saveErr = ioc === "err" ? alertErrorText(okSnap) || dialogsSince(iMark).map((d) => d.message).find(isFailDialogText) || saveErr : "";
       }
     }
     if (ioc === "err") {
@@ -2364,6 +2653,16 @@ async function runStudioIconFlow(page, cafe, clubId, opts, asset, cs, diagExtra,
     await dismissAlert(page);
   } else {
     warn("아이콘 저장 결과 알림을 보지 못했습니다 — 재조회로 실제 저장 여부를 확인합니다.");
+    // 다음 진단에 남기도록 저장 직후 화면 흔적을 기록한다(재조회로 넘어가면 사라지므로)
+    try {
+      const probeSnap = await scanPage(page);
+      diagExtra.iconSaveProbe = {
+        dialogs: (probeSnap.dialogs || []).slice(0, 5).map((d) => String(d.text || "").slice(0, 200)),
+        screenTail: String(probeSnap.text || "").slice(-1200),
+        introValue: ((probeSnap.inputs || []).find((i) => i.tag === "textarea") || {}).value || "",
+        nativeDialogs: dialogsSince(iMark0).slice(-5).map((d) => String(d.message || "").slice(0, 200)),
+      };
+    } catch (e) {}
   }
 
   diagExtra.stage = "verify";
@@ -2447,7 +2746,7 @@ async function runIconFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warni
 
 // ------------------------------------------------------------------ 실행 (파트 1개 → 카페 1개)
 
-async function runPart(page, cafe, part, clubId, opts, asset, cs, diagExtra, warnings) {
+async function runPart(page, cafe, part, clubId, opts, asset, cs, diagExtra, warnings, state) {
   diagExtra.stage = "discover";
   const disc = await discoverDesignTarget(page, cafe, part, clubId, opts);
   diagExtra.tried = disc.tried;
@@ -2462,7 +2761,7 @@ async function runPart(page, cafe, part, clubId, opts, asset, cs, diagExtra, war
   info(`[${part}] 작업 화면 발견: via=${target.via} url=${safeUrl(page)} status=${disc.cls.status}`);
 
   let r;
-  if (part === "title") r = await runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warnings);
+  if (part === "title") r = await runTitleFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warnings, state);
   else if (part === "gate") r = await runGateFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warnings);
   else r = await runIconFlow(page, cafe, clubId, opts, asset, cs, diagExtra, warnings);
   r.via = target.via;
@@ -2545,7 +2844,7 @@ async function runCafe(cafe, opts, state, partKeys) {
         assets: [{ key: part, file: asset.file, width: asset.width, height: asset.height, bytes: asset.bytes, sha256: asset.sha256 }],
       };
       try {
-        const r = await runPart(page, cafe, part, clubId, opts, asset, cs, diagExtra, warnings);
+        const r = await runPart(page, cafe, part, clubId, opts, asset, cs, diagExtra, warnings, state);
         const exitCode = r.exitCode || EXIT.OK;
         if (!r.dryRun) {
           if (exitCode === EXIT.TITLE_BLOCKED) {
@@ -2877,6 +3176,41 @@ export function runSelftest() {
     "타이틀 정책: 파일명은 우리 것·sha 다름 → replace"
   );
   assert(isFailDialogText("사진을 첨부해 주세요.") === true && isSuccessDialogText("타이틀 이미지가 적용되었습니다.") === true && isSuccessDialogText("대문을 적용하시겠습니까?") === false, "네이티브 대화상자 성공/오류 판별");
+
+  // ---- 2차 실측 회귀 (2026-12-23T11:25~11:27Z diag_round2)
+  assert(isOpaqueTitleSrc("https://cafeptthumb-phinf.pstatic.netundefined/") === true, "2차 실측: 깨진 타이틀 img src(undefined) → opaque");
+  assert(isOpaqueTitleSrc("https://phinf.pstatic.net/cafe_title_31837305/savejeong-title-1080x260.png?type=w1080") === false, "정상 타이틀 이미지 URL 은 opaque 아님");
+  assert(isOpaqueTitleSrc("") === true && isOpaqueTitleSrc("https://cafeptthumb-phinf.pstatic.net/") === true, "빈 URL·경로만 있는 URL → opaque");
+  const opaqueTitleSnap = mkSnap({
+    text: "카페 타이틀 이미지 최적 사이즈는 가로 1080px, 세로 50~340px 입니다. 등록한 사진을 클릭하면 편집할 수 있습니다. 사진변경 바로적용 미리보기",
+    images: [{ src: "https://cafeptthumb-phinf.pstatic.netundefined/", alt: "카페로고", w: 955, h: 16 }],
+    clickables: [{ ref: "cms-1", tag: "a", text: "사진변경", ariaLabel: "", disabled: false, inDialog: false, id: "newLogoBtn" }],
+  });
+  assert(classifyTitlePage(opaqueTitleSnap).status === "title-ready", "2차 실측 타이틀 화면 분류(title-ready)");
+  const oImg = findTitleImage(opaqueTitleSnap);
+  assert(!!oImg && oImg.src === "https://cafeptthumb-phinf.pstatic.netundefined/" && isOpaqueTitleSrc(oImg.src) === true, "2차 실측: findTitleImage 가 깨진 카페로고 img 를 기존 타이틀로 잡음");
+  assert(titlePageShowsRegisteredPhoto(opaqueTitleSnap) === true, "2차 실측: '등록한 사진' 문구/사진변경 링크 → 등록된 사진 있음");
+  assert(titlePageShowsRegisteredPhoto(realTitleSnap) === false, "1차 실측(사진 첨부하기)은 등록된 사진 없음");
+  assert(titleRecordShowsApplyAttempt({ status: "blocked", stage: "title-apply", sha256: assetSha }, assetSha) === true, "2차 실측: blocked 기록에 stage=title-apply 보존 + 같은 sha → 시도 기록 있음");
+  assert(titleRecordShowsApplyAttempt({ status: "applying", sha256: assetSha }, assetSha) === true, "applying 기록 + 같은 sha → 시도 기록 있음");
+  assert(titleRecordShowsApplyAttempt({ status: "blocked", sha256: assetSha }, assetSha) === false, "stage 없는 blocked 기록은 시도 근거 아님");
+  assert(titleRecordShowsApplyAttempt({ status: "blocked", stage: "title-apply", sha256: "b".repeat(64) }, assetSha) === false, "다른 sha 는 시도 근거 아님");
+
+  // 2차 실측: 사진 업로더 팝업 — 확인 버튼이 이미지 링크(<a><img alt="확인"></a>)라 text 가 비어 있고 ariaLabel 에만 이름
+  const popupSnap = mkSnap({
+    clickables: [
+      { ref: "cms-p1", tag: "a", text: "", ariaLabel: "확인", disabled: false, inDialog: false, id: "btn_confirm" },
+      { ref: "cms-p2", tag: "a", text: "취소", ariaLabel: "", disabled: false, inDialog: false, id: "btn_cancel" },
+    ],
+  });
+  const pBtn = findUploaderProgressButton(popupSnap);
+  assert(!!pBtn && pBtn.ref === "cms-p1" && compact(pBtn.ariaLabel) === "확인", "업로더 진행 버튼: 이미지 링크의 ariaLabel '확인' 탐색(취소 제외)");
+  assert(findUploaderProgressButton(mkSnap({ clickables: [{ ref: "cms-p1", tag: "a", text: "취소", ariaLabel: "", disabled: false }] })) === null, "업로더 진행 버튼: 취소만 있으면 null");
+
+  // 2차 실측: Studio 기본 정보 소개 칸 라벨은 '카페 설명 *'
+  assert(isCafeIntroFieldCtx("카페 설명 * 카페 설명을 입력해 주세요. 입력하신 내용은 카페 메인, 검색결과등에 카페리스트에 반영됩니다.", "최대 50자까지 입력할 수 있습니다.") === true, "2차 실측: '카페 설명 *' textarea 필드 판별");
+  assert(isCafeIntroFieldCtx("카페 소개 * 카페 소개를 입력해 주세요.", "") === true, "기존 '카페 소개 *' textarea 필드 판별");
+  assert(isCafeIntroFieldCtx("PC 카페 이름 * 최근 카페 이름 또는 매니지 변경일 기준", "최대 30자까지 입력할 수 있습니다.") === false, "다른 입력 칸(카페 이름)은 소개 필드 아님");
 
   // 알림 판별
   const alertErr = mkSnap({ dialogs: [{ text: "타이틀 이미지 업로드에 실패했습니다. 잠시 후 다시 시도해 주세요.", role: "alertdialog" }] });
