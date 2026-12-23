@@ -40,6 +40,14 @@ function emit(ev) {
   } catch (e) {}
 }
 
+// CAFE_SETUP_MOCK_BODY_ZWSP=1: 실제 SmartEditor ONE innerText 처럼 문단 앞뒤에 \u200b 를 끼우고
+// 줄바꿈을 \r\n 으로 바꿔 본문 길이를 부풀린다(1,339자 → ~1,377자). 본문 검증 오탐 수정 회귀 테스트용.
+function editorInnerText(s) {
+  const raw = String(s || "");
+  if (process.env.CAFE_SETUP_MOCK_BODY_ZWSP !== "1") return raw;
+  return "\u200b" + raw.split("\n").map((l) => (l ? "\u200b" + l : l)).join("\r\n") + "\u200b\u200b";
+}
+
 const sim = {
   scenario: SCENARIO,
   exists: SCENARIO !== "notexists" && SCENARIO !== "manualform",
@@ -249,7 +257,7 @@ class MockLocator {
   async innerText() {
     if (!this._els.length) throw new Error("mock: no element for innerText " + this.selector);
     const e = this._els[0];
-    if (e.editor) return String(sim.editorText || "");
+    if (e.editor) return editorInnerText(sim.editorText);
     if (e.titleField) return String(sim.titleValue || "");
     return String(e.text !== undefined ? e.text : e.value || "");
   }

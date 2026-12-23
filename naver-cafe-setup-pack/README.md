@@ -44,7 +44,7 @@ naver-cafe-setup-pack/
 ├─ tools/
 │  ├─ build_data.mjs     ← .md → JSON 변환기 (재현용)
 │  ├─ mock_browser.mjs   ← Playwright mock (브라우저 없이 흐름 검증)
-│  └─ mock_test.mjs      ← mock 시나리오 테스트 A~G
+│  └─ mock_test.mjs      ← mock 시나리오 테스트 A~L
 └─ README.md
 ```
 
@@ -69,11 +69,11 @@ naver-cafe-setup-pack/
      - 이미 ‘공개(바로 가입)’면 클릭 없이 already 로 끝나고, ‘공개(가입 승인)’ 등 다른 값이면 `바로 가입` 키워드로 바꿉니다.
    - 카페 타입 — 기본값 **일반 카페** 유지
    - 후보 주소(`/ca-fe/home/create` → `/ca-fe/create` → `section.cafe.naver.com/ca-fe/home/create`)를 차례로 시도하고, `#app`이 빈 화면(SPA 라우트 미매칭)이면 30초를 기다리지 않고 다음 후보로 넘어갑니다.
-3. 아래는 스크립트가 하지 않고 **눈에 보이는 Chrome 창에서 원영님이 직접** 합니다(최대 180초 대기하며 개설 완료를 자동 감지):
+3. 아래는 스크립트가 하지 않고 **눈에 보이는 Chrome 창에서 원영님이 직접** 합니다(최대 300초=5분 대기하며 개설 완료를 자동 감지):
    - 실명 확인(본인인증) — 안내가 뜨면 `[실명 확인하기]` 직접 클릭
    - 약관 동의·캡차·최종 **[만들기]** 버튼 클릭
    - 캡차 자동 풀이·본인인증 우회는 절대 하지 않습니다.
-4. **방탄 폴백(2026-12-23 추가)**: 폼을 자동으로 찾지 못해도 바로 `exit 7`로 죽지 않습니다. 열린 창에서 카페 이름(`data.name`)·주소(`data.slug`)를 직접 입력해 [만들기]를 누르라는 안내를 띄우고 최대 180초 더 기다립니다. 입력 화면이 보이면 이름·주소 등은 그때 다시 자동으로 채워 드립니다. 개설이 확인되면 그대로 글 등록으로 이어지고, 끝내 확인되지 않을 때만 `exit 5`(개설 미확인)로 끝납니다.
+4. **방탄 폴백(2026-12-23 추가)**: 폼을 자동으로 찾지 못해도 바로 `exit 7`로 죽지 않습니다. 열린 창에서 카페 이름(`data.name`)·주소(`data.slug`)를 직접 입력해 [만들기]를 누르라는 안내를 띄우고 최대 300초(5분) 더 기다립니다. 입력 화면이 보이면 이름·주소 등은 그때 다시 자동으로 채워 드립니다. 개설이 확인되면 그대로 글 등록으로 이어지고, 끝내 확인되지 않을 때만 `exit 5`(개설 미확인)로 끝납니다.
 5. 개설 완료를 감지하면(원래 탭 URL 변경 또는 공개 주소 HTTP 확인) `state.json`에 `created=true` 기록 후 바로 글 등록 단계로 넘어갑니다.
 
 > 2026-12-23 이전 버전의 `code=7` 원인: `https://cafe.naver.com/ca-fe/create` 는 라우트가 매칭되지 않는 주소여서 `#app`이 `<!---->` 빈 화면으로 끝났습니다(입력 폼도 실명확인 블록도 없음). 실제 라우트는 `/ca-fe/home/create` 입니다.
@@ -88,7 +88,8 @@ naver-cafe-setup-pack/
 - 게시판은 카페 홈의 메뉴 링크(`/menus/{id}`, `menuid=`)에서 이름을 매칭해 해당 메뉴의 글쓰기 화면(`/ca-fe/cafes/{cafeId}/menus/{menuId}/articles/write`)으로 이동합니다.
 - **읽기 권한**: 새싹회원은 공지사항·가입인사·출석체크만, 일반회원(등업) 이상만 정보·씨앗 게시판을 읽고 씁니다(카페 관리 > 게시판 설정에서 읽기 권한 지정).
 - **게시판이 아직 없으면**(기본 게시판만 있으면) `BOARD_FALLBACK` 로그를 남기고 사용 가능한 게시판(자유게시판 등)에 안전하게 올립니다 (`keepDefaultBoardIfMissing`). 이 경우 `state.json`의 `boardFallback=true`와 마지막 수동 안내에 표시됩니다.
-- 입력: 제목(`textarea[placeholder*="제목"]`) → 본문(SmartEditor ONE `contenteditable`, 모든 프레임 탐색) → 클립보드 붙여넣기 → `insertText` → 줄 단위 타이핑 순 폴백, 길이/앞부분 검증 후 `등록` 클릭.
+- 입력: 제목(`textarea[placeholder*="제목"]`) → 본문(SmartEditor ONE `contenteditable`, 모든 프레임 탐색) → 클립보드 붙여넣기 → `insertText` → 줄 단위 타이핑 순 폴백, 검증 후 `등록` 클릭.
+  - 본문 검증은 비교 전에 NFC 정규화 + `\u200b`·`\uFEFF`·`\u00a0`·`\r`·연속 공백/개행을 제거한 뒤 비교합니다(SmartEditor ONE은 1,339자 입력을 1,361자로 읽음). 정규화 후 완전 일치하면 통과, 아니면 **길이 92~108% + 문자 유사도 95% 이상 + 첫 24자/끝 16자 일치**를 모두 만족해야 통과.
 - **멱등성**(`state.json`):
   - 게시 전 `attempting` 기록 → 실패 시 `failed`(재실행 시 재시도) → 성공 시 `posted`(+글 주소) → 이후 재실행은 `SKIP`.
   - **등록 버튼을 누르기 직전** `publishing` 을 저장합니다(클릭 직후 결과 기록 전에 프로세스가 끊겨도 재실행이 중복 게시하지 않도록).
@@ -146,7 +147,7 @@ naver-cafe-setup-pack/
 
 ## 5. 자동으로 안 되는 것 — 원영님이 직접 해 주세요
 
-1. **실명확인(본인인증)·약관 동의·캡차·최종 [만들기] 클릭** — 창에서 직접. 스크립트는 입력값을 미리 채우고 최대 180초 대기하며 완료를 감지합니다.
+1. **실명확인(본인인증)·약관 동의·캡차·최종 [만들기] 클릭** — 창에서 직접. 스크립트는 입력값을 미리 채우고 최대 300초(5분) 대기하며 완료를 감지합니다.
 2. **게시판 만들기(8개/7개, 출석체크 포함)** — 개설 직후에는 기본 게시판만 자동 생성됩니다. 런칭팩의 게시판 이름·설명대로 카페 관리에서 만든 뒤, 기본 게시판에 임시 등록된 글(`BOARD_FALLBACK`)이 있으면 해당 게시판으로 옮겨 주세요.
 3. **공지·가입인사 글 상단 고정** — 글 등록은 자동이지만 ‘상단 고정’은 카페 관리에서 직접 해 주세요.
 4. **카페 소개·검색어·읽기 권한·등업 기준 설정** — 개설 화면에 없는 항목이라 카페 관리에서 JSON 값 그대로 입력해 주세요. 특히 게시판 읽기 권한(새싹회원: 공지·가입인사·출석체크만 / 일반회원 이상: 정보·씨앗 게시판)과 등업 기준(인사글 1회 + 출석체크 1회)을 맞춰 주세요.
@@ -159,7 +160,7 @@ naver-cafe-setup-pack/
 
 - `node --check cafe_setup.mjs` · `tools/build_data.mjs` · `tools/mock_browser.mjs` · `tools/mock_test.mjs` 통과
 - `node cafe_setup.mjs --selftest` → `SELFTEST OK: cafes=2 posts=10 (5+5) banned(savejeong seed+welcome)=0 sourceBlocks=2~3lines` (slug 정규식·20바이트, 실제 테마 이름, 공개(바로 가입), joinPolicy/levelUpRule/readPermission, 옛 문구 잔존, euc-kr not-found 판정, legacy state 마이그레이션까지 검사)
-- `node tools/mock_test.mjs` → `MOCK TEST OK (A~K 전체 통과)`
+- `node tools/mock_test.mjs` → `MOCK TEST OK (A~L 전체 통과)`
   - A. existing → 5편 등록 → 재실행 시 전부 skip
   - B. not exists → 개설 폼 자동 입력(이름/주소/대분류/소분류/공개설정) → 개설 감지 → 5편 등록 → 재실행 skip (`/ca-fe/home/create` 이동 확인)
   - C. `--seed-only` + 미개설 → 개설·게시 없이 exit 1
@@ -170,13 +171,15 @@ naver-cafe-setup-pack/
   - I. savejeong notexists → 경제/금융 > 보험 소분류·자동승인·slug `savejeongins` → 5편 등록
   - J. 가입 설정이 ‘공개(가입 승인)’로 돼 있으면 → ‘공개 카페(바로 가입)’ 옵션을 클릭해 변경
   - K. 소분류 로딩 지연(disabled 3회) → 기다렸다가 ‘재테크’ 선택
+  - L. SmartEditor ONE 본문 `\u200b`·`\u00a0`·`\r` 팽창(1,339자→1,361자 오탐) → 오탐 없이 5편 등록
   - F. `--selftest` / `--plan` 정상
 
 ### 6-1. AI 교차검토 반영 (2026-12-23 — 4AI 실제 호출)
 
 제미나이(무료 API `gemini-3.5-flash-lite`) · 지피티 웹 · 클로드 웹 · 퍼플렉시티 웹 4곳을 실제로 호출해 받은 검토 의견만 반영했습니다(원문: `downloads/naver-cafes-20261223/ai-cross-review-20261223.md`).
 
-- 반영: ① `probeCafeViaHttp` euc-kr·utf-8 두 디코딩 모두에서 not-found 확인 + **cafeId 필수**(200+글자수만으로 성공 판정하지 않음) + fetch 6초 제한 ② 개설 화면 재이동 직전 HTTP 재확인 ③ manualMode 재입력은 빈 칸만(`keepExisting`) ④ 제목 영역 `contenteditable` 은 본문 후보에서 제외 ⑤ 본문 검증 강화(전체 일치 또는 97~103%+앞 24자+뒤 16자), 폴백마다 매번 비우기 ⑥ 등록 직전 `publishing` 저장 → 재실행 자동 스킵 ⑦ `run.lock` 동시 실행 방지 ⑧ 금지어 NFC 정규화·공백 제거 검사 + 회사명 추가(신한·농협·롯데·라이나·AIA 등) ⑨ 임시저장 불러오기 dialog 는 취소.
+- 반영: ① `probeCafeViaHttp` euc-kr·utf-8 두 디코딩 모두에서 not-found 확인 + **cafeId 필수**(200+글자수만으로 성공 판정하지 않음) + fetch 6초 제한 ② 개설 화면 재이동 직전 HTTP 재확인 ③ manualMode 재입력은 빈 칸만(`keepExisting`) ④ 제목 영역 `contenteditable` 은 본문 후보에서 제외 ⑤ 본문 검증(정규화 후 일치 또는 92~108%+유사도 95%+앞 24자+뒤 16자), 폴백마다 매번 비우기 ⑥ 등록 직전 `publishing` 저장 → 재실행 자동 스킵 ⑦ `run.lock` 동시 실행 방지 ⑧ 금지어 NFC 정규화·공백 제거 검사 + 회사명 추가(신한·농협·롯데·라이나·AIA 등) ⑨ 임시저장 불러오기 dialog 는 취소.
+- 2026-12-23 추가 수정(실행 로그 반영): ① 본문 입력 검증 오탐 수정 — SmartEditor ONE 이 `\u200b` 등으로 1,339자를 1,361자로 읽어 실패하던 문제(정규화 + 92~108%·유사도 95%·앞뒤 문구), mock L 회귀 테스트 추가 ② 카페 개설 완료 대기 180초 → **300초(5분)**.
 - 확인불가로 남긴 것: 실제 로그인 SmartEditor ONE DOM(제목·본문 셀렉터, 등록 버튼, 등록 후 URL) — 네이버 로그인 금지로 미검증. 첫 실행이 실패하면 `logs\diag_*.json` 으로 셀렉터를 보정합니다.
 
 > 실제 네이버 대상 실행은 이 환경에서 하지 않았습니다(PC 전용 원칙). 실제 첫 실행은 열린 창에서 실명확인/만들기 버튼을 직접 눌러 주세요.

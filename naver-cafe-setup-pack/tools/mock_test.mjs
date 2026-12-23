@@ -10,6 +10,7 @@
 //   I. savejeong notexists : 경제/금융 > 보험 소분류 · 자동승인 · slug savejeongins
 //   J. opentype-wrong : '공개(가입 승인)' 로 돼 있으면 '공개 카페(바로 가입)' 를 클릭해 바꾼다
 //   K. child-delay : 소분류 목록 로딩 지연(disabled) → 기다렸다가 소분류 선택
+//   L. body-zwsp   : SmartEditor ONE 처럼 본문 innerText에 \u200b·\u00a0·\r 이 섞여 길이가 부풀어도(1,339→1,361 오탐) 통과
 //
 // 사용: node tools/mock_test.mjs
 
@@ -292,6 +293,24 @@ function dataOf(slug) {
   assert(r.events.filter((e) => e.type === "publish").length === 5, "이후 글 5편 등록");
 }
 
+// ---------------- L. SmartEditor ONE 본문 \u200b 팽창(1361/1339) → 오탐 없이 5편 등록
+{
+  const home = freshHome("L");
+  const r = runCase("L", {
+    scenario: "existing",
+    slug: "savejeongins",
+    dataFile: "savejeongins.json",
+    args: ["--cafe", "savejeong"],
+    home,
+    extraEnv: { CAFE_SETUP_MOCK_BODY_ZWSP: "1" },
+  });
+  results.push("[L] SmartEditor ONE \u200b\u00a0\r 팽창(본문 1,339자→1,361자 오탐) → 5편 모두 등록");
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-500) + r.stderr.slice(-300) : ""}`);
+  assert(!/본문 입력을 확인하지 못했습니다/.test(r.stdout + r.stderr), "본문 검증 오탐 없음");
+  const pubs = r.events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5, `publish 5건 (got ${pubs.length})`);
+}
+
 // ---------------- F. selftest / plan
 {
   const r = spawnSync(process.execPath, [SCRIPT, "--selftest"], { encoding: "utf8", timeout: 30000 });
@@ -308,5 +327,5 @@ function dataOf(slug) {
 
 console.log(results.join("\n"));
 console.log("");
-console.log(failures === 0 ? "MOCK TEST OK (A~K 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+console.log(failures === 0 ? "MOCK TEST OK (A~L 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
 process.exit(failures === 0 ? 0 : 1);

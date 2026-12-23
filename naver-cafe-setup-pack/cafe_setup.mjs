@@ -17,8 +17,8 @@
 //
 // 원칙:
 //   - 카페 개설 화면(https://cafe.naver.com/ca-fe/home/create)은 '가능한 범위'에서 입력값만 미리 채운다.
-//     실명확인·약관·캡차·최종 '만들기' 클릭은 눈에 보이는 Chrome 창에서 원영님이 직접 한다(최대 180초 대기).
-//     폼을 못 찾으면 exit 7 대신 수동 입력 안내를 띄우고 180초 더 기다린다(방탄 폴백).
+//     실명확인·약관·캡차·최종 '만들기' 클릭은 눈에 보이는 Chrome 창에서 원영님이 직접 한다(최대 300초=5분 대기).
+//     폼을 못 찾으면 exit 7 대신 수동 입력 안내를 띄우고 300초 더 기다린다(방탄 폴백).
 //   - 캡차·본인인증을 우회하거나 자동으로 풀지 않는다.
 //   - 글은 state.json 으로 멱등성 관리(attempting 기록 → posted 면 재실행 시 스킵 → 실패 시 재시도 가능).
 //   - 게시판이 아직 없으면(기본 게시판만 있으면) keepDefaultBoardIfMissing 으로 사용 가능한 게시판에 올리고 로그로 안내.
@@ -71,7 +71,7 @@ function secEnv(name, def) {
   const n = Number(process.env[name] || def);
   return Number.isFinite(n) && n > 0 ? n : def;
 }
-const CREATE_WAIT_MS = T(secEnv("CAFE_SETUP_CREATE_WAIT_SEC", 180) * 1000);
+const CREATE_WAIT_MS = T(secEnv("CAFE_SETUP_CREATE_WAIT_SEC", 300) * 1000);
 const LOGIN_WAIT_MS = T(secEnv("CAFE_SETUP_LOGIN_WAIT_SEC", 180) * 1000);
 
 const CHROMIUM_SANDBOX = process.env.CAFE_SETUP_TEST_NO_SANDBOX !== "1";
@@ -1705,8 +1705,83 @@ async function readEditorBody(body) {
   }
 }
 
+// SmartEditor ONE 은 contenteditable 의 innerText 를 읽을 때 문단마다 \u200b(제로폭 공백)를 끼우고
+// \r·\u00a0(nbsp)·연속 공백/개행을 섞는다. 실측: 1,339자 본문 입력 → 1,361자(+1.6%)로 읽힘.
+//  그래서 비교 전에 보이지 않는 문자와 공백을 모두 정규화한 뒤 비교한다.
+const INVISIBLE_CHARS_RE = /[\u00ad\u200b-\u200f\u2060\ufeff]/g;
+function normalizeEditorText(s) {
+  return String(s || "")
+    .normalize("NFC")
+    .replace(INVISIBLE_CHARS_RE, "")
+    .replace(/\r/g, "")
+    .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n+/g, "\n")
+    .trim();
+}
+
 function compact(s) {
-  return String(s || "").replace(/\s+/g, "");
+  return normalizeEditorText(s).replace(/\s+/g, "");
+}
+
+// 본문 입력 검증 허용 범위
+//  - 정규화 후 공백 제외 문자열이 완전히 같으면 즉시 통과
+//  - 아니면 길이 92%~108% + 문자 유사도 95% 이상 + 첫 24자/끝 16자 문구 일치를 모두 만족해야 통과
+//    (중간 누락·중복·다른 글로 바뀐 경우는 유사도·앞뒤 문구에서 걸러진다)
+export const BODY_VERIFY = {
+  ratioMin: 0.92,
+  ratioMax: 1.08,
+  similarityMin: 0.95,
+  headChars: 24,
+  tailChars: 16,
+};
+
+function charSimilarity(a, b) {
+  // 공백 제외 정규화 문자열의 편집거리 기반 유사도 = 1 - 편집거리 / max(길이)
+  const n = a.length;
+  const m = b.length;
+  if (!n && !m) return 1;
+  if (!n || !m) return 0;
+  if (Math.min(n, m) / Math.max(n, m) < 0.8) return 0;
+  let prev = new Uint32Array(m + 1);
+  let cur = new Uint32Array(m + 1);
+  for (let j = 0; j <= m; j++) prev[j] = j;
+  for (let i = 1; i <= n; i++) {
+    cur[0] = i;
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= m; j++) {
+      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      const del = prev[j] + 1;
+      const ins = cur[j - 1] + 1;
+      const sub = prev[j - 1] + cost;
+      cur[j] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+    }
+    const t = prev;
+    prev = cur;
+    cur = t;
+  }
+  return 1 - prev[m] / Math.max(n, m);
+}
+
+export function compareEditorBody(currentRaw, targetRaw) {
+  const cur = compact(currentRaw);
+  const target = compact(targetRaw);
+  const rawLen = String(currentRaw || "").replace(/\s+/g, "").length;
+  const targetLen = target.length;
+  const ratio = targetLen ? cur.length / targetLen : 0;
+  const base = { len: cur.length, rawLen, targetLen, ratio, exact: false, similarity: 0, headOk: false, tailOk: false };
+  if (!cur) return { ...base, ok: false, reason: "empty" };
+  if (cur === target) return { ...base, ok: true, reason: "exact", exact: true, similarity: 1, headOk: true, tailOk: true };
+  const nHead = Math.min(BODY_VERIFY.headChars, target.length);
+  const nTail = Math.min(BODY_VERIFY.tailChars, target.length);
+  const headOk = cur.slice(0, nHead) === target.slice(0, nHead);
+  const tailOk = cur.slice(-nTail) === target.slice(-nTail);
+  const similarity = charSimilarity(cur, target);
+  const ratioOk = ratio >= BODY_VERIFY.ratioMin && ratio <= BODY_VERIFY.ratioMax;
+  const similarityOk = similarity >= BODY_VERIFY.similarityMin;
+  const ok = headOk && tailOk && ratioOk && similarityOk;
+  const reason = ok ? "fuzzy" : !headOk ? "head-mismatch" : !tailOk ? "tail-mismatch" : !ratioOk ? "length-ratio" : "similarity";
+  return { ...base, ok, reason, similarity, headOk, tailOk };
 }
 
 async function clearEditorBody(page, body) {
@@ -1725,21 +1800,7 @@ async function clearEditorBody(page, body) {
 }
 
 async function setEditorBody(page, body, text) {
-  const target = compact(text);
-  const targetLen = target.length;
-  const verify = async () => {
-    const cur = compact(await readEditorBody(body));
-    if (!cur) return { ok: false, len: 0 };
-    if (cur === target) return { ok: true, len: cur.length, exact: true };
-    // 전체 일치가 아니면 길이(97~103%) + 앞 24자 + 뒤 16자가 모두 맞아야 통과(중간 누락·중복 차단)
-    const ratio = cur.length / Math.max(1, targetLen);
-    const nHead = Math.min(24, target.length);
-    const nTail = Math.min(16, target.length);
-    const headOk = cur.slice(0, nHead) === target.slice(0, nHead);
-    const tailOk = cur.slice(-nTail) === target.slice(-nTail);
-    const ok = ratio >= 0.97 && ratio <= 1.03 && headOk && tailOk;
-    return { ok, len: cur.length };
-  };
+  const verify = async () => compareEditorBody(await readEditorBody(body), text);
 
   // 포커스 + 기존 내용 비우기 (모든 시도 전에 매번 비운다 → 폴백이 겹쳐 본문이 중복되는 것 방지)
   await clearEditorBody(page, body);
@@ -1752,7 +1813,7 @@ async function setEditorBody(page, body, text) {
     await page.keyboard.press("Control+V");
     await sleep(T(700));
     const v = await verify();
-    if (v.ok) return { ok: true, method: "paste", len: v.len };
+    if (v.ok) return { ...v, method: "paste" };
   } catch (e) {
     pasteErr = shortErr(e);
   }
@@ -1763,7 +1824,7 @@ async function setEditorBody(page, body, text) {
     await page.keyboard.insertText(text);
     await sleep(T(600));
     const v = await verify();
-    if (v.ok) return { ok: true, method: "insertText", len: v.len };
+    if (v.ok) return { ...v, method: "insertText" };
   } catch (e) {}
 
   // 3) 줄 단위 타이핑 폴백 (느리지만 확실)
@@ -1776,10 +1837,10 @@ async function setEditorBody(page, body, text) {
     }
     await sleep(T(800));
     const v = await verify();
-    if (v.ok) return { ok: true, method: "lines", len: v.len };
-    return { ok: false, method: "lines", len: v.len, pasteErr };
+    if (v.ok) return { ...v, method: "lines" };
+    return { ...v, method: "lines", pasteErr };
   } catch (e) {
-    return { ok: false, method: "none", len: 0, pasteErr: pasteErr || shortErr(e) };
+    return { ok: false, method: "none", len: 0, rawLen: 0, targetLen: compact(text).length, ratio: 0, similarity: 0, headOk: false, tailOk: false, reason: "read-error", pasteErr: pasteErr || shortErr(e) };
   }
 }
 
@@ -1971,9 +2032,15 @@ async function postOneArticle(context, page, cafe, data, post, cs, state) {
   if (!bodyRes.ok) {
     const diag = await dumpDiagnostics(page, `body_${slug}_${post.id}`, { stage: "body-input-failed", bodyRes });
     markFailed(state, slug, post.id, "body-input-failed");
-    throw new StageError("post", `본문 입력을 확인하지 못했습니다(len=${bodyRes.len}/${compact(post.body).length}). 진단: ${diag.diagPath}`, EXIT.UI_FAILED);
+    throw new StageError(
+      "post",
+      `본문 입력을 확인하지 못했습니다(len=${bodyRes.rawLen ?? bodyRes.len}/${bodyRes.targetLen ?? compact(post.body).length}, ` +
+        `norm=${bodyRes.len}, ratio=${(bodyRes.ratio || 0).toFixed(3)}, sim=${(bodyRes.similarity || 0).toFixed(3)}, ` +
+        `head=${bodyRes.headOk}, tail=${bodyRes.tailOk}, reason=${bodyRes.reason || "-"}). 진단: ${diag.diagPath}`,
+      EXIT.UI_FAILED
+    );
   }
-  info(`본문 입력 완료 (${bodyRes.method}, ${bodyRes.len}자)`);
+  info(`본문 입력 완료 (${bodyRes.method}, ${bodyRes.len}자${bodyRes.exact ? "" : `, ratio=${bodyRes.ratio.toFixed(3)}, sim=${bodyRes.similarity.toFixed(3)}`})`);
 
   // 6) 게시 전 캡차 재확인
   if (detectCaptchaText(await pageText(page))) {
@@ -2368,6 +2435,26 @@ export function runSelftest() {
   if (isCreateRouteUrl("https://cafe.naver.com/ca-fe/home")) fail(errors, "isCreateRouteUrl(/ca-fe/home) 오탐");
   if (isCreateRouteUrl("https://cafe.naver.com/moneysidejobnote")) fail(errors, "isCreateRouteUrl(카페 주소) 오탐");
 
+  // 본문 검증(SmartEditor ONE 오탐 수정): \u200b·\u00a0·\r·연속 공백이 섞여 1,339자가 1,361자(+1.6%)로 읽혀도 통과해야 한다.
+  const sjData = loadCafeData(CAFES.savejeong);
+  const noticeBody = sjData.posts.find((p) => p.id === "notice").body;
+  const noticeCompactLen = noticeBody.replace(/\s+/g, "").length;
+  const noisy = "\u200b" + noticeBody.split(/\r?\n/).map((l) => (l ? "\u200b" + l : l)).join("\r\n").replace(/ /g, (m, i) => (i % 4 === 0 ? "\u00a0" : m)) + "\u200b\u200b";
+  const noisyCmp = compareEditorBody(noisy, noticeBody);
+  if (!noisyCmp.ok || !noisyCmp.exact || noisyCmp.len !== noticeCompactLen) {
+    fail(errors, `본문 검증 오탐(ZWSP·NBSP·CR 정규화 후 일치해야 함): ${JSON.stringify({ ok: noisyCmp.ok, rawLen: noisyCmp.rawLen, len: noisyCmp.len, targetLen: noisyCmp.targetLen, reason: noisyCmp.reason })}`);
+  }
+  if (noisyCmp.rawLen <= noticeCompactLen) fail(errors, "본문 검증 테스트: 노이즈가 원본보다 길지 않음");
+  const head = noticeBody.slice(0, 40);
+  const tail = noticeBody.slice(-40);
+  const midGarbled = head + noticeBody.slice(40, 100).replace(/[^\n]/g, "가") + noticeBody.slice(100);
+  const fuzzyOk = compareEditorBody(midGarbled, noticeBody);
+  if (!fuzzyOk.ok || fuzzyOk.exact) fail(errors, `본문 검증 퍼지 허용 실패(4.5% 가운데 변형은 통과해야 함): ${JSON.stringify({ ok: fuzzyOk.ok, ratio: fuzzyOk.ratio, sim: fuzzyOk.similarity, reason: fuzzyOk.reason })}`);
+  const trunc = compareEditorBody(head + noticeBody.slice(40, -200) + tail, noticeBody);
+  if (trunc.ok) fail(errors, `본문 검증 오탐(200자 누락 본문을 통과시킴): ${JSON.stringify({ ok: trunc.ok, ratio: trunc.ratio, sim: trunc.similarity })}`);
+  const emptyCmp = compareEditorBody("\u200b\u00a0 \r\n", noticeBody);
+  if (emptyCmp.ok) fail(errors, "본문 검증 오탐(빈 본문을 통과시킴)");
+
   if (errors.length) {
     console.error("SELFTEST FAILED:");
     for (const e of errors) console.error(" - " + e);
@@ -2421,7 +2508,7 @@ function printHelp() {
   node cafe_setup.mjs --plan                    현재 상태와 다음 할 일 출력
   node cafe_setup.mjs --retry-unverified        결과 미확인(unverified) 글도 다시 시도
 
-원칙: 실명확인·약관·캡차·최종 [만들기] 클릭은 열린 Chrome 창에서 직접 해 주세요. (최대 180초 대기)
+원칙: 실명확인·약관·캡차·최종 [만들기] 클릭은 열린 Chrome 창에서 직접 해 주세요. (최대 300초 대기)
 `);
 }
 
