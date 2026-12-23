@@ -950,13 +950,15 @@ async function newPlatformPage(context) {
 
 // 텍스트/aria-label 이 패턴과 일치하는 보이는 버튼을 눌러준다. (정확 일치 기본, contains:true 면 부분 일치)
 // opts.scopeSelector: 예) '[role="dialog"]' — 먼저 그 범위 안에서만 찾는다(피드의 같은 이름 버튼 오클릭 방지).
+// opts.scopeVisibleDialog: true — 문서에 여러 [role=dialog] 가 공존할 때(예: '게시물을 삭제하시겠어요?' 확인 오버레이가 메인 다이얼로그 위에 뜬 경우)
+//   문서 순서상 마지막 = 화면 맨 위의 보이는 다이얼로그 안에서만 찾는다. 보이는 다이얼로그가 없으면 아무것도 누르지 않는다.
 // opts.scopeFallback: 범위 안에 못 찾으면 문서 전체로 폴백(true). 기본 false.
 async function clickLabels(page, patternSources, opts) {
   const o = opts || {};
   const selectors = o.selectors || ["button", '[role="button"]', "a", '[role="link"]', "span", "div", "li"];
   const res = await page
     .evaluate(
-      ({ patternSources, selectors, contains, maxTextLen, scopeSelector, scopeFallback }) => {
+      ({ patternSources, selectors, contains, maxTextLen, scopeSelector, scopeFallback, scopeVisibleDialog }) => {
         const res = [];
         for (const src of patternSources) {
           try {
@@ -1004,7 +1006,14 @@ async function clickLabels(page, patternSources, opts) {
           }
           return cands;
         };
-        const scopeRoot = scopeSelector ? document.querySelector(scopeSelector) : null;
+        let scopeRoot = null;
+        if (scopeVisibleDialog) {
+          const dlgs = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]')).filter(vis);
+          scopeRoot = dlgs.length ? dlgs[dlgs.length - 1] : null;
+          if (!scopeRoot) return { clicked: false, reason: "no-visible-dialog" };
+        } else if (scopeSelector) {
+          scopeRoot = document.querySelector(scopeSelector);
+        }
         let cands = scopeRoot ? scan(scopeRoot) : scan(document);
         if (!cands.length && scopeRoot && scopeFallback) cands = scan(document);
         if (!cands.length) return { clicked: false };
@@ -1018,7 +1027,7 @@ async function clickLabels(page, patternSources, opts) {
         } catch (e) {}
         return { clicked: true, text: c.t.slice(0, 60), count: cands.length, scoped: !!(scopeRoot && scopeRoot.contains(c.el)) };
       },
-      { patternSources, selectors, contains: !!o.contains, maxTextLen: o.maxTextLen || 80, scopeSelector: o.scopeSelector || "", scopeFallback: !!o.scopeFallback }
+      { patternSources, selectors, contains: !!o.contains, maxTextLen: o.maxTextLen || 80, scopeSelector: o.scopeSelector || "", scopeFallback: !!o.scopeFallback, scopeVisibleDialog: !!o.scopeVisibleDialog }
     )
     .catch(() => null);
   return res || { clicked: false };
@@ -1236,6 +1245,79 @@ async function attachVideoFile(page, videoPath, opts) {
     await sleep(T(500));
   }
   return { ok: false, how: "none", clicked: !!ch.clicked };
+}
+
+// 인스타그램 만들기 흐름의 현재 화면 상태(진단 로그 · 다음 단계 전환 감지 · 고지 팝업 감지용).
+// 실제 IG DOM(2026-12-23 원격 브라우저 실측):
+//   - 업로드 대기: <div role="dialog" aria-label="새 게시물 만들기"> "사진과 동영상을 여기에 끌어다 놓으세요" + button "컴퓨터에서 선택" (영상 첨부 직후 ~6초간 이 화면)
+//   - 자르기     : <div role="dialog" aria-label="자르기"><h1>자르기</h1> ⌷ 상단 우측 <div role="button" tabindex="0">다음</div>
+//   - 편집       : <div role="dialog" aria-label="편집"><h1>편집</h1> ⌷ <div role="button" tabindex="0">다음</div> (커버 사진/다듬기/소리 켜기 switch)
+//   - 캡션       : <div role="dialog" aria-label="새 게시물 만들기"><h1>새 릴스</h1>
+//                  <div contenteditable="true" role="textbox" aria-label="캡션 추가..." data-lexical-editor="true"> (textarea 아님!)
+//                  <input role="switch" aria-label="AI 레이블 추가" aria-checked="false"> (캡션 화면에 바로 보임)
+//                  아코디언 div[role=button][aria-expanded] "공유" / "접근성" / "고급 설정"(좋아요·조회수 숨기기, 댓글 기능 해제 switch 2개 — Threads 공유 토글은 없음)
+//                  상단 우측 <div role="button" tabindex="0">공유하기</div>
+//   - 고지 팝업   : "이제 동영상 게시물이 릴스로 공유됩니다" + 파란 '확인' 버튼 — 2026-12-23 14:01 PC 실행 실패 스크린샷으로 확정.
+//                  자르기 다이얼로그 위에 겹쳐 뜨며(자르기보다 먼저/나중 어느 순서든) 반드시 먼저 확인을 누르고 사라질 때까지 기다려야 한다.
+const IG_NOTICE_RE_SRC = "이제 동영상 게시물이 릴스로 공유됩니다|동영상 게시물이 이제 릴스로|이제 릴스로 공유됩니다|동영상 게시물은 이제 릴스로|Video posts are now shared as reels";
+async function igScreenState(page) {
+  const res = await page
+    .evaluate((noticeSrc) => {
+      const isVis = (el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) return false;
+        const cs = getComputedStyle(el);
+        return cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+      };
+      const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+      const noticeRe = new RegExp(noticeSrc, "i");
+      const dialogs = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]')).filter(isVis);
+      const out = dialogs.map((d) => {
+        const aria = norm(d.getAttribute("aria-label") || "");
+        const headingEl = d.querySelector("h1, h2, h3, [role='heading']");
+        const heading = norm(headingEl ? headingEl.innerText || headingEl.textContent : "");
+        const text = norm(d.innerText || "").slice(0, 300);
+        const buttons = [];
+        for (const b of Array.from(d.querySelectorAll("button, [role='button']"))) {
+          if (!isVis(b)) continue;
+          const label = norm(b.innerText || b.getAttribute("aria-label") || "");
+          if (!label) continue;
+          const disabled = !!b.disabled || b.getAttribute("aria-disabled") === "true" || !!b.closest('[aria-disabled="true"], button[disabled]');
+          buttons.push({ label: label.slice(0, 24), disabled });
+        }
+        const capEl = d.querySelector("[contenteditable='true'][role='textbox'], textarea");
+        const hasCaption = !!(capEl && isVis(capEl));
+        const notice = noticeRe.test(text) && !hasCaption;
+        let stage = "other";
+        if (/자르기/.test(aria) || heading === "자르기") stage = "crop";
+        else if (/편집/.test(aria) || heading === "편집") stage = "edit";
+        else if (hasCaption) stage = "caption";
+        else if (notice) stage = "notice";
+        else if (/사진과 동영상을|컴퓨터에서 선택|Select from computer|Drag photos/i.test(text)) stage = "upload";
+        return { aria, heading, stage, notice, hasCaption, buttons: buttons.slice(0, 12), text: text.slice(0, 160) };
+      });
+      // 고지 팝업은 [role=dialog] 가 아닌 오버레이(div)로 뜰 수도 있어 본문 전체 텍스트로도 감지한다.
+      const bodyText = norm(document.body ? document.body.innerText : "");
+      const pageNotice = noticeRe.test(bodyText);
+      // 본문 어디든 보이는 확인/OK 버튼(고지 팝업 전용) — 문서 전체에서 찾는다.
+      const okRe = /^(확인|알겠습니다|OK|Got it|Continue|계속|계속하기)$/i;
+      let okButtons = 0;
+      for (const b of Array.from(document.querySelectorAll("button, [role='button']"))) {
+        if (!isVis(b)) continue;
+        if (b.disabled || b.getAttribute("aria-disabled") === "true") continue;
+        const label = norm(b.innerText || b.getAttribute("aria-label") || "");
+        if (okRe.test(label)) okButtons++;
+      }
+      return { count: out.length, dialogs: out, top: out.length ? out[out.length - 1] : null, pageNotice, okButtons };
+    }, IG_NOTICE_RE_SRC)
+    .catch(() => ({ count: 0, dialogs: [], top: null, pageNotice: false, okButtons: 0 }));
+  return res || { count: 0, dialogs: [], top: null, pageNotice: false, okButtons: 0 };
+}
+
+function igStateDesc(top) {
+  if (!top) return "다이얼로그 없음";
+  const btns = (top.buttons || []).map((b) => (b.disabled ? b.label + "(비활성)" : b.label)).join(",");
+  return top.stage + (top.aria ? " '" + top.aria + "'" : "") + (top.heading ? " / " + top.heading : "") + " / 버튼=" + (btns || "없음");
 }
 
 // 인스타그램 '새 게시물 만들기' 다이얼로그가 떠 있는지 (신버전: aria-label='새 게시물 만들기' + '사진과 동영상을 여기에 끌어다 놓으세요'/'컴퓨터에서 선택')
@@ -1463,6 +1545,25 @@ async function setNearbySwitch(page, patternSource, wantOn) {
     };
     const stateOf = (sw) => (sw.checked === true ? true : sw.getAttribute("aria-checked") === "true" ? true : false);
     const SW_SEL = 'input[type="checkbox"], [role="switch"], [role="checkbox"]';
+    const applyTo = (sw, via, label) => {
+      const before = stateOf(sw);
+      if (probeOnly) return { found: true, before, after: before, label: String(label || "").slice(0, 60), via };
+      if (before !== wantOn) {
+        try {
+          sw.click();
+        } catch (e) {}
+        const after = stateOf(sw);
+        return { found: true, changed: after !== before, before, after, label: String(label || "").slice(0, 60), via };
+      }
+      return { found: true, changed: false, before, after: before, label: String(label || "").slice(0, 60), via };
+    };
+    // (0) 실제 IG(2026-12-23): 스위치 자체에 aria-label — <input type="checkbox" role="switch" aria-label="AI 레이블 추가" aria-checked="false">
+    //     라벨 표기가 '레이블' 이라 일반 라벨 문구만 보던 기존 패턴이 놓칠 수 있어 스위치 aria-label 을 먼저 본다.
+    for (const sw of Array.from(document.querySelectorAll(SW_SEL))) {
+      if (!vis(sw)) continue;
+      const al = String(sw.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+      if (al && re.test(al)) return applyTo(sw, "switch-aria", al);
+    }
     const findSwitchFor = (el) => {
       const lab = el.closest ? el.closest("label") : null;
       if (lab && lab !== el) {
@@ -1614,33 +1715,123 @@ async function publishInstagram(context, page, item, caption, videoPath) {
   log("영상 선택됨(" + attached.how + "): " + path.basename(videoPath));
   await sleep(T(2500));
 
-  // 다음/확인 반복 → 캡션 화면까지 (영상 처리 대기 포함, 최대 약 30단계). 다이얼로그 안의 버튼만 누른다(피드의 '다음' 오클릭 방지).
+  // 3) 자르기 → 편집 → 캡션(새 릴스) 단계 전환 — 시간 기준 대기(기본 180초…15MB 영상 처리 지연 대비).
+  //    실제 IG DOM(2026-12-23 원격 브라우저 실측):
+  //      영상 첨부 직후 ~6초간 '새 게시물 만들기' 업로드 대기 화면(버튼: 컴퓨터에서 선택)
+  //      → 자르기 (aria-label="자르기", h1 자르기, 상단 우측 <div role="button" tabindex="0">다음</div>)
+  //      → 편집   (aria-label="편집", h1 편집, <div role="button" tabindex="0">다음</div>)
+  //      → 새 릴스 (aria-label="새 게시물 만들기", h1 "새 릴스", 캡션 div[contenteditable=true][role=textbox][aria-label="캡션 추가..."])
+  //    단계 버튼은 '맨 위 보이는 다이얼로그' 안의 활성화된 것만 누르고(aria-disabled=true 는 건너뜀=활성화 대기),
+  //    화면이 바뀔 때마다 로그를 남긴다.
+  //    ★ 최우선: '이제 동영상 게시물이 릴스로 공유됩니다' 고지 팝업(+ 파란색 '확인' 버튼)이 자르기 화면 위에 겹쳐 뜬다
+  //      (2026-12-23 14:01 실패 스크린샷으로 확정 — 이 팝업을 못 누르면 자르기 '다음'이 영원히 진행되지 않는다).
+  //      다이얼로그의 role/순서와 무관하게 본문 전체에서 문구를 찾고, 문서 전체에서 보이는 '확인' 버튼을 누른 뒤
+  //      문구가 사라질 때까지 기다린다(사라질 때까지 다음 버튼은 누르지 않는다).
   let field = null;
-  for (let step = 0; step < 30; step++) {
+  const stepDeadline = Date.now() + T(180000);
+  const stageTrail = [];
+  let lastSig = "";
+  let nextWaitLogAt = 0;
+  let noticeClicks = 0;
+  while (Date.now() < stepDeadline) {
     field = await findField(page, "ig");
     if (field) break;
-    const next = await clickLabels(page, ["^다음$", "^Next$", "^확인$", "^OK$", "^Continue$"], { selectors: ["button", 'div[role="button"]', '[role="button"]'], scopeSelector: DLG });
+    const state = await igScreenState(page);
+    const top = state.top;
+    const sig = (state.pageNotice ? "NOTICE!|" : "") + (top ? top.stage + "|" + (top.aria || "") + "|" + (top.buttons || []).map((b) => b.label + (b.disabled ? "(d)" : "")).join(",") : "none");
+    if (sig !== lastSig) {
+      lastSig = sig;
+      const desc = (state.pageNotice && !(top && top.stage === "notice") ? "고지팝업(문서) / " : "") + igStateDesc(top);
+      stageTrail.push(desc);
+      log("화면: " + desc);
+      nextWaitLogAt = Date.now() + T(20000);
+    } else if (Date.now() >= nextWaitLogAt) {
+      nextWaitLogAt = Date.now() + T(20000);
+      log("대기 중… 화면: " + igStateDesc(top));
+    }
+    // ---- 1순위: 고지 팝업 확인 ----
+    if (state.pageNotice || (top && top.notice)) {
+      // 문서 전체에서 보이는 '확인' 버튼 탐색(다이얼로그가 자르기보다 먼저든 나중이든, role=dialog 가 아니든 상관없이)
+      let ok = await clickLabels(page, ["^확인$", "^알겠습니다$", "^OK$", "^Got it$", "^Continue$", "^계속$", "^계속하기$"], { selectors: ["button", 'div[role="button"]', '[role="button"]'], maxTextLen: 24 });
+      if (!ok.clicked) {
+        ok = await clickLabels(page, ["^확인$", "^알겠습니다$", "^OK$", "^Got it$", "^Continue$", "^계속$", "^계속하기$"], { selectors: ["span", "div"], maxTextLen: 12 });
+      }
+      if (ok.clicked) {
+        noticeClicks++;
+        log("고지 팝업 확인 클릭: " + ok.text);
+        // 문구가 사라질 때까지 확인(최대 15초). 아직 남아 있으면 다음 루프에서 다시 누른다.
+        const untilGone = Date.now() + T(15000);
+        let gone = false;
+        while (Date.now() < untilGone) {
+          await sleep(T(400));
+          const st2 = await igScreenState(page);
+          if (!st2.pageNotice) {
+            gone = true;
+            break;
+          }
+        }
+        if (gone) log("고지 팝업 사라짐 — 단계 진행 계속");
+        else log("고지 팝업이 아직 보임 — 확인 버튼 다시 시도(누적 " + noticeClicks + "회)");
+      } else {
+        if (!state.okButtons) log("고지 문구는 보이는데 보이는 '확인' 버튼이 없습니다 — 대기 후 재시도");
+        await sleep(T(600));
+      }
+      continue;
+    }
+    // ---- 2순위: 자르기/편집 '다음' → 캡션 화면 ----
+    const next = await clickLabels(page, ["^다음$", "^Next$", "^확인$", "^OK$", "^Continue$"], { selectors: ["button", 'div[role="button"]', '[role="button"]'], maxTextLen: 20, scopeVisibleDialog: true });
     if (next.clicked) {
-      log("단계 버튼 클릭: " + next.text);
-      await sleep(T(2000));
+      log("단계 버튼 클릭: " + next.text + (top ? " (" + top.stage + ")" : ""));
+      // 화면이 실제로 넘어갈 때까지(또는 캡션 입력란이 보일 때까지) 최대 8초 지켜본다. 안 넘어가면 다음 루프에서 다시 누른다.
+      const prevSig = lastSig;
+      const until = Date.now() + T(8000);
+      let moved = false;
+      while (Date.now() < until) {
+        await sleep(T(300));
+        if (await findField(page, "ig")) {
+          moved = true;
+          break;
+        }
+        const s2 = await igScreenState(page);
+        const sig2 = (s2.pageNotice ? "NOTICE!|" : "") + (s2.top ? s2.top.stage + "|" + (s2.top.aria || "") + "|" + (s2.top.buttons || []).map((b) => b.label + (b.disabled ? "(d)" : "")).join(",") : "none");
+        if (sig2 !== prevSig) {
+          moved = true;
+          break;
+        }
+      }
+      if (!moved) log("화면 전환 대기 중(클릭 후 8초 경과)");
     } else {
-      await sleep(T(2000));
+      await sleep(T(700));
     }
   }
-  if (!field) throw new StageError("ig", "인스타그램 캡션 입력란을 찾지 못했습니다 (업로드 처리 지연 또는 UI 변경).", EXIT.ERROR);
+  if (!field) {
+    const last = stageTrail.length ? stageTrail.slice(-4).join(" → ") : "없음";
+    throw new StageError("ig", "인스타그램 캡션 입력란을 찾지 못했습니다 (마지막 화면: " + last + "). 업로드 처리 지연 또는 UI 변경.", EXIT.ERROR);
+  }
+
+  // 캡션 화면이 열릴 때 고지 팝업이 남아 있으면 여기서도 한 번 더 정리(팝업이 입력을 가로막지 않게)
+  for (let i = 0; i < 8; i++) {
+    const st = await igScreenState(page);
+    if (!st.pageNotice) break;
+    const ok = await clickLabels(page, ["^확인$", "^알겠습니다$", "^OK$", "^Got it$", "^Continue$", "^계속$", "^계속하기$"], { selectors: ["button", 'div[role="button"]', '[role="button"]'], maxTextLen: 24 });
+    if (ok.clicked) log("고지 팝업 확인 클릭(캡션 화면): " + ok.text);
+    await sleep(T(500));
+  }
 
   const filled = await typeIntoField(page, field.selector, caption);
   if (!filled.ok) log("캡션 입력 검증 실패 — 계속 진행: " + JSON.stringify(filled));
   else log("캡션 입력 완료 (" + filled.len + "자, " + filled.how + ")");
   await sleep(T(500));
 
-  // 고급 설정: AI 생성 라벨 ON 시도 / Threads 자동 동시공유 OFF 시도
+  // 고급 설정/라벨: AI 생성 라벨 ON 시도 / Threads 자동 동시공유 OFF 시도
+  //  실제 IG(2026-12-23): 'AI 레이블 추가' 스위치는 캡션 화면에 바로 보이고(<input type="checkbox" role="switch" aria-label="AI 레이블 추가" aria-checked="false">),
+  //  '고급 설정' 아코디언 안에는 '이 게시물의 좋아요 수 및 조회수 숨기기'·'댓글 기능 해제' 두 스위치뿐 — Threads 공유 토글은 없다.
   let aiLabel = "not-tried";
   let threadsShare = "not-tried";
   try {
-    const adv = await clickLabels(page, ["고급 설정", "Advanced settings"], { selectors: ["button", 'div[role="button"]', "span", "div"], contains: true, maxTextLen: 40, scopeSelector: DLG, scopeFallback: true });
+    const adv = await clickLabels(page, ["고급 설정", "Advanced settings"], { selectors: ["button", 'div[role="button"]'], contains: true, maxTextLen: 40, scopeVisibleDialog: true });
     if (adv.clicked) await sleep(T(1200));
-    aiLabel = await setNearbySwitch(page, "AI\\s*(로\\s*)?(생성|라벨|콘텐츠|정보|표시)|AI-generated|AI generated|AI info|label.{0,6}AI", true);
+    aiLabel = await setNearbySwitch(page, "AI\\s*(로\\s*)?(생성|레이블|라벨|콘텐츠|정보|표시)|AI-generated|AI generated|AI info|label.{0,6}AI", true);
     threadsShare = await setNearbySwitch(page, "Threads", false);
     if (aiLabel === "not-found") {
       event("WARN", "인스타그램 AI 생성 라벨 토글을 찾지 못했습니다 — 캡션의 '* AI 생성 영상' 표기는 그대로 유지됩니다.");
@@ -1648,26 +1839,26 @@ async function publishInstagram(context, page, item, caption, videoPath) {
     if (threadsShare === "still-on") {
       event("WARN", "인스타그램 'Threads에 공유' 토글을 끄지 못했습니다 — 스레드 중복 게시 여부를 앱에서 확인해 주세요.");
     } else if (threadsShare === "not-found") {
-      event("WARN", "인스타그램 'Threads에 공유' 토글을 찾지 못했습니다(기본값 확인 필요).");
+      log("Threads 동시 공유 토글 없음(현재 IG 캡션 화면에는 해당 토글이 없음 — 끌 것도 없음).");
     }
     log("고급 설정 결과: AI 라벨=" + aiLabel + " / Threads 공유=" + threadsShare);
-    // 고급 설정 화면이면 뒤로
-    await clickLabels(page, ["^뒤로$", "^Back$"], { selectors: ["button", 'div[role="button"]', "span"], maxTextLen: 20, scopeSelector: DLG, scopeFallback: true }).catch(() => {});
+    // 고급 설정 아코디언을 다시 접기(구버전 UI처럼 '뒤로' 버튼이 있을 때만 동작 — 없으면 무시)
+    await clickLabels(page, ["^뒤로$", "^Back$"], { selectors: ["button", 'div[role="button"]', "span"], maxTextLen: 20, scopeVisibleDialog: true }).catch(() => {});
     await sleep(T(500));
   } catch (e) {
     log("고급 설정 처리 중 오류(무시하고 계속): " + shortErr(e));
   }
 
-  // 공유 버튼
-  let shared = await clickLabels(page, ["^공유$", "^공유하기$", "^Share$", "^게시$", "^Post$"], { selectors: ["button", 'div[role="button"]'], maxTextLen: 20, scopeSelector: DLG, scopeFallback: true });
+  // 공유 버튼 (실제 IG: 상단 우측 <div role="button" tabindex="0">공유하기</div> — 아코디언 헤더 '공유' 보다 작은 요소라 '공유하기'가 선택된다)
+  let shared = await clickLabels(page, ["^공유$", "^공유하기$", "^Share$", "^게시$", "^Post$"], { selectors: ["button", 'div[role="button"]'], maxTextLen: 20, scopeVisibleDialog: true });
   if (!shared.clicked) {
     // 고급 설정이 열려 공유 버튼이 가려졌을 수 있어 한 번 더 시도
-    await clickLabels(page, ["^뒤로$", "^Back$"], { selectors: ["button", 'div[role="button"]', "span"], maxTextLen: 20, scopeSelector: DLG, scopeFallback: true }).catch(() => {});
+    await clickLabels(page, ["^뒤로$", "^Back$"], { selectors: ["button", 'div[role="button"]', "span"], maxTextLen: 20, scopeVisibleDialog: true }).catch(() => {});
     await sleep(T(600));
-    shared = await clickLabels(page, ["^공유$", "^공유하기$", "^Share$", "^게시$", "^Post$"], { selectors: ["button", 'div[role="button"]'], maxTextLen: 20, scopeSelector: DLG, scopeFallback: true });
+    shared = await clickLabels(page, ["^공유$", "^공유하기$", "^Share$", "^게시$", "^Post$"], { selectors: ["button", 'div[role="button"]'], maxTextLen: 20, scopeVisibleDialog: true });
   }
   if (!shared.clicked) throw new StageError("ig", "인스타그램 '공유' 버튼을 찾지 못했습니다.", EXIT.ERROR);
-  log("공유 버튼 클릭");
+  log("공유 버튼 클릭: " + (shared.text || ""));
 
   // 확인 대기
   let confirmed = false;

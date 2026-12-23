@@ -93,6 +93,24 @@ powershell -ExecutionPolicy Bypass -File C:\social-ai-publisher\run_social_ai.ps
 
 `0` 정상(발행/SKIP/dry-run/selftest/login OK) · `1` 일반 오류 · `2` 로그인 필요(180초 초과) · `3` 다른 계정 로그인 · `4` 브라우저 실패/PROFILE_BUSY · `5` 결과 미확인(중복 방지 잠금) · `6` CAPTCHA/보안 확인
 
+## 2026-12-23 2차 수정 — 영상 첨부 후 단계(자르기 → 편집 → 새 릴스) 실제 DOM 반영
+
+원격 브라우저로 실제 영상(`drawing-60s-bgm-only.mp4`, 15MB)을 첨부해 캡션 화면까지 확인한 DOM 그대로 맞췄습니다.
+
+| 단계 | 실제 DOM(2026-12-23 확인) | 대응 |
+|---|---|---|
+| 업로드 대기 | `div[role=dialog][aria-label="새 게시물 만들기"]` — `사진과 동영상을 여기에 끌어다 놓으세요` + `컴퓨터에서 선택`, 숨김 `input[type=file]`(video/mp4·quicktime, multiple) / 첨부 후 ~6초 유지 | input 직접 `setInputFiles`(실패 시 `컴퓨터에서 선택`+filechooser) → 시간 기준 대기 |
+| 고지 팝업 | **`이제 동영상 게시물이 릴스로 공유됩니다`** + 파란 `확인`(전체폭 `div[role=button]`) — 자르기 위에 겹쳐 뜸 | 다이얼로그 role/순서와 무관하게 본문 전체에서 문구 감지 → 문서 전체에서 보이는 `확인` 클릭 → 문구가 사라질 때까지 대기(사라지기 전엔 `다음`을 누르지 않음) |
+| 자르기 | `div[role=dialog][aria-label="자르기"]` + `<h1>자르기</h1>` + `<div role="button" tabindex="0">다음</div>` (button 태그 아님) | 맨 위 보이는 다이얼로그 안에서 `다음` 클릭, `aria-disabled=true` 면 활성화될 때까지 대기 |
+| 편집 | `div[role=dialog][aria-label="편집"]` + `<h1>편집</h1>` + `<div role=button>다음</div>` (커버 사진/다듬기/소리 켜기 switch) | 같음. 화면이 바뀌면 로그(`[IG] 화면: crop → edit → caption`) |
+| 새 릴스(캡션) | `div[role=dialog][aria-label="새 게시물 만들기"]` + `<h1>새 릴스</h1>`, 캡션 `div[contenteditable=true][role=textbox][aria-label="캡션 추가..."][data-lexical-editor=true]` (textarea 아님), `0/2200` 카운터 | `findField` 의 `[contenteditable=true][aria-label*=캡션]` 로 탐색해 입력 |
+| AI 라벨 | `input[type=checkbox][role=switch][aria-label="AI 레이블 추가"]` — 캡션 화면에 바로 보임(고급 설정 아님) | 스위치 `aria-label` 우선 매칭(표기가 `레이블`이라 기존 `라벨` 패턴이 놓쳤음) → ON |
+| 고급 설정 | 아코디언 `div[role=button][aria-expanded]` `공유`·`접근성`·`고급 설정` — 고급 설정 안: `이 게시물의 좋아요 수 및 조회수 숨기기`·`댓글 기능 해제` 두 스위치뿐, **Threads 공유 토글 없음** | 아코디언 펼친 뒤 없으면 로그만 남김(경고 아님) |
+| 공유하기 | 상단 우측 `<div role="button" tabindex="0">공유하기</div>` (아코디언 헤더 `공유` 와 구분: 면적이 작은 쪽 선택) | 맨 위 다이얼로그 안에서 `공유하기` 클릭 |
+
+- 단계 전환은 고정 횟수가 아니라 **시간 기준(기본 180초)** 으로 대기하며, 화면이 바뀔 때마다 `[IG] 화면: …` 로그를 남깁니다. 시간 초과 시 오류 메시지에 마지막 화면(예: `upload '새 게시물 만들기' / 버튼=컴퓨터에서 선택`)을 포함합니다.
+- `clickLabels` 에 `scopeVisibleDialog` 옵션 추가: 문서에 `[role=dialog]` 가 여러 개일 때 **문서 순서상 마지막 = 맨 위 보이는 다이얼로그** 안에서만 찾습니다(보이는 다이얼로그가 없으면 아무것도 누르지 않음).
+
 ## 솔직한 한계
 
 - **2026-12-23 UI 갱신 반영**: 인스타그램 PC 웹 좌측 메뉴가 `새로 만들기` 그룹(`게시물 / 라이브 방송 / 광고` — `<a href="#"><svg aria-label="게시물">` 링크)로 바뀌어, 기존 `새 게시물 만들기` 버튼만 찾던 방식이 `stage=ig`에서 멈추었습니다. 이제 ① 좌측 `새로 만들기` 그룹의 `게시물` 링크(또는 구버전 `만들기`/`/create` 링크)를 찾아 클릭 → ② `새 게시물 만들기` 다이얼로그 안의 숨김 `input[type=file]`(video/mp4 포함)에 직접 넣거나, 없으면 `컴퓨터에서 선택` 버튼 + `filechooser` 이벤트로 첨부합니다. 이미지 전용 input(프로필 사진 등)은 후보에서 제외하고, 단계 버튼(`다음`·`고급 설정`·`공유`)은 다이얼로그 안에서만 누릅니다.
