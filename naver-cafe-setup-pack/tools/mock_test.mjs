@@ -11,8 +11,12 @@
 //   J. opentype-wrong : '공개(가입 승인)' 로 돼 있으면 '공개 카페(바로 가입)' 를 클릭해 바꾼다
 //   K. child-delay : 소분류 목록 로딩 지연(disabled) → 기다렸다가 소분류 선택
 //   L. body-zwsp   : SmartEditor ONE 처럼 본문 innerText에 \u200b·\u00a0·\r 이 섞여 길이가 부풀어도(1,339→1,361 오탐) 통과
-//   M. se-one      : 실제 글쓰기 화면 재현 — 페이지 전체 450자(공백 제외) + contenteditable 함정 + .se-text-paragraph 만 본문
+//   M. se-one      : 2026-12-23 두 번째 실측 그대로 — .se-main-container 없음 + rect[-9999] contenteditable 함정 + 1px about:blank iframe 포커스 + 페이지 전체 450자 함정
 //   N. se-one-fail : 본문 확인 실패 시 diag_body_*.json 에 editableInfo·bodySelector·bodyKind 기록
+//   O. prefill     : 글쓰기 화면에 이전 본문이 남아 있어도 Control+A→Backspace 는 숨은 iframe 본문만 지우고 제목은 유지
+//   P. board-select: URL 메뉴가 아니라 화면 기본 게시판('자유게시판')이 선택돼 있으면 게시판 버튼을 눌러 목표 게시판을 클릭
+//   Q. trap-only   : 문단이 없고 .se-component.se-text 안 contenteditable 함정(rect -9999)만 있을 때 함정을 고르지 않고 placeholder 로 감
+//   R. board-fb    : 글쓰기 화면 게시판 목록에 목표 게시판이 없음 → 현재 선택된 자유게시판으로 BOARD_FALLBACK 안전 등록
 //
 // 사용: node tools/mock_test.mjs
 
@@ -337,12 +341,18 @@ function dataOf(slug) {
     "등록된 제목·본문 5편이 정본 원문과 일치"
   );
   assert(
-    r.stdout.includes("본문=.se-main-container .se-component.se-text .se-text-paragraph (se-one)"),
-    "본문 타깃이 SmartEditor ONE 문단 셀렉터(se-one)로 고정"
+    r.stdout.includes("본문=.se-component.se-text .se-text-paragraph (se-one)"),
+    "본문 타깃이 SmartEditor ONE 문단 셀렉터(.se-component.se-text .se-text-paragraph, se-one)로 고정"
+  );
+  assert(!/\.se-main-container .se-component/.test(r.stdout), "로그·타깃에 .se-main-container 접두사 없음");
+  assert(
+    pubs.every((p, i) => p.board === data.posts[i].board),
+    "글쓰기 화면 게시판 버튼이 게시글별 목표 게시판으로 맞춰짐"
   );
   assert(!/본문 입력을 확인하지 못했습니다/.test(r.stdout + r.stderr), "본문 검증 실패 없음(450자 페이지 텍스트를 읽지 않음)");
   assert(r.stdout.includes("본문 입력 완료 (paste"), "클립보드 붙여넣기 경로로 본문 입력");
   assert(r.events.some((e) => e.type === "clipboard-write" && e.len === data.posts[0].body.length), "클립보드에 본문 전체 기록");
+  assert(!r.events.some((e) => e.type === "keyboard" && /Control\+A/i.test(e.keys)), "빈 본문에서는 Control+A 를 누르지 않음");
 }
 
 // ---------------- N. SE ONE 본문 확인 실패 → diag 에 editableInfo·bodySelector·bodyKind 기록
@@ -371,11 +381,114 @@ function dataOf(slug) {
   const info = (diag && diag.editableInfo) || [];
   assert(Array.isArray(info) && info.length > 0, "diag.editableInfo 비어있지 않음");
   assert(info.some((x) => /se-text-paragraph/.test(String(x.cls || ""))), "editableInfo 에 .se-text-paragraph 요소 포함");
-  assert(info.some((x) => x.activeElement && /se-text-paragraph/.test(String(x.cls || ""))), "editableInfo.activeElement = 클릭한 .se-text-paragraph");
-  assert(info.some((x) => /se-component-content/.test(String(x.cls || "")) && x.contenteditable === "true"), "editableInfo 에 contenteditable 함정 요소도 기록");
-  assert(diag && diag.extra && diag.extra.bodySelector === ".se-main-container .se-component.se-text .se-text-paragraph", `diag.extra.bodySelector 고정 (got ${diag && diag.extra && diag.extra.bodySelector})`);
+  assert(info.some((x) => /se-component se-text/.test(String(x.cls || "")) && !/se-main-container/.test(String(x.cls || ""))), "editableInfo 에 .se-component.se-text 포함(.se-main-container 없음)");
+  assert(info.some((x) => x.activeElement && x.tag === "IFRAME" && x.inIframe === true), "editableInfo.activeElement = 1px about:blank IFRAME(iframeBodyEditable=true)");
+  assert(info.some((x) => x.tag === "IFRAME" && x.activeElement && x.iframeBodyEditable === true), "activeElement IFRAME 안 body contenteditable=true 기록");
+  assert(info.some((x) => x.contenteditable === "true" && x.offscreen === true && x.rect && x.rect[0] === -9999), "editableInfo 에 rect[-9999] 오프스크린 contenteditable 함정(offscreen=true) 기록");
+  assert(diag && diag.extra && diag.extra.bodySelector === ".se-component.se-text .se-text-paragraph", `diag.extra.bodySelector 고정 (got ${diag && diag.extra && diag.extra.bodySelector})`);
   assert(diag && diag.extra && diag.extra.bodyKind === "se-one", "diag.extra.bodyKind=se-one");
   assert(diag && diag.extra && diag.extra.bodyRes && diag.extra.bodyRes.ok === false, "diag.extra.bodyRes.ok=false");
+}
+
+// ---------------- O. 이전 본문이 남아 있는 글쓰기 화면 → Control+A+Backspace 는 숨은 iframe 본문만 지우고 제목은 유지
+{
+  const home = freshHome("O");
+  const data = dataOf("savejeongins");
+  const r = runCase("O", {
+    scenario: "existing",
+    slug: "savejeongins",
+    dataFile: "savejeongins.json",
+    args: ["--cafe", "savejeong"],
+    home,
+    extraEnv: { CAFE_SETUP_MOCK_SE_ONE: "1", CAFE_SETUP_MOCK_PREFILL_BODY: "1" },
+  });
+  results.push("[O] 이전 본문 남음 + SE ONE → Control+A+Backspace 는 iframe 본문만 비우고 제목 유지");
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-600) + r.stderr.slice(-300) : ""}`);
+  const pubs = r.events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5, `publish 5건 (got ${pubs.length})`);
+  assert(pubs.every((p, i) => p.title === data.posts[i].title), "제목 5편이 정본과 일치(Control+A+Backspace 가 제목을 지우지 않음)");
+  assert(pubs.every((p, i) => p.bodyLen === data.posts[i].body.length), "본문 5편이 정본과 일치(이전 본문은 지워지고 새 본문만 남음)");
+  const ctrlA = r.events.filter((e) => e.type === "keyboard" && /Control\+A/i.test(e.keys));
+  assert(ctrlA.length > 0, "Control+A 가 실행됨");
+  assert(ctrlA.every((e) => e.focus === "body"), "Control+A 는 항상 본문 포커스(focus=body, 숨은 iframe)에서만 눌림");
+  const backspace = r.events.filter((e) => e.type === "keyboard" && /^Backspace$/i.test(e.keys));
+  assert(backspace.length > 0 && backspace.every((e) => e.focus === "body"), "Backspace 도 본문 포커스에서만 눌림");
+}
+
+// ---------------- P. 글쓰기 화면 게시판 버튼이 기본 '자유게시판'으로 돼 있으면 → 목록을 열어 목표 게시판을 클릭
+{
+  const home = freshHome("P");
+  const data = dataOf("savejeongins");
+  const r = runCase("P", {
+    scenario: "existing",
+    slug: "savejeongins",
+    dataFile: "savejeongins.json",
+    args: ["--cafe", "savejeong"],
+    home,
+    extraEnv: { CAFE_SETUP_MOCK_SE_ONE: "1", CAFE_SETUP_MOCK_BOARD_FORCE_DEFAULT: "1" },
+  });
+  results.push("[P] 글쓰기 화면 게시판 버튼(자유게시판선택됨) → 버튼 클릭 후 목표 게시판 옵션 선택");
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-600) + r.stderr.slice(-300) : ""}`);
+  const pubs = r.events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5, `publish 5건 (got ${pubs.length})`);
+  assert(pubs.every((p, i) => p.board === data.posts[i].board), "5편 모두 목표 게시판(공지사항·가입인사·보험금 청구·약관·용어·생활·건강)으로 게시");
+  const boardClicks = r.events.filter((e) => e.type === "click" && (e.target === "board-button" || e.target === "board-option"));
+  assert(boardClicks.some((e) => e.target === "board-button") && boardClicks.some((e) => e.target === "board-option"), "게시판 버튼 클릭 → 옵션 클릭 발생");
+  assert(/글쓰기 화면 게시판 확인: 목표='.*' 선택='.*' matched=true changed=true/.test(r.stdout), "게시판 확인 로그 matched=true changed=true");
+  const st = r.state && r.state.cafes && r.state.cafes.savejeongins;
+  assert(st && st.posts.notice.boardUsed === data.posts[0].board && st.posts.notice.boardFallback === false, "state boardUsed=목표 게시판 · boardFallback=false");
+}
+
+// ---------------- Q. 문단이 없고 .se-component.se-text 안 contenteditable 함정(rect -9999)만 있을 때 → 함정 말고 placeholder 로
+{
+  const home = freshHome("Q");
+  const r = runCase("Q", {
+    scenario: "existing",
+    slug: "savejeongins",
+    dataFile: "savejeongins.json",
+    args: ["--cafe", "savejeong"],
+    home,
+    extraEnv: { CAFE_SETUP_MOCK_SE_ONE: "1", CAFE_SETUP_MOCK_SE_ONE_TRAP_CHILD: "1", CAFE_SETUP_MOCK_SE_ONE_TRAP_ONLY: "1" },
+  });
+  results.push("[Q] 문단 없이 오프스크린 contenteditable 함정(rect -9999)만 있음 → 함정을 고르지 않고 placeholder 로");
+  assert(r.status === 7, `exit 7 (got ${r.status})`);
+  const logs = fs.readdirSync(path.join(home, "logs"));
+  const diagFile = logs.find((f) => /^diag_body_savejeongins_notice_.*\.json$/.test(f));
+  let diag = null;
+  if (diagFile) {
+    try {
+      diag = JSON.parse(fs.readFileSync(path.join(home, "logs", diagFile), "utf8"));
+    } catch (e) {}
+  }
+  assert(!!diag, "diag_body_*.json 저장");
+  assert(diag && diag.extra && diag.extra.bodyKind === "se-one-placeholder", `bodyKind=se-one-placeholder (got ${diag && diag.extra && diag.extra.bodyKind})`);
+  assert(diag && diag.extra && /se-placeholder/.test(String(diag.extra.bodySelector)), `bodySelector 가 placeholder (got ${diag && diag.extra && diag.extra.bodySelector})`);
+  assert(diag && diag.extra && !/contenteditable/.test(String(diag.extra.bodySelector)), "오프스크린 contenteditable 함정을 본문으로 고르지 않음");
+}
+
+// ---------------- R. 글쓰기 화면 게시판 목록에 목표 게시판이 없음 → 현재 선택된 자유게시판으로 BOARD_FALLBACK 안전 등록
+{
+  const home = freshHome("R");
+  const r = runCase("R", {
+    scenario: "existing",
+    slug: "savejeongins",
+    dataFile: "savejeongins.json",
+    args: ["--cafe", "savejeong"],
+    home,
+    extraEnv: {
+      CAFE_SETUP_MOCK_SE_ONE: "1",
+      CAFE_SETUP_MOCK_BOARD_FORCE_DEFAULT: "1",
+      CAFE_SETUP_MOCK_BOARD_DROPDOWN_DEFAULT_ONLY: "1",
+    },
+  });
+  results.push("[R] 글쓰기 화면 게시판 목록에 목표 게시판 없음 → 자유게시판으로 BOARD_FALLBACK 안전 등록");
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-600) + r.stderr.slice(-300) : ""}`);
+  const pubs = r.events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5, `publish 5건 (got ${pubs.length})`);
+  assert(pubs.every((p) => p.board === "자유게시판"), "5편 모두 화면에 선택된 자유게시판으로 게시");
+  assert(/BOARD_FALLBACK\(글쓰기 화면\)/.test(r.stdout), "BOARD_FALLBACK(글쓰기 화면) 경고 로그");
+  const st = r.state && r.state.cafes && r.state.cafes.savejeongins;
+  assert(st && st.posts.notice.boardFallback === true && st.posts.notice.boardUsed === "자유게시판", "state boardFallback=true · boardUsed=자유게시판");
 }
 
 // ---------------- F. selftest / plan
@@ -394,5 +507,5 @@ function dataOf(slug) {
 
 console.log(results.join("\n"));
 console.log("");
-console.log(failures === 0 ? "MOCK TEST OK (A~N 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+console.log(failures === 0 ? "MOCK TEST OK (A~R 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
 process.exit(failures === 0 ? 0 : 1);

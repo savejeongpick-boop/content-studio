@@ -848,6 +848,67 @@ async function pageHtml(page) {
   }
 }
 
+// 진단용: contenteditable / SmartEditor ONE 후보 요소(class·rect·offscreen·text 샘플)와 activeElement(IFRAME 이면 iframe 정보까지).
+// 실패가 또 나면 diag_*.json 의 editableInfo 만 보고 "어느 요소를 본문으로 잡았는지"를 한 번에 알 수 있다.
+async function collectEditableInfo(page) {
+  const out = [];
+  for (const frame of allFrames(page)) {
+    try {
+      const info = await frame.evaluate(function collectEditableInFrame() {
+        const nodes = Array.from(
+          document.querySelectorAll("[contenteditable='true'], iframe, .se-component.se-text, .se-text-paragraph, .se-placeholder")
+        ).slice(0, 40);
+        const desc = (el) => {
+          const r = el.getBoundingClientRect ? el.getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 };
+          return {
+            tag: el.tagName,
+            cls: String(el.className || "").slice(0, 120),
+            contenteditable: el.getAttribute ? el.getAttribute("contenteditable") : null,
+            placeholder: el.getAttribute ? el.getAttribute("placeholder") : null,
+            rect: [Math.round(r.x || 0), Math.round(r.y || 0), Math.round(r.width || 0), Math.round(r.height || 0)],
+            text: String(el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60),
+            visible: !!(r.width && r.height),
+            offscreen: (r.x || 0) < -1000,
+            active: document.activeElement === el,
+          };
+        };
+        const list = nodes.map(desc);
+        const a = document.activeElement;
+        if (a) {
+          const r = a.getBoundingClientRect ? a.getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 };
+          const rec = {
+            tag: a.tagName,
+            cls: String(a.className || "").slice(0, 120),
+            contenteditable: a.getAttribute ? a.getAttribute("contenteditable") : null,
+            rect: [Math.round(r.x || 0), Math.round(r.y || 0), Math.round(r.width || 0), Math.round(r.height || 0)],
+            text: String(a.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60),
+            visible: !!(r.width && r.height),
+            offscreen: (r.x || 0) < -1000,
+            activeElement: true,
+            inEditor: !!(a.closest && a.closest(".se-component.se-text, .se-text-paragraph")),
+            inIframe: String(a.tagName || "").toUpperCase() === "IFRAME",
+          };
+          if (rec.inIframe) {
+            try {
+              const d = a.contentDocument;
+              rec.iframeBodyEditable = !!(d && d.body && d.body.getAttribute && d.body.getAttribute("contenteditable") === "true");
+            } catch (e) {
+              rec.iframeErr = String((e && e.message) || e);
+            }
+          }
+          list.push(rec);
+        }
+        return list;
+      });
+      if (Array.isArray(info)) {
+        const fu = safeFrameUrl(frame).slice(0, 100);
+        for (const it of info) out.push(Object.assign({ frame: fu }, it));
+      }
+    } catch (e) {}
+  }
+  return out;
+}
+
 async function dumpDiagnostics(page, label, extra = {}) {
   try {
     fs.mkdirSync(LOG_DIR, { recursive: true });
@@ -882,6 +943,11 @@ async function dumpDiagnostics(page, label, extra = {}) {
     }
     diag.buttons = [...new Set(buttons)].slice(0, 60);
     diag.textSample = String(await pageText(page)).slice(0, 4000);
+    try {
+      diag.editableInfo = await collectEditableInfo(page);
+    } catch (e) {
+      diag.editableInfoError = shortErr(e);
+    }
   } catch (e) {
     diag.collectError = shortErr(e);
   }
@@ -1041,23 +1107,81 @@ async function gatherMenusWithRetry(page, cafeId, slug, tries = 4) {
 }
 
 // ------------------------------------------------------------------ 글쓰기 (에디터)
-
-// 2026-12-23 실측(diag_body_savejeongins_notice): cafe.naver.com 글쓰기 화면은 top frame 1개뿐이고
-// 본문은 SmartEditor ONE — `.se-main-container .se-component.se-text .se-text-paragraph` 문단이다.
-// placeholder(빈 본문)는 `.se-placeholder`("내용을 입력해주세요").
-// GNB/툴바를 포함하는 상위 컨테이너(~450자)를 본문으로 오인하지 않도록 전용 셀렉터만 먼저 쓰고, 범용 [contenteditable] 는 버린다.
-const SMART_ONE_ROOT = ".se-main-container";
-const SMART_ONE_PARA = ".se-main-container .se-component.se-text .se-text-paragraph";
+//
+// 2026-12-23 두 번째 실제 PC 진단(diag_editor_savejeongins_notice_20261223-154840.json) 기준 — 네이버 카페 SmartEditor ONE 실측:
+//   · 카페 SmartEditor ONE에는 `.se-main-container` 가 **없다** (블로그 SE ONE 과 다르다).
+//   · 제목: textarea[placeholder="제목을 입력해주세요"]
+//   · 본문 문단: `.se-component.se-text .se-text-paragraph` (접두사 없이). 빈 본문은 그 안 `.se-placeholder`("내용을 입력해주세요").
+//   · 입력: 문단을 클릭하면 1px about:blank <iframe> 의 <body contenteditable="true"> 로 포커스가 옮겨가고 그때 keyboard.insertText / Control+V 가 본문에 들어간다.
+//   · 함정: 화면 밖 div[contenteditable="true"] (rect x = -9999) → 절대 클릭·읽기·포커스 판정에 쓰지 않는다.
+//   · 읽기: `.se-component.se-text .se-text-paragraph` 들만 \n 으로 합친다(document.body.innerText 폴백 금지).
+const SMART_ONE_COMPONENT = ".se-component.se-text";
+const SMART_ONE_PARA = ".se-component.se-text .se-text-paragraph";
+const SMART_ONE_PARA_LOOSE = ".se-text-paragraph";
 const SMART_ONE_PLACEHOLDER = ".se-placeholder";
+const SMART_ONE_PLACEHOLDER_TEXT = "내용을 입력해주세요";
+const SMART_ONE_BLIND_TEXTS = [SMART_ONE_PLACEHOLDER_TEXT, "본문 컴포넌트 빈 줄"];
+const SMART_ONE_TITLE_EXCLUDE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title], .se-title";
+const SMART_ONE_EDITABLE = ".se-component.se-text [contenteditable='true']";
+const SMART_ONE_OFFSCREEN_X = -1000;
+const SMART_ONE_PARA_CANDIDATES = [SMART_ONE_PARA, SMART_ONE_PARA_LOOSE];
+
+// 에디터 본문 셀렉터 우선순위(selftest 가드용). 1순위는 .se-main-container 없는 SmartEditor ONE 문단.
 const EDITOR_BODY_SELECTORS = [
   SMART_ONE_PARA,
-  ".se-main-container .se-text-paragraph",
-  ".se-main-container .se-component.se-text .se-text-paragraph .se-placeholder",
+  SMART_ONE_PARA_LOOSE,
+  SMART_ONE_EDITABLE,
   ".se2_inputarea[contenteditable='true']",
   ".se-editable[contenteditable='true']",
   ".CafeEditor [contenteditable='true']",
   ".se-module-text [contenteditable='true']",
 ];
+
+export const SMART_ONE_SELECTORS = {
+  component: SMART_ONE_COMPONENT,
+  bodyParagraphs: SMART_ONE_PARA,
+  bodyParagraphsLoose: SMART_ONE_PARA_LOOSE,
+  bodyEditableFallback: SMART_ONE_EDITABLE,
+  placeholder: SMART_ONE_PLACEHOLDER,
+  placeholderText: SMART_ONE_PLACEHOLDER_TEXT,
+  titleExclude: SMART_ONE_TITLE_EXCLUDE,
+  offscreenX: SMART_ONE_OFFSCREEN_X,
+};
+
+// placeholder / 스크린리더 안내 문구는 본문 내용이 아니다.
+export function cleanSmartOneText(s) {
+  let t = String(s == null ? "" : s);
+  for (const blind of SMART_ONE_BLIND_TEXTS) t = t.split(blind).join("");
+  return t;
+}
+
+// rect 가 화면 밖(x < -1000, 예: rect[-9999,0,17,889] 함정)이거나 크기가 0 이면 쓸 수 없는 요소.
+export function isOffscreenRect(rect) {
+  if (!rect) return true;
+  const x = Number(rect.x != null ? rect.x : rect[0]);
+  const w = Number(rect.width != null ? rect.width : rect[2]);
+  const h = Number(rect.height != null ? rect.height : rect[3]);
+  if (!Number.isFinite(x) || x < SMART_ONE_OFFSCREEN_X) return true;
+  if (!Number.isFinite(w) || w <= 0) return true;
+  if (!Number.isFinite(h) || h <= 0) return true;
+  return false;
+}
+
+// 클릭 뒤 포커스가 "본문"에 들어갔는지 판정(제목 textarea·오프스크린 함정은 본문으로 치지 않는다).
+export function isEditorFocusOk(info) {
+  if (!info || info.ok === false) return false;
+  if (info.isTitle) return false;
+  if (info.onScreen === false) return false;
+  if (info.inEditor) return true;
+  if (info.inIframe) return !!(info.iframeActiveEditable || info.iframeBodyEditable);
+  if (info.ce === "true") return true;
+  return false;
+}
+
+// 게시판 이름 비교용(공백·'선택됨' 접미사 제거).
+export function normBoardName(s) {
+  return String(s == null ? "" : s).replace(/\s+/g, "").replace(/선택됨$/, "").trim();
+}
 
 const EDITOR_TITLE_SELECTORS = [
   'textarea[placeholder*="제목"]',
@@ -1069,133 +1193,384 @@ const EDITOR_TITLE_SELECTORS = [
 
 const PUBLISH_BUTTON_RE = /^등록$/;
 
+async function countOf(locator) {
+  try {
+    const n = await locator.count();
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+async function isUsableOnScreen(locator) {
+  try {
+    if (!(await locator.isVisible())) return false;
+  } catch (e) {
+    return false;
+  }
+  try {
+    const box = await locator.boundingBox();
+    if (!box) return false;
+    return !isOffscreenRect(box);
+  } catch (e) {
+    return true;
+  }
+}
+
+async function anySmartOneInPage(page) {
+  for (const frame of allFrames(page)) {
+    for (const sel of [SMART_ONE_COMPONENT, ".se-text-paragraph", SMART_ONE_PLACEHOLDER]) {
+      try {
+        if ((await frame.locator(sel).count()) > 0) return true;
+      } catch (e) {}
+    }
+  }
+  return false;
+}
+
+async function findSmartOneBody(page) {
+  for (const frame of allFrames(page)) {
+    const hasSeOne =
+      (await countOf(frame.locator(SMART_ONE_COMPONENT))) > 0 ||
+      (await countOf(frame.locator(".se-text-paragraph"))) > 0 ||
+      (await countOf(frame.locator(SMART_ONE_PLACEHOLDER))) > 0;
+    if (!hasSeOne) continue;
+
+    for (const sel of SMART_ONE_PARA_CANDIDATES) {
+      let all;
+      try {
+        all = frame.locator(sel);
+      } catch (e) {
+        continue;
+      }
+      const n = await countOf(all);
+      if (!n) continue;
+      let pickIdx = -1;
+      let lastIdx = -1;
+      for (let i = 0; i < n; i++) {
+        const p = all.nth(i);
+        if (!(await isUsableOnScreen(p))) continue;
+        if (await isInsideSelector(p, SMART_ONE_TITLE_EXCLUDE)) continue;
+        lastIdx = i;
+        const hasPh = (await countOf(p.locator(SMART_ONE_PLACEHOLDER))) > 0;
+        if (hasPh) {
+          pickIdx = i;
+          break;
+        }
+      }
+      if (pickIdx < 0) pickIdx = lastIdx;
+      if (pickIdx < 0) continue;
+      return { frame, locator: all.nth(pickIdx), selector: sel, kind: "se-one", parasSel: sel, paraCount: n, pickIdx };
+    }
+
+    // 문단이 없으면 .se-component.se-text 안 contenteditable — 제목 영역·오프스크린(-9999) 제외
+    {
+      let ce = null;
+      try {
+        ce = frame.locator(SMART_ONE_EDITABLE);
+      } catch (e) {}
+      const cn = ce ? await countOf(ce) : 0;
+      for (let i = 0; i < cn; i++) {
+        const el = ce.nth(i);
+        if (!(await isUsableOnScreen(el))) continue;
+        if (await isInsideSelector(el, SMART_ONE_TITLE_EXCLUDE)) continue;
+        return { frame, locator: el, selector: SMART_ONE_EDITABLE, kind: "se-one-editable", parasSel: null, paraCount: 0, pickIdx: i };
+      }
+    }
+
+    for (const phSel of [`${SMART_ONE_COMPONENT} ${SMART_ONE_PLACEHOLDER}`, SMART_ONE_PLACEHOLDER]) {
+      let ph;
+      try {
+        ph = frame.locator(phSel);
+      } catch (e) {
+        continue;
+      }
+      const n = await countOf(ph);
+      if (!n) continue;
+      for (let i = 0; i < n; i++) {
+        const el = ph.nth(i);
+        if (!(await isUsableOnScreen(el))) continue;
+        if (await isInsideSelector(el, SMART_ONE_TITLE_EXCLUDE)) continue;
+        let own = "";
+        try {
+          own = String((await el.innerText({ timeout: T(1500) })) || "").replace(/\s+/g, " ").trim();
+        } catch (e) {}
+        if (own && own !== SMART_ONE_PLACEHOLDER_TEXT) continue;
+        return { frame, locator: el, selector: phSel, kind: "se-one-placeholder", parasSel: SMART_ONE_PARA, paraCount: 0, pickIdx: -1 };
+      }
+    }
+  }
+  return null;
+}
+
+const EDITOR_LEGACY_BODY_SELECTORS = EDITOR_BODY_SELECTORS.slice(3);
+
 async function findEditor(page, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const title = await findFirstVisible(page, EDITOR_TITLE_SELECTORS);
-    // 본문: contenteditable 우선. 제목 영역(.se-documentTitle 등) 안의 contenteditable 은 제외한다.
-    const body = await findFirstVisible(page, EDITOR_BODY_SELECTORS, {
-      exclude: ".se-documentTitle, .se-title-text, [data-a11y-title], .se-title",
-    });
+    let body = await findSmartOneBody(page);
+    if (!body && !(await anySmartOneInPage(page))) {
+      const legacy = await findFirstVisible(page, EDITOR_LEGACY_BODY_SELECTORS, { exclude: SMART_ONE_TITLE_EXCLUDE });
+      if (legacy) body = { ...legacy, kind: "legacy" };
+    }
     if (title && body) return { title, body };
     if (Date.now() >= deadline) return { title, body };
     await sleep(T(700));
   }
 }
 
-// SmartEditor ONE 본문 문단(.se-text-paragraph)만 읽는다 — GNB/툴바·placeholder("내용을 입력해주세요") 제외.
+// SmartEditor ONE 본문 문단(.se-component.se-text .se-text-paragraph)만 읽는다 — GNB/툴바·placeholder·오프스크린 제외.
+//  · .se-placeholder 가 붙은 빈 문단은 "" 로, a11y 문구("본문 컴포넌트 빈 줄")는 지운다(본문에 우연히 "내용을 입력해주세요"가 있어도 placeholder 문단이 아니면 지우지 않는다).
+//  · 페이지 전체 document.body.innerText 나 숨은 iframe 입력 버퍼 글자는 본문 확인에 쓰지 않는다(반영 전 버퍼를 거짓 성공으로 읽지 않도록).
 async function readSmartOneBody(frame) {
+  if (!frame) return null;
+  let res = null;
   try {
-    const root = frame.locator(SMART_ONE_ROOT);
-    if ((await root.count().catch(() => 0)) === 0) return null;
-    const paras = frame.locator(SMART_ONE_PARA);
-    const n = await paras.count().catch(() => 0);
-    if (!n) return "";
-    const parts = [];
-    for (let i = 0; i < n; i++) {
-      const p = paras.nth(i);
-      let isPlaceholder = false;
-      try {
-        isPlaceholder = (await p.locator(SMART_ONE_PLACEHOLDER).count().catch(() => 0)) > 0;
-      } catch (e) {}
-      if (isPlaceholder) {
-        parts.push("");
-        continue;
+    res = await frame.evaluate(function readSeOneParagraphs() {
+      const TITLE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title], .se-title";
+      const A11Y = "본문 컴포넌트 빈 줄";
+      const PH_TEXT = "내용을 입력해주세요";
+      const offscreen = (r) => !r || r.width <= 0 || r.height <= 0 || r.x < -1000;
+      const all = (sel) => {
+        try {
+          return Array.from(document.querySelectorAll(sel));
+        } catch (e) {
+          return [];
+        }
+      };
+      let paras = all(".se-component.se-text .se-text-paragraph");
+      if (!paras.length) paras = all(".se-text-paragraph");
+      paras = paras.filter((p) => !(p.closest && p.closest(TITLE)) && !offscreen(p.getBoundingClientRect()));
+      if (!paras.length) return { hasPara: false, count: 0, text: null };
+      const lines = [];
+      for (const p of paras) {
+        const ph = p.querySelector(".se-placeholder");
+        let t = String(p.innerText != null ? p.innerText : p.textContent || "");
+        t = t.split(A11Y).join("");
+        if (ph) {
+          const rest = t.split(PH_TEXT).join("").replace(/\s+/g, "");
+          if (!rest) {
+            lines.push("");
+            continue;
+          }
+          t = t.split(PH_TEXT).join("");
+        }
+        lines.push(t);
       }
-      let t = "";
-      try {
-        t = await p.innerText({ timeout: T(2000) });
-      } catch (e) {}
-      parts.push(String(t || ""));
-    }
-    return parts.join("\n");
+      return { hasPara: true, count: paras.length, text: lines.join("\n") };
+    });
   } catch (e) {
-    return null;
+    res = null;
   }
+  if (!res || !res.hasPara) return null;
+  return String(res.text == null ? "" : res.text);
 }
 
 async function readEditorBody(body) {
-  const frame = body && body.frame;
-  if (frame) {
-    try {
-      const t = await readSmartOneBody(frame);
-      if (t !== null) return t;
-    } catch (e) {}
+  if (!body) return "";
+  const frame = body.frame;
+  if (body.kind === "se-one" || body.kind === "se-one-placeholder") {
+    const t = await readSmartOneBody(frame);
+    return t === null ? "" : t;
   }
+  if (body.kind === "se-one-editable") {
+    const t = await readSmartOneBody(frame);
+    if (t !== null) return t;
+    try {
+      return cleanSmartOneText(String((await body.locator.innerText({ timeout: T(3000) })) || ""));
+    } catch (e) {
+      return "";
+    }
+  }
+  const seOne = await readSmartOneBody(frame);
+  if (seOne !== null) return seOne;
   try {
     const t = await body.locator.innerText({ timeout: T(3000) });
-    if (t) return String(t).replace(/내용을\s*입력해\s*주세요/g, "");
-  } catch (e) {}
-  try {
-    const t = await body.frame.evaluate(() => (document.body ? document.body.innerText : ""));
-    return String(t || "").replace(/내용을\s*입력해\s*주세요/g, "");
+    return String(t || "");
   } catch (e) {
     return "";
   }
 }
 
-// 입력 전 포커스 확인: activeElement 가 .se-main-container 안(또는 contenteditable)에 있는지
-async function isBodyFocused(frame) {
+// 포커스 상태: top document activeElement + (IFRAME 이면) 그 안 activeElement/body contenteditable.
+async function getFocusInfo(frame) {
+  if (!frame) return { ok: false, bodyFocused: false, isTitle: false };
   try {
-    const r = await frame.evaluate(() => {
-      const ae = document.activeElement;
-      if (!ae) return false;
-      const root = document.querySelector(".se-main-container");
-      if (root && (root === ae || root.contains(ae))) return true;
-      if (ae.closest && ae.closest(".se2_inputarea, .se-editable, .CafeEditor, [contenteditable='true']")) return true;
-      return false;
+    const ae = await frame.evaluate(function editorActiveElementInfo() {
+      const TITLE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title], .se-title";
+      const placeholderVisible = Array.from(document.querySelectorAll(".se-component.se-text .se-placeholder, .se-placeholder")).some((el) => {
+        try {
+          const r = el.getBoundingClientRect();
+          if (!r || r.width <= 0 || r.height <= 0) return false;
+          const t = String(el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+          return t === "내용을 입력해주세요" || /내용을\s*입력해\s*주세요/.test(t);
+        } catch (e) {
+          return false;
+        }
+      });
+      const a = document.activeElement;
+      if (!a) return { ok: false, placeholderVisible };
+      const r = a.getBoundingClientRect ? a.getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 };
+      const tag = a.tagName || "";
+      const info = {
+        ok: true,
+        tag,
+        cls: String(a.className || "").slice(0, 100),
+        ce: a.getAttribute ? a.getAttribute("contenteditable") : null,
+        isTitle: !!(a.closest && a.closest(TITLE)) || /^(TEXTAREA|INPUT)$/.test(tag),
+        inEditor: !!(a.closest && a.closest(".se-component.se-text, .se-text-paragraph")),
+        onScreen: r.x >= -1000 && r.width > 0 && r.height > 0,
+        rect: [Math.round(r.x || 0), Math.round(r.y || 0), Math.round(r.width || 0), Math.round(r.height || 0)],
+        inIframe: false,
+        iframeBodyEditable: false,
+        iframeActiveEditable: false,
+        iframeActiveIsBody: false,
+        iframeActiveTag: null,
+        placeholderVisible,
+      };
+      if (tag.toUpperCase() === "IFRAME") {
+        info.inIframe = true;
+        try {
+          const d = a.contentDocument;
+          if (d) {
+            const b = d.body;
+            const ia = d.activeElement;
+            info.iframeBodyEditable = !!(b && ((b.getAttribute && b.getAttribute("contenteditable") === "true") || b.isContentEditable));
+            info.iframeActiveEditable = !!(ia && ((ia.getAttribute && ia.getAttribute("contenteditable") === "true") || ia.isContentEditable));
+            info.iframeActiveIsBody = !!(ia && b && ia === b);
+            info.iframeActiveTag = ia ? ia.tagName || "" : null;
+          }
+        } catch (e) {
+          info.iframeErr = String((e && e.message) || e);
+        }
+      }
+      return info;
     });
-    return !!r;
+    if (!ae || !ae.ok) return { ok: false, bodyFocused: false, isTitle: false, active: ae };
+    return { ...ae, bodyFocused: isEditorFocusOk(ae) };
   } catch (e) {
-    return false;
+    return { ok: false, bodyFocused: false, isTitle: false };
   }
 }
 
+async function isBodyFocused(frame) {
+  const info = await getFocusInfo(frame);
+  return !!info.bodyFocused;
+}
+
 async function ensureBodyFocus(page, body) {
-  try {
-    await body.locator.click({ timeout: T(8000) });
-  } catch (e) {}
+  if (!body || !body.locator) return { focused: false, info: null, clicked: false };
+  const clickOnce = async (loc, timeoutMs) => {
+    try {
+      await loc.scrollIntoViewIfNeeded({ timeout: T(3000) }).catch(() => {});
+      await sleep(T(120));
+      await loc.click({ timeout: T(timeoutMs) });
+      return true;
+    } catch (e) {
+      try {
+        await loc.click({ timeout: T(3000), force: true });
+        return true;
+      } catch (e2) {
+        return false;
+      }
+    }
+  };
+  let clicked = await clickOnce(body.locator, 8000);
+  if (!clicked) {
+    // 임시저장 글이 있거나 placeholder 가 사라져 이전 locator 가 stale 해진 경우 → 다시 찾는다.
+    try {
+      const again = await findSmartOneBody(page);
+      if (again && again.locator) {
+        body.locator = again.locator;
+        body.frame = again.frame;
+        body.selector = again.selector;
+        body.kind = again.kind;
+        clicked = await clickOnce(body.locator, 6000);
+      }
+    } catch (e) {}
+  }
   await sleep(T(250));
-  if (await isBodyFocused(body.frame)) return true;
-  // placeholder 문단("내용을 입력해주세요")을 한 번 더 클릭해 본다.
+  let info = await getFocusInfo(body.frame);
+  if (info.bodyFocused) return { focused: true, info, clicked };
+  // placeholder("내용을 입력해주세요")를 직접 클릭
   try {
     if (body.frame && body.frame.locator) {
-      const ph = body.frame.locator(SMART_ONE_PLACEHOLDER).first();
-      if ((await ph.count().catch(() => 0)) > 0 && (await ph.isVisible().catch(() => false))) {
+      const ph = body.frame.locator(`${SMART_ONE_COMPONENT} ${SMART_ONE_PLACEHOLDER}`).first();
+      if ((await countOf(ph)) > 0 && (await isUsableOnScreen(ph))) {
         await ph.click({ timeout: T(5000) }).catch(() => {});
         await sleep(T(250));
+        info = await getFocusInfo(body.frame);
+        if (info.bodyFocused) return { focused: true, info, clicked: true };
       }
     }
   } catch (e) {}
-  if (await isBodyFocused(body.frame)) return true;
   try {
     await body.locator.click({ timeout: T(5000), force: true });
   } catch (e) {}
   await sleep(T(300));
-  return await isBodyFocused(body.frame);
+  info = await getFocusInfo(body.frame);
+  return { focused: !!info.bodyFocused, info, clicked };
 }
 
+// 본문 비우기 — 본문 포커스(숨은 iframe contenteditable)가 확인된 뒤에만 Control+A → Backspace(→Delete).
+// 제목 textarea 포커스(isTitle)이거나 본문 포커스가 확인되지 않으면 단축키를 절대 누르지 않는다.
+// 누른 뒤 실제로 비었는지 다시 읽어 cleared 를 정확히 돌려준다(못 비웠으면 false).
 async function clearEditorBody(page, body) {
-  await ensureBodyFocus(page, body);
-  for (let i = 0; i < 2; i++) {
-    const before = compactLen(await readEditorBody(body));
-    if (!before) return;
-    try {
-      await page.keyboard.press("Control+A");
-      await page.keyboard.press("Delete");
-      await sleep(T(200));
-    } catch (e) {}
+  const f = await ensureBodyFocus(page, body);
+  let info = f.info;
+  const before = compactLen(await readEditorBody(body));
+  if (!before) return { cleared: false, beforeLen: 0, afterLen: 0, info };
+  if (!info || !info.bodyFocused || info.isTitle) return { cleared: false, beforeLen: before, afterLen: before, info, skipped: "focus-not-in-body" };
+  // 단축키를 누르기 직전에 포커스를 한 번 더 확인한다(그 사이 제목 textarea 로 포커스가 이동한 경우 방지).
+  info = await getFocusInfo(body.frame);
+  if (!info || !info.bodyFocused || info.isTitle) return { cleared: false, beforeLen: before, afterLen: before, info, skipped: "focus-changed-before-clear" };
+  try {
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Backspace");
+    await sleep(T(200));
+    let after = compactLen(await readEditorBody(body));
+    if (after > 0) {
+      info = await getFocusInfo(body.frame);
+      if (info.bodyFocused && !info.isTitle) {
+        await page.keyboard.press("Delete");
+        await sleep(T(200));
+        after = compactLen(await readEditorBody(body));
+      }
+    }
+    return { cleared: after === 0, beforeLen: before, afterLen: after, info, skipped: after === 0 ? null : "not-empty-after-clear" };
+  } catch (e) {
+    return { cleared: false, beforeLen: before, afterLen: before, info, skipped: "clear-error" };
   }
 }
 
 async function setEditorBody(page, body, text) {
   const verify = async () => bodyVerify(await readEditorBody(body), text);
+  const fail = (reason, info, extra) => ({
+    ok: false,
+    method: "none",
+    len: 0,
+    expectedLen: compactLen(text),
+    ratio: 0,
+    headOk: false,
+    tailOk: false,
+    focusOk: false,
+    focus: info || null,
+    pasteErr: reason,
+    ...(extra || {}),
+  });
 
   // 포커스 + 기존 내용 비우기 (모든 시도 전에 매번 비운다 → 폴백이 겹쳐 본문이 중복되는 것 방지)
-  await clearEditorBody(page, body);
-  const focusedBeforeInput = await ensureBodyFocus(page, body);
-  if (!focusedBeforeInput) {
-    return { ok: false, method: "none", len: 0, expectedLen: compactLen(text), ratio: 0, focusOk: false, pasteErr: "editor-focus-failed" };
+  const clr0 = await clearEditorBody(page, body);
+  let info = clr0.info || (await getFocusInfo(body.frame));
+  if (!info.bodyFocused) {
+    const f1 = await ensureBodyFocus(page, body);
+    info = f1.info || (await getFocusInfo(body.frame));
+  }
+  if (!info || !info.bodyFocused) return fail("editor-focus-failed", info, { cleared: !!clr0.cleared });
+  // 기존 본문이 있는데 지우지 못했으면 입력하지 않는다(옛 본문 + 새 본문이 합쳐지는 것 방지).
+  if (clr0.beforeLen > 0 && !clr0.cleared) {
+    return fail("clear-failed", info, { cleared: false, beforeLen: clr0.beforeLen, afterLen: clr0.afterLen, skipped: clr0.skipped || null });
   }
 
   // 1) 클립보드 붙여넣기 (SmartEditor 가 문단으로 인식)
@@ -1211,22 +1586,28 @@ async function setEditorBody(page, body, text) {
     pasteErr = shortErr(e);
   }
 
-  // 2) insertText 폴백 (매번 비우고)
+  // 2) insertText 폴백 (매번 비우고, 본문 포커스·비움 확인 후에만)
   try {
-    await clearEditorBody(page, body);
-    await page.keyboard.insertText(text);
-    await sleep(T(600));
-    const v = await verify();
-    if (v.ok) return { ok: true, method: "insertText", len: v.len, expectedLen: v.expectedLen, ratio: v.ratio };
+    const c2 = await clearEditorBody(page, body);
+    const f2 = await getFocusInfo(body.frame);
+    if (f2.bodyFocused && !(c2.beforeLen > 0 && !c2.cleared)) {
+      await page.keyboard.insertText(text);
+      await sleep(T(600));
+      const v = await verify();
+      if (v.ok) return { ok: true, method: "insertText", len: v.len, expectedLen: v.expectedLen, ratio: v.ratio };
+    }
   } catch (e) {}
 
   // 3) 줄 단위 타이핑 폴백 (느리지만 확실)
   try {
-    await clearEditorBody(page, body);
-    const lines = String(text).split(/\r?\n/);
-    for (let i = 0; i < lines.length; i++) {
-      if (lines[i]) await page.keyboard.insertText(lines[i]);
-      if (i < lines.length - 1) await page.keyboard.press("Enter");
+    const c3 = await clearEditorBody(page, body);
+    const f3 = await getFocusInfo(body.frame);
+    if (f3.bodyFocused && !(c3.beforeLen > 0 && !c3.cleared)) {
+      const lines = String(text).split(/\r?\n/);
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i]) await page.keyboard.insertText(lines[i]);
+        if (i < lines.length - 1) await page.keyboard.press("Enter");
+      }
     }
     await sleep(T(800));
     const v = await verify();
@@ -1235,6 +1616,103 @@ async function setEditorBody(page, body, text) {
   } catch (e) {
     return { ok: false, method: "none", len: 0, expectedLen: compactLen(text), ratio: 0, pasteErr: pasteErr || shortErr(e) };
   }
+}
+
+// 글쓰기 화면의 게시판 선택 버튼 읽기 — 실측 버튼: aria-label/text 가 "<게시판>선택됨".
+//  화면 로드 직후 aria-label 이 늦게 붙을 수 있어 잠깐씩 3번까지 본다.
+async function readSelectedBoardName(page) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    for (const frame of allFrames(page)) {
+      for (const sel of ['button[aria-label$="선택됨"]', '[role="button"][aria-label$="선택됨"]', 'button:has-text("선택됨")']) {
+        let loc;
+        try {
+          loc = frame.locator(sel);
+        } catch (e) {
+          continue;
+        }
+        const n = await countOf(loc);
+        for (let i = 0; i < n; i++) {
+          const el = loc.nth(i);
+          if (!(await isUsableOnScreen(el))) continue;
+          let name = "";
+          try {
+            name = String((await el.getAttribute("aria-label")) || "");
+          } catch (e) {}
+          name = name.replace(/선택됨$/, "").trim();
+          if (!name) {
+            try {
+              name = String((await el.innerText({ timeout: T(1500) })) || "").replace(/\s+/g, " ").trim().replace(/선택됨$/, "").trim();
+            } catch (e) {}
+          }
+          if (name) return { frame, locator: el, name, selector: sel };
+        }
+      }
+    }
+    await sleep(T(attempt === 0 ? 350 : 600));
+  }
+  return null;
+}
+
+// 글쓰기 화면에서 목표 게시판이 실제로 선택돼 있는지 확인한다.
+//  · 다르면 게시판 버튼을 한 번 클릭하고(토글이라 두 번 누르면 닫힘) 목록에서 목표 게시판을 클릭.
+//  · 목록에 없으면(아직 게시판을 만들지 않음) 현재 선택된 게시판 이름을 돌려줘 BOARD_FALLBACK 으로 안전 등록한다.
+async function ensureWriteBoard(page, targetBoard) {
+  const target = normBoardName(targetBoard);
+  const cur = await readSelectedBoardName(page);
+  if (!cur) return { ok: false, found: false, selected: null, changed: false, matched: false, reason: "board-selector-not-found" };
+  let selected = cur.name;
+  if (!target) return { ok: false, found: true, selected, changed: false, matched: false, reason: "empty-target" };
+  if (normBoardName(selected) === target) {
+    return { ok: true, found: true, selected, changed: false, matched: true, reason: "already" };
+  }
+
+  await cur.locator.click({ timeout: T(6000) }).catch(() => {});
+  let optionLoc = null;
+  let sawOption = false;
+  for (let attempt = 0; attempt < 2 && !optionLoc; attempt++) {
+    await sleep(T(attempt === 0 ? 500 : 800));
+    // 드롭다운이 같은 문서/PORTAL/다른 프레임 어디에 렌더링돼도 찾도록 모든 프레임을 훑는다.
+    // role=option 을 먼저 보고, 없을 때만 li/button 까지만 본다(링크 a 는 GNB 메뉴를 눌러 화면을 떠날 수 있어 제외).
+    for (const sel of ['[role="option"]', "li", "button"]) {
+      for (const fr of allFrames(page)) {
+        let loc;
+        try {
+          loc = fr.locator(sel);
+        } catch (e) {
+          continue;
+        }
+        const n = await countOf(loc);
+        for (let i = 0; i < n; i++) {
+          const c = loc.nth(i);
+          if (!(await isUsableOnScreen(c))) continue;
+          let t = "";
+          try {
+            t = String((await c.innerText({ timeout: T(1200) })) || "").replace(/\s+/g, " ").trim();
+          } catch (e) {}
+          const tt = normBoardName(t);
+          if (tt && tt !== target && sel === '[role="option"]') sawOption = true;
+          if (tt && (tt === target || normBoardName((await c.getAttribute("aria-label").catch(() => "")) || "") === target)) {
+            optionLoc = c;
+            break;
+          }
+        }
+        if (optionLoc) break;
+      }
+      if (optionLoc) break;
+    }
+  }
+  if (optionLoc) {
+    await optionLoc.click({ timeout: T(6000) }).catch(() => {});
+    await sleep(T(500));
+    const after = await readSelectedBoardName(page);
+    const sel2 = after ? after.name : selected;
+    if (normBoardName(sel2) === target) return { ok: true, found: true, selected: sel2, changed: true, matched: true, reason: "clicked-option" };
+    return { ok: false, found: true, selected: sel2, changed: true, matched: false, reason: "option-click-not-applied" };
+  }
+  try {
+    await page.keyboard.press("Escape");
+  } catch (e) {}
+  return { ok: false, found: sawOption, selected, changed: false, matched: false, reason: sawOption ? "target-board-not-in-list" : "board-list-not-found" };
 }
 
 async function clickPublish(page) {
@@ -1373,7 +1851,30 @@ async function postOneArticle(context, page, cafe, queue, post, cs, state, nowMs
       EXIT.UI_FAILED
     );
   }
-  info(`에디터 발견: 제목=${ed.title.selector} / 본문=${ed.body.selector}`);
+  info(`에디터 발견: 제목=${ed.title.selector} / 본문=${ed.body.selector}${ed.body.kind ? ` (${ed.body.kind})` : ""}`);
+
+  // 3-b) 게시판 선택 확인 — 글쓰기 화면 게시판 버튼(실측: '자유게시판선택됨')이 목표 게시판인지 확인.
+  //      다르면 게시판 버튼을 눌러 목표 게시판을 클릭하고, 목록에 없으면 현재 게시판으로 안전 등록(BOARD_FALLBACK).
+  let boardUsedFinal = boardUsed;
+  let boardFallbackFinal = boardFallback;
+  try {
+    const bs = await ensureWriteBoard(page, boardUsed);
+    info(`글쓰기 화면 게시판 확인: 목표='${boardUsed}' 선택='${bs.selected || "?"}' matched=${bs.matched} changed=${bs.changed} (${bs.reason})`);
+    if (bs.matched && bs.selected) {
+      boardUsedFinal = bs.selected;
+    } else if (bs.selected) {
+      boardUsedFinal = bs.selected;
+      if (normBoardName(bs.selected) !== normBoardName(boardUsed)) {
+        boardFallbackFinal = true;
+        warn(
+          `BOARD_FALLBACK(글쓰기 화면): '${boardUsed}' 게시판을 선택하지 못해(${bs.reason}) 화면에 선택된 '${bs.selected}' 게시판에 올립니다. ` +
+            `(나중에 게시판을 만들고 이 글을 옮겨 주세요)`
+        );
+      }
+    }
+  } catch (e) {
+    warn("글쓰기 화면 게시판 확인 중 오류(무시하고 진행): " + shortErr(e));
+  }
 
   // 4) 제목 입력
   try {
@@ -1400,8 +1901,16 @@ async function postOneArticle(context, page, cafe, queue, post, cs, state, nowMs
 
   // 5) 본문 입력 (붙여넣기 → insertText → 줄 타이핑 폴백, 정규화 후 92~108% + 앞/뒤 문구 검증)
   const bodyRes = await setEditorBody(page, ed.body, post.body);
+  // 제목 보호: 본문 입력 중 단축키(Control+A/Backspace 등)로 제목이 바뀌지 않았는지 확인하고, 바뀌었으면 다시 입력한다.
+  try {
+    const tv2 = String((await ed.title.locator.inputValue({ timeout: T(2000) }).catch(() => "")) || "");
+    if (tv2 && normText(tv2) !== normText(post.title)) {
+      warn(`본문 입력 중 제목이 바뀌어 다시 입력합니다: "${tv2.slice(0, 40)}"`);
+      await ed.title.locator.fill(post.title, { timeout: T(8000) }).catch(() => {});
+    }
+  } catch (e) {}
   if (!bodyRes.ok) {
-    const diag = await dumpDiagnostics(page, `body_${slug}_${post.id}`, { stage: "body-input-failed", bodyRes });
+    const diag = await dumpDiagnostics(page, `body_${slug}_${post.id}`, { stage: "body-input-failed", bodyRes, bodySelector: ed.body.selector, bodyKind: ed.body.kind || null });
     markFailed(state, slug, post.id, "body-input-failed");
     throw new StageError(
       "post",
@@ -1435,10 +1944,10 @@ async function postOneArticle(context, page, cafe, queue, post, cs, state, nowMs
 
   if (res.status === "posted") {
     const articleUrl = res.articleUrl || safeUrl(page) || null;
-    markPosted(state, slug, post.id, { articleUrl, boardUsed, boardFallback }, nowMs);
+    markPosted(state, slug, post.id, { articleUrl, boardUsed: boardUsedFinal, boardFallback: boardFallbackFinal }, nowMs);
     if (articleUrl) ok(`게시 완료: ${post.id} → ${articleUrl}`);
     else ok(`게시 완료(완료 안내 확인): ${post.id} — 글 주소는 카페에서 확인해 주세요.`);
-    return { status: "posted", postId: post.id, slotDate: post.slotDate, slotTime: post.slotTime, articleUrl, boardUsed, boardFallback };
+    return { status: "posted", postId: post.id, slotDate: post.slotDate, slotTime: post.slotTime, articleUrl, boardUsed: boardUsedFinal, boardFallback: boardFallbackFinal };
   }
 
   if (res.status === "captcha") {
@@ -1455,7 +1964,7 @@ async function postOneArticle(context, page, cafe, queue, post, cs, state, nowMs
 
   // timeout → 결과 미확인. 자동 재시도는 --retry-unverified 일 때만.
   const diag = await dumpDiagnostics(page, `unverified_${slug}_${post.id}`, { stage: "publish-unverified" });
-  markUnverified(state, slug, post.id, "publish-result-unverified", { boardUsed, boardFallback });
+  markUnverified(state, slug, post.id, "publish-result-unverified", { boardUsed: boardUsedFinal, boardFallback: boardFallbackFinal });
   throw new StageError(
     "post",
     `게시 결과를 확인하지 못했습니다(중복 방지를 위해 상태를 unverified 로 저장). 카페에서 '${post.title}' 글이 등록됐는지 확인한 뒤, 안 올라갔을 때만 --retry-unverified 로 다시 실행해 주세요. 진단: ${diag.diagPath}`,
@@ -1795,9 +2304,28 @@ export function runSelftest() {
     if (!detectCaptchaText("자동입력 방지 문자를 입력하세요")) fail(errors, "detectCaptchaText 테스트 실패");
 
     // SmartEditor ONE 실측 대응 셀렉터 가드 (상위 컨테이너/범용 contenteditable 로 되돌아가지 않도록)
-    if (EDITOR_BODY_SELECTORS[0] !== SMART_ONE_PARA) fail(errors, "에디터 본문 1순위 셀렉터가 SmartEditor ONE 문단(.se-main-container .se-component.se-text .se-text-paragraph)이 아님");
-    if (!SMART_ONE_PARA.includes(".se-main-container") || !SMART_ONE_PARA.includes(".se-text-paragraph")) fail(errors, "SmartEditor ONE 문단 셀렉터 손상");
+    // 2026-12-23 두 번째 실측(diag_editor_savejeongins_notice): 카페 SE ONE에는 .se-main-container 가 없다.
+    if (EDITOR_BODY_SELECTORS[0] !== SMART_ONE_PARA) fail(errors, "에디터 본문 1순위 셀렉터가 SmartEditor ONE 문단(.se-component.se-text .se-text-paragraph)이 아님");
+    if (SMART_ONE_PARA !== ".se-component.se-text .se-text-paragraph") fail(errors, `SmartEditor ONE 문단 셀렉터 오류: ${SMART_ONE_PARA}`);
+    if (/\.se-main-container/.test(JSON.stringify(SMART_ONE_SELECTORS)) || EDITOR_BODY_SELECTORS.some((s) => s.includes(".se-main-container"))) {
+      fail(errors, "SmartEditor ONE 셀렉터에 .se-main-container 가 남아 있음(카페 SE ONE 에는 없음)");
+    }
     if (EDITOR_BODY_SELECTORS.some((s) => s.trim() === "[contenteditable='true']" || s.includes("body[contenteditable"))) fail(errors, "범용 [contenteditable] 셀렉터 잔존 (GNB 포함 컨테이너 오인 위험)");
+    if (SMART_ONE_SELECTORS.bodyEditableFallback !== ".se-component.se-text [contenteditable='true']") fail(errors, "SmartEditor ONE contenteditable 폴백 셀렉터 오류");
+    if (SMART_ONE_SELECTORS.offscreenX !== -1000) fail(errors, "SmartEditor ONE 오프스크린 기준(x < -1000) 상수 오류");
+    if (!isOffscreenRect({ x: -9999, y: 0, width: 17, height: 889 })) fail(errors, "isOffscreenRect: -9999 함정을 화면 밖으로 보지 않음");
+    if (isOffscreenRect({ x: 764, y: 613, width: 800, height: 24 })) fail(errors, "isOffscreenRect: 실제 .se-text-paragraph 를 화면 밖으로 오판");
+    if (!isOffscreenRect({ x: 764, y: 613, width: 0, height: 24 }) || !isOffscreenRect(null)) fail(errors, "isOffscreenRect: 크기 0/null 을 허용");
+    if (isOffscreenRect({ x: 764, y: 633, width: 1273, height: 1 })) fail(errors, "isOffscreenRect: 1px iframe(정상)을 화면 밖으로 오판");
+    if (!isEditorFocusOk({ ok: true, tag: "IFRAME", inEditor: false, onScreen: true, isTitle: false, inIframe: true, iframeBodyEditable: true, iframeActiveEditable: true, iframeActiveIsBody: true })) {
+      fail(errors, "isEditorFocusOk: 1px about:blank iframe(body contenteditable=true) 포커스를 본문으로 인정하지 않음");
+    }
+    if (isEditorFocusOk({ ok: true, tag: "TEXTAREA", isTitle: true, onScreen: true, inEditor: false, ce: null })) fail(errors, "isEditorFocusOk: 제목 textarea 포커스를 본문으로 오인");
+    if (isEditorFocusOk({ ok: true, tag: "DIV", ce: "true", isTitle: false, onScreen: false, inEditor: false })) fail(errors, "isEditorFocusOk: 오프스크린(-9999) contenteditable 을 본문 포커스로 오인");
+    if (!isEditorFocusOk({ ok: true, tag: "P", inEditor: true, onScreen: true, isTitle: false })) fail(errors, "isEditorFocusOk: 문단 내부 포커스(classic)를 거부");
+    if (isEditorFocusOk({ ok: true, tag: "IFRAME", inIframe: true, iframeBodyEditable: false, iframeActiveEditable: false, onScreen: true, isTitle: false })) fail(errors, "isEditorFocusOk: contenteditable 아닌 iframe 을 본문으로 인정");
+    if (normBoardName("자유게시판선택됨") !== "자유게시판") fail(errors, "normBoardName: '선택됨' 접미사 제거 실패");
+    if (cleanSmartOneText("내용을 입력해주세요\n본문 컴포넌트 빈 줄\n첫 문단").replace(/\s+/g, "") !== "첫문단") fail(errors, "cleanSmartOneText 실패");
     if (!EDITOR_TITLE_SELECTORS.some((s) => s.includes('placeholder*="제목"'))) fail(errors, "제목 셀렉터(placeholder 제목) 누락");
 
     for (const key of Object.keys(CAFES)) {

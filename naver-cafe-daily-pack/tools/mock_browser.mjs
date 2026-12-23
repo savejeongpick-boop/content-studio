@@ -5,12 +5,17 @@
 //   CAFE_DAILY_MOCK_NOISE=1              → SmartEditor ONE 처럼 \r\n / \u00A0 / \u200B / \uFEFF 를 섞어 저장(+1.2% 내외)
 //   CAFE_DAILY_MOCK_DEFAULT_BOARD_ONLY=1 → 카페에 '자유게시판' 하나만 있는 상태 (BOARD_FALLBACK 검증)
 //   CAFE_DAILY_MOCK_STATE=<state.json>   → 등록 클릭 순간의 state.json 상태를 기록 (publishing 선기록 검증)
+//   CAFE_DAILY_MOCK_SE_ONE_FAIL=1        → 본문 확인 항상 실패(diag.editableInfo 검증용)
+//   CAFE_DAILY_MOCK_PREFILL_BODY=1       → 글쓰기 화면에 이전 본문이 남아 있는 상태
+//   CAFE_DAILY_MOCK_BOARD_FORCE_DEFAULT=1 → 글쓰기 화면 게시판 버튼이 '자유게시판선택됨'으로 시작
 //
-// 2026-12-23 실제 diag_body_savejeongins_notice 기준 화면 구조를 흉내 낸다:
-//   - top frame 1개 (iframe 없음)
+// 2026-12-23 두 번째 실측 diag_editor_savejeongins_notice_20261223-154840.json 의 화면 구조 그대로:
+//   - top frame 1개 (iframe 없음), .se-main-container 없음
 //   - 제목: textarea[placeholder="제목을 입력해주세요"]
-//   - 본문: .se-main-container > .se-component.se-text > .se-text-paragraph
-//   - 빈 본문: .se-placeholder ("내용을 입력해주세요")
+//   - 본문: .se-component.se-text .se-text-paragraph (빈 본문이면 .se-placeholder "내용을 입력해주세요")
+//   - 화면 밖 div[contenteditable=true] rect[-9999,0,17,889] 함정
+//   - 문단을 클릭하면 1px about:blank iframe(body contenteditable=true) 로 포커스 → 그때만 키보드 입력이 본문에 들어간다
+//   - 게시판 버튼: aria-label "<게시판>선택됨", 열면 role=option 목록
 //   - 등록: button[role=button] "등록"
 
 import fs from "node:fs";
@@ -25,6 +30,10 @@ const LOG_PATH = process.env.CAFE_DAILY_MOCK_LOG || "";
 const NOISE = process.env.CAFE_DAILY_MOCK_NOISE === "1";
 const DEFAULT_BOARD_ONLY = process.env.CAFE_DAILY_MOCK_DEFAULT_BOARD_ONLY === "1";
 const STATE_AT_CLICK_PATH = process.env.CAFE_DAILY_MOCK_STATE || "";
+const SE_ONE_FAIL = process.env.CAFE_DAILY_MOCK_SE_ONE_FAIL === "1";
+const PREFILL_BODY = process.env.CAFE_DAILY_MOCK_PREFILL_BODY === "1";
+const BOARD_FORCE_DEFAULT = process.env.CAFE_DAILY_MOCK_BOARD_FORCE_DEFAULT === "1";
+const BOARD_DROPDOWN_DEFAULT_ONLY = process.env.CAFE_DAILY_MOCK_BOARD_DROPDOWN_DEFAULT_ONLY === "1";
 
 const CAFE_ID = "555000111";
 const WRITE_RE = /https:\/\/cafe\.naver\.com\/ca-fe\/cafes\/(\d+)\/menus\/(\d+)\/articles\/write/;
@@ -60,6 +69,9 @@ const sim = {
   editorText: "",
   focus: "",
   clipboard: "",
+  selectAllAt: null,
+  boardSelected: "자유게시판",
+  boardDropdownOpen: false,
   captcha: SCENARIO === "captcha",
   currentMenuId: null,
   currentUrl: "about:blank",
@@ -111,18 +123,54 @@ function menuElements() {
   );
 }
 
+// SmartEditor ONE 문단 부모 체인(.se-main-container 없음 — 카페 SE ONE 실측)
+const SE_ONE_PARA_PARENTS = [
+  { tag: "div", attrs: { class: "se-module se-module-text" } },
+  { tag: "div", attrs: { class: "se-section se-section-text se-layout-normal" } },
+  { tag: "div", attrs: { class: "se-component-content" } },
+  { tag: "div", attrs: { class: "se-component se-text se-l-default" } },
+];
+const SE_ONE_PLACEHOLDER_PARENTS = [{ tag: "p", attrs: { class: "se-text-paragraph se-text-paragraph-align-left" } }, ...SE_ONE_PARA_PARENTS];
+
 function writeDom() {
   const els = [
-    el("textarea", { attrs: { placeholder: "제목을 입력해주세요" }, titleField: true }),
-    el("div", { attrs: { class: "se-main-container" }, isSmartRoot: true }),
+    el("textarea", { attrs: { placeholder: "제목을 입력해주세요" }, titleField: true, rect: [100, 400, 700, 40] }),
+    el("div", { attrs: { class: "se-component se-text se-l-default" }, rect: [734, 613, 860, 24], text: "" }),
+    el("div", { attrs: { contenteditable: "true" }, offscreenTrap: true, rect: [-9999, 0, 17, 889], text: "" }),
+    el("iframe", { attrs: {}, iframeEditor: true, rect: [764, 633, 1273, 1], text: "" }),
   ];
-  if (sim.editorText === "") {
-    // 빈 본문 — placeholder 문단
-    els.push(el("p", { attrs: { class: "se-component se-text se-text-paragraph" }, smartPara: true, emptyPh: true, text: "내용을 입력해주세요" }));
-    els.push(el("span", { attrs: { class: "se-placeholder" }, isPlaceholder: true, text: "내용을 입력해주세요" }));
-  } else {
-    const lines = sim.editorText.split(/\r?\n/);
-    for (const ln of lines) els.push(el("p", { attrs: { class: "se-component se-text se-text-paragraph" }, smartPara: true, text: ln }));
+  const pText = sim.editorText ? String(sim.editorText) : "";
+  els.push(
+    el("p", {
+      attrs: { class: "se-text-paragraph se-text-paragraph-align-left" },
+      smartPara: true,
+      parents: SE_ONE_PARA_PARENTS,
+      rect: [764, 613, 800, 24],
+      text: pText || "내용을 입력해주세요",
+      emptyPh: !sim.editorText,
+    }),
+    el("span", {
+      attrs: { class: "se-placeholder __se_placeholder se-ff-system se-fs15 se-placeholder-focused" },
+      isPlaceholder: true,
+      parents: SE_ONE_PLACEHOLDER_PARENTS,
+      visible: !sim.editorText,
+      rect: [764, 615, 140, 20],
+      text: "내용을 입력해주세요",
+    })
+  );
+  // 게시판 버튼 + 열린 목록
+  els.push(
+    el("button", {
+      attrs: { type: "button", role: "button", "aria-label": sim.boardSelected + "선택됨" },
+      text: sim.boardSelected,
+      boardBtn: true,
+      rect: [734, 560, 160, 32],
+    })
+  );
+  if (sim.boardDropdownOpen) {
+    for (const b of BOARD_DROPDOWN_DEFAULT_ONLY ? [{ name: "자유게시판" }] : boardsFor(sim.slug)) {
+      els.push(el("li", { attrs: { role: "option" }, text: b.name, boardOpt: b.name, rect: [734, 600, 300, 30] }));
+    }
   }
   els.push(el("button", { attrs: { type: "button", role: "button" }, text: "등록", publish: true }));
   els.push(el("button", { attrs: { type: "button" }, text: "취소" }));
@@ -148,9 +196,75 @@ function attrOf(e, name) {
   return e.attrs[name] || "";
 }
 
+function splitTop(sel, sep) {
+  const out = [];
+  let cur = "",
+    depth = 0,
+    q = null;
+  for (const ch of String(sel)) {
+    if (q) {
+      cur += ch;
+      if (ch === q) q = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      q = ch;
+      cur += ch;
+      continue;
+    }
+    if (ch === "[") depth++;
+    if (ch === "]") depth = Math.max(0, depth - 1);
+    if (ch === sep && depth === 0) {
+      out.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+function splitChain(sel) {
+  const parts = [];
+  let cur = "",
+    depth = 0,
+    q = null;
+  for (const ch of String(sel).trim()) {
+    if (q) {
+      cur += ch;
+      if (ch === q) q = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      q = ch;
+      cur += ch;
+      continue;
+    }
+    if (ch === "[") depth++;
+    if (ch === "]") depth = Math.max(0, depth - 1);
+    if (/\s/.test(ch) && depth === 0) {
+      if (cur) {
+        parts.push(cur);
+        cur = "";
+      }
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+
 function matchOne(e, sel) {
   let s = sel.trim();
   if (!s) return false;
+  const hasT = s.match(/:has-text\((["'])(.*?)\1\)/);
+  if (hasT) {
+    s = s.replace(hasT[0], "");
+    const t = (e.text || e.value || "").toLowerCase();
+    if (!t.includes(hasT[2].toLowerCase())) return false;
+  }
   const attrRe = /\[([a-zA-Z0-9_-]+)([*^$~|]?=)?(?:"([^"]*)"|'([^']*)'|([^\]]*))?\]/g;
   let m;
   while ((m = attrRe.exec(s))) {
@@ -184,21 +298,40 @@ function matchOne(e, sel) {
   return true;
 }
 
-function matchPart(p, e) {
-  const s = p.trim();
-  // SmartEditor ONE 전용(자식 결합자) 셀렉터
-  if (s.includes("se-placeholder")) return e.isPlaceholder === true;
-  if (s.includes("se-text-paragraph")) return e.smartPara === true;
-  if (s === ".se-main-container") return e.isSmartRoot === true;
-  return matchOne(e, s);
+function ancestorsMatch(e, ancParts) {
+  const parents = e.parents || [];
+  let idx = 0;
+  for (let i = ancParts.length - 1; i >= 0; i--) {
+    let found = false;
+    while (idx < parents.length) {
+      const p = parents[idx++];
+      if (matchOne(p, ancParts[i])) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) return false;
+  }
+  return true;
 }
 
 function query(selector) {
-  const parts = String(selector).split(",").map((s) => s.trim()).filter(Boolean);
+  const groups = splitTop(selector, ",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const all = dom();
   const out = [];
-  for (const e of all) {
-    if (parts.some((p) => matchPart(p, e))) out.push(e);
+  for (const group of groups) {
+    const chain = splitChain(group);
+    if (!chain.length) continue;
+    const target = chain[chain.length - 1];
+    const anc = chain.slice(0, -1);
+    for (const e of all) {
+      if (out.indexOf(e) >= 0) continue;
+      if (!matchOne(e, target)) continue;
+      if (anc.length && !ancestorsMatch(e, anc)) continue;
+      out.push(e);
+    }
   }
   return out;
 }
@@ -236,10 +369,20 @@ class MockLocator {
   async isVisible() {
     return this._els.length > 0 && this._els[0].visible !== false;
   }
+  async boundingBox() {
+    const e = this._els[0];
+    if (!e || e.visible === false) return null;
+    const r = e.rect || [100, 100, 200, 24];
+    return { x: r[0], y: r[1], width: r[2], height: r[3] };
+  }
   async innerText() {
     if (!this._els.length) throw new Error("mock: no element for innerText " + this.selector);
     const e = this._els[0];
-    if (e.smartPara) return String(e.text || "");
+    if (e.smartPara) {
+      if (SE_ONE_FAIL) return "";
+      if (!sim.editorText) return "내용을 입력해주세요\n본문 컴포넌트 빈 줄";
+      return NOISE ? makeNoisy(sim.editorText) : sim.editorText;
+    }
     if (e.isPlaceholder) return String(e.text || "내용을 입력해주세요");
     if (e.titleField) return String(sim.titleValue || "");
     return String(e.text !== undefined ? e.text : e.value || "");
@@ -256,6 +399,9 @@ class MockLocator {
     if (!this._els.length) return null;
     const v = attrOf(this._els[0], name);
     return v === "" ? null : v;
+  }
+  async scrollIntoViewIfNeeded() {
+    return;
   }
   async fill(value) {
     const e = this._els[0];
@@ -275,8 +421,21 @@ class MockLocator {
       return;
     }
     if (e.smartPara) {
+      // 실측: 문단 클릭 → 1px about:blank iframe(body contenteditable=true)으로 포커스
       sim.focus = "body";
       emit({ type: "click", target: "se-text-paragraph", slug: sim.slug });
+      return;
+    }
+    if (e.boardBtn) {
+      sim.boardDropdownOpen = !sim.boardDropdownOpen;
+      emit({ type: "click", target: "board-button", selected: sim.boardSelected, slug: sim.slug });
+      return;
+    }
+    if (e.boardOpt) {
+      sim.boardSelected = e.boardOpt;
+      sim.boardDropdownOpen = false;
+      sim.selectAllAt = null;
+      emit({ type: "click", target: "board-option", value: e.boardOpt, slug: sim.slug });
       return;
     }
     if (e.titleField) {
@@ -295,6 +454,7 @@ class MockLocator {
         articleId: artId,
         menuId: sim.currentMenuId,
         title: sim.titleValue,
+        board: sim.boardSelected,
         bodyLen: sim.editorText.length,
         rawCompactLen: sim.editorText.replace(/\s/g, "").length,
       };
@@ -361,8 +521,14 @@ class MockPage {
       sim.currentMenuId = w[2];
       sim.mode = "write";
       sim.titleValue = "";
-      sim.editorText = "";
+      sim.editorText = PREFILL_BODY ? "이전에 남아 있던 본문 텍스트입니다. 이 문단은 비워져야 합니다." : "";
       sim.focus = "";
+      sim.selectAllAt = null;
+      sim.boardDropdownOpen = false;
+      const idx = Number(sim.currentMenuId) - 3000;
+      const list = boardsFor(sim.slug);
+      sim.boardSelected = BOARD_FORCE_DEFAULT ? "자유게시판" : idx >= 0 && idx < list.length ? list[idx].name : "자유게시판";
+      emit({ type: "write-open", menuId: sim.currentMenuId, boardSelected: sim.boardSelected, slug: sim.slug });
       return { status: () => 200 };
     }
     const home = u.match(/^https:\/\/cafe\.naver\.com\/([a-z0-9]+)\/?(?:[?#].*)?$/);
@@ -399,18 +565,76 @@ class MockPage {
   }
   async evaluate(fn, arg) {
     const src = String(fn);
+    if (/readSeOneParagraphs/.test(src)) {
+      if (sim.mode !== "write") return { hasPara: false, count: 0, text: null };
+      if (SE_ONE_FAIL) return { hasPara: true, count: 1, text: "" };
+      // evaluate 안에서 placeholder 문단(.se-placeholder + a11y 문구)은 "" 로 정리된다 — mock 도 같은 결과를 돌려준다.
+      const txt = sim.editorText ? (NOISE ? makeNoisy(sim.editorText) : sim.editorText) : "";
+      return { hasPara: true, count: 1, text: txt };
+    }
+    if (/editorActiveElementInfo/.test(src)) {
+      if (sim.mode !== "write") {
+        return { ok: true, tag: "BODY", cls: "", ce: null, isTitle: false, inEditor: false, onScreen: true, inIframe: false, placeholderVisible: false };
+      }
+      const phVis = !sim.editorText;
+      if (sim.focus === "body") {
+        return {
+          ok: true,
+          tag: "IFRAME",
+          cls: "",
+          ce: null,
+          isTitle: false,
+          inEditor: false,
+          onScreen: true,
+          rect: [764, 633, 1273, 1],
+          inIframe: true,
+          iframeBodyEditable: true,
+          iframeActiveEditable: true,
+          iframeActiveIsBody: true,
+          iframeActiveTag: "BODY",
+          placeholderVisible: phVis,
+        };
+      }
+      if (sim.focus === "title") {
+        return { ok: true, tag: "TEXTAREA", cls: "", ce: null, isTitle: true, inEditor: false, onScreen: true, rect: [100, 400, 700, 40], inIframe: false, placeholderVisible: phVis };
+      }
+      return { ok: true, tag: "BODY", cls: "", ce: null, isTitle: false, inEditor: false, onScreen: true, rect: [0, 0, 1400, 900], inIframe: false, placeholderVisible: phVis };
+    }
+    if (/collectEditableInFrame/.test(src)) {
+      return this._editableInfo();
+    }
     if (/clipboard/.test(src)) {
       sim.clipboard = String(arg || "");
       emit({ type: "clipboard-write", len: sim.clipboard.length, slug: sim.slug });
       return true;
     }
-    if (/activeElement/.test(src)) {
-      return sim.mode === "write" && sim.focus === "body";
+    if (/closest/.test(src)) {
+      return false;
     }
     if (/innerText/.test(src)) {
       return this._bodyText();
     }
     return null;
+  }
+  // diag_*.json.editableInfo 용 — 실측 diag_editor_savejeongins_notice 와 같은 모양
+  _editableInfo() {
+    if (sim.mode !== "write") return [];
+    const pText = sim.editorText ? String(sim.editorText).slice(0, 60) : "내용을 입력해주세요";
+    const list = [
+      { tag: "DIV", cls: "se-component se-text se-l-default", contenteditable: null, placeholder: null, rect: [734, 613, 860, 24], text: pText, visible: true, offscreen: false, active: false },
+      { tag: "P", cls: "se-text-paragraph se-text-paragraph-align-left", contenteditable: null, placeholder: null, rect: [764, 613, 800, 24], text: pText, visible: true, offscreen: false, active: false },
+      { tag: "SPAN", cls: "se-placeholder __se_placeholder se-ff-system se-fs15 se-placeholder-focused", contenteditable: null, placeholder: null, rect: [764, 615, 140, 20], text: "내용을 입력해주세요", visible: !sim.editorText, offscreen: false, active: false },
+      { tag: "DIV", cls: "", contenteditable: "true", placeholder: null, rect: [-9999, 0, 17, 889], text: "", visible: true, offscreen: true, active: false },
+      { tag: "IFRAME", cls: "", contenteditable: null, placeholder: null, rect: [764, 633, 1273, 1], text: "", visible: true, offscreen: false, active: false },
+    ];
+    if (sim.focus === "body") {
+      list.push({ tag: "IFRAME", cls: "", contenteditable: null, placeholder: null, rect: [764, 633, 1273, 1], text: "", visible: true, offscreen: false, activeElement: true, inEditor: false, inIframe: true, iframeBodyEditable: true });
+      list.push({ frame: "about:blank", tag: "BODY", cls: "", contenteditable: "true", placeholder: null, rect: [0, 1, 1273, 0], text: "", visible: false, offscreen: false, activeElement: true, active: true });
+    }
+    if (sim.focus === "title") {
+      list.push({ tag: "TEXTAREA", cls: "", contenteditable: null, placeholder: "제목을 입력해주세요", rect: [100, 400, 700, 40], text: "", visible: true, offscreen: false, activeElement: true, inEditor: false, inIframe: false });
+    }
+    return list;
   }
   _bodyText() {
     if (sim.mode === "cafe") return `${sim.slug} : 네이버 카페`;
@@ -439,24 +663,29 @@ class MockPage {
   }
   keyboard = {
     press: async (keys) => {
-      emit({ type: "keyboard", keys, slug: sim.slug });
+      emit({ type: "keyboard", keys, focus: sim.focus, slug: sim.slug });
       if (/Control\+V/i.test(keys)) {
-        if (sim.mode === "write" && sim.focus === "body") {
+        if (sim.focus === "body") {
           sim.editorText = NOISE ? makeNoisy(sim.clipboard) : sim.clipboard;
+        } else if (sim.focus === "title") {
+          sim.titleValue = sim.clipboard;
         }
       } else if (/Control\+A/i.test(keys)) {
-        // noop
-      } else if (/^Delete$/i.test(keys)) {
-        if (sim.focus === "body") sim.editorText = "";
+        sim.selectAllAt = sim.focus || null;
+      } else if (/^(Delete|Backspace)$/i.test(keys)) {
+        if (sim.selectAllAt === "title" || (sim.focus === "title" && !sim.selectAllAt)) sim.titleValue = "";
+        else if (sim.selectAllAt === "body" || (sim.focus === "body" && !sim.selectAllAt)) sim.editorText = "";
+        sim.selectAllAt = null;
       } else if (/^Enter$/i.test(keys)) {
         if (sim.focus === "body") sim.editorText += "\n";
       } else if (/^Escape$/i.test(keys)) {
-        // noop
+        sim.boardDropdownOpen = false;
       }
     },
     insertText: async (text) => {
-      emit({ type: "insertText", len: String(text).length, slug: sim.slug });
-      if (sim.mode === "write") sim.editorText += String(text);
+      emit({ type: "insertText", len: String(text).length, focus: sim.focus, slug: sim.slug });
+      if (sim.focus === "body") sim.editorText += String(text);
+      else if (sim.focus === "title") sim.titleValue += String(text);
     },
   };
   async screenshot(opts = {}) {

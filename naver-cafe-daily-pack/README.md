@@ -37,7 +37,7 @@ naver-cafe-daily-pack/
 │  └─ savejeongins-queue.json       ← savejeong 12편 (Day1~3 × 19/20/21/22)
 ├─ tools/
 │  ├─ mock_browser.mjs       ← SmartEditor ONE 실측 구조를 흉내 낸 mock Playwright
-│  └─ mock_test.mjs          ← 브라우저 없는 모의 테스트 A~J (82개 단언)
+│  └─ mock_test.mjs          ← 브라우저 없는 모의 테스트 A~O
 ├─ BENCHMARK-TOP3.md         ← 상위 3곳 벤치마킹 + 게시판·포맷 반영표
 └─ README.md
 ```
@@ -116,10 +116,12 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
 
 1. **top frame 1개(iframe 아님)** — `https://cafe.naver.com/ca-fe/cafes/{cafeId}/menus/{menuId}/articles/write`
 2. **제목**: `textarea[placeholder*="제목"]` (실측 placeholder `제목을 입력해주세요`)
-3. **본문(SmartEditor ONE)**: 오직 **`.se-main-container .se-component.se-text .se-text-paragraph`** 만 타깃.
-   - 빈 본문의 `.se-placeholder`("내용을 입력해주세요")는 **읽지 않고**, 클릭할 때만 사용.
-   - GNB·툴바를 포함하는 상위 컨테이너(~450자)를 본문으로 오인하지 않도록 **범용 `[contenteditable='true']` 셀렉터는 사용하지 않습니다**.
-   - 입력 전 **클릭 → 포커스 확인**(`document.activeElement` 가 `.se-main-container` 안) → 붙여넣기 → `insertText` → 줄 단위 타이핑 폴백 순.
+3. **본문(SmartEditor ONE, 2026-12-23 두 번째 실측 `diag_editor_savejeongins_notice_20261223-154840.json`)**: 오직 **`.se-component.se-text .se-text-paragraph`** 만 타깃 — 카페 SE ONE에는 `.se-main-container` 가 없습니다.
+   - 빈 본문의 `.se-placeholder`("내용을 입력해주세요")는 **읽지 않고**(`.se-placeholder` 가 붙은 문단만 빈 문단으로 처리), 클릭 대상으로만 사용.
+   - 화면 밖 `div[contenteditable="true"]`(rect x = -9999) 함정은 `isUsableOnScreen`(visible + boundingBox x ≥ -1000·w>0·h>0)으로 제외. GNB·툴바 상위 컨테이너(~450자)나 **범용 `[contenteditable='true']` 를 본문으로 잡지 않습니다**.
+   - 입력 전 **클릭 → 포커스 확인**: 문단을 클릭하면 1px `about:blank` iframe 의 `body[contenteditable="true"]` 로 포커스가 들어가며, `isEditorFocusOk` 가 `inEditor` 또는 `IFRAME` 의 contentDocument body/activeElement 가 contenteditable 임을 확인합니다(제목 textarea·오프스크린은 본문 포커스가 아님) → 붙여넣기 → `insertText` → 줄 단위 타이핑 폴백.
+   - **제목 보호**: 본문 비우기(`Control+A` → `Backspace`)는 본문 포커스가 확인되고 직전에 한 번 더 확인된 상태에서만 누름. 못 비우면 `clear-failed` 로 중단. 입력 뒤 제목 `inputValue` 재확인.
+   - **게시판 선택 확인**: 글쓰기 화면 게시판 버튼(`aria-label="<게시판>선택됨"`)이 목표 게시판과 다르면 버튼을 한 번 클릭 → 목록(`role=option` 우선)에서 목표 게시판 클릭 → 재확인. 없으면 현재 게시판으로 `BOARD_FALLBACK(글쓰기 화면)` 안전 등록.
 4. **본문 검증**(2026-12-23 실측: SmartEditor ONE 이 `len=1361/1339`(+1.6%) 로 저장해 엄격 비교가 오탐 `code=7` 을 냄):
    - `\r\n`→`\n`, `\u200B`·`\u200C`·`\u200D`·`\uFEFF` 제거, `\u00A0`→공백, 연속 공백/개행 정리 후 비교
    - 공백 제외 길이 **비율 92%~108% 허용** + **앞 28자·뒤 20자 핵심 문구 포함** 확인
@@ -149,7 +151,7 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
 
 - `node --check cafe_daily_publish.mjs · tools/mock_browser.mjs · tools/mock_test.mjs` 통과
 - `node cafe_daily_publish.mjs --selftest` → `SELFTEST OK: cafes=2 posts=24 (12+12) slots=4/day x 3days banned(savejeong)=0 sourceBlocks=2~3lines bodyVerify=92~108%`
-- `node tools/mock_test.mjs` → `MOCK TEST OK (A~J 전체 통과)` — 82개 단언 PASS
+- `node tools/mock_test.mjs` → `MOCK TEST OK (A~O 전체 통과)`
   - A. `--selftest`/`--plan`
   - B. 슬롯 게이팅(15:00 WAIT → 19/20/21/22시 각 1편 → 재실행 0편 → Day2·Day3 → 12편 소진 → `[QUEUE_EMPTY]`) + `publishing` 선기록
   - C. `--cafe all` → myungli → savejeong 순차 2편
@@ -159,5 +161,10 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
   - G. 밀린 슬롯 catch-up 우선순위 + 15분 뒤 `[GAP_WAIT]` + 60분 뒤 다음 편
   - H. SmartEditor ONE 노이즈(`\r\n`·`\u00A0`·`\u200B`·`\uFEFF`, +1.2%) → 정규화 비율 1로 통과
   - I. savejeong 첫 슬롯 1편 · J. 잘못된 `--now` → exit 1
+  - K. 2026-12-23 두 번째 실측 DOM(`.se-main-container` 없음·rect[-9999] 함정·1px about:blank iframe 포커스) — 문단 클릭으로 포커스 후 `Control+V`(focus=body), 게시판 버튼 일치, 빈 본문에서는 `Control+A` 안 누름
+  - L. 본문 확인 실패 → exit 7 + `diag.editableInfo`(IFRAME activeElement·offscreen 함정)·`bodySelector=.se-component.se-text .se-text-paragraph`·`bodyKind=se-one`
+  - M. 이전 본문 남음 → `Control+A`·`Backspace` 는 본문 포커스에서만, 제목 유지
+  - N. 게시판 버튼이 `자유게시판선택됨` → 목록에서 목표 게시판 클릭
+  - O. 게시판 목록에 목표 게시판 없음 → 자유게시판으로 `BOARD_FALLBACK(글쓰기 화면)` 안전 등록
 
 > 실제 네이버 대상 실행은 이 환경에서 하지 않았습니다(PC 전용). 설치 후 첫 실행은 열린 Chrome 창에서 로그인 세션만 확인하면 됩니다.

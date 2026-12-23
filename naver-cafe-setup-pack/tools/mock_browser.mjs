@@ -71,13 +71,21 @@ const sim = {
   clipboard: "",
   focus: "",
   captcha: SCENARIO === "captcha",
-  // CAFE_SETUP_MOCK_SE_ONE=1: 실제 savejeongins 글쓰기 화면(SmartEditor ONE) 구조를 흉내낸다.
-  //  - 페이지 전체 innerText = SE_ONE_PAGE_TEXT(625자/공백제외 450자, GNB·툴바·placeholder·a11y)
-  //  - 본문은 .se-main-container .se-component.se-text .se-text-paragraph 뿐(빈 상태엔 그 안에 .se-placeholder)
-  //  - 앞에 잘못된 contenteditable 함정(se-component-content[contenteditable=true])을 둔다
-  // CAFE_SETUP_MOCK_SE_ONE_FAIL=1: 문단 innerText 가 항상 빈 문자열 → 본문 확인 실패(diag 검증용)
+  // 2026-12-23 두 번째 실측(diag_editor_savejeongins_notice_20261223-154840.json) 재현용:
+  //  - .se-main-container 없음 · .se-component.se-text .se-text-paragraph 가 본문
+  //  - 화면 밖 div[contenteditable=true] rect[-9999,0,17,889] 함정
+  //  - 클릭하면 1px about:blank iframe(body contenteditable=true) 로 포커스 → 그때만 키보드 입력이 본문에 들어감
+  //  - 글쓰기 화면 게시판 버튼: '<게시판>선택됨' (드롭다운 옵션 role=option)
   seOne: process.env.CAFE_SETUP_MOCK_SE_ONE === "1",
   seOneFail: process.env.CAFE_SETUP_MOCK_SE_ONE_FAIL === "1",
+  // 함정 div 를 .se-component.se-text 의 자식으로 만들어 "오프스크린이라 반드시 제외" 회귀를 재현
+  seOneTrapChild: process.env.CAFE_SETUP_MOCK_SE_ONE_TRAP_CHILD === "1",
+  seOneTrapOnly: process.env.CAFE_SETUP_MOCK_SE_ONE_TRAP_ONLY === "1",
+  boardSelected: "자유게시판",
+  boardDropdownOpen: false,
+  forceDefaultBoard: process.env.CAFE_SETUP_MOCK_BOARD_FORCE_DEFAULT === "1",
+  prefillBody: process.env.CAFE_SETUP_MOCK_PREFILL_BODY === "1",
+  selectAllAt: null,
   published: [],
   currentMenuId: null,
   currentUrl: "",
@@ -85,12 +93,12 @@ const sim = {
 };
 
 // SmartEditor ONE 문단의 부모 체인(가깝습니다→루트). mock 셀렉터의 자손 결합자(.a .b) 매칭용.
+// 2026-12-23 두 번째 실측: 카페 SE ONE 에는 .se-main-container 가 없다 → 부모 체인에서도 제거.
 const SE_ONE_PARA_PARENTS = [
   { tag: "div", attrs: { class: "se-module se-module-text" } },
   { tag: "div", attrs: { class: "se-section se-section-text se-layout-normal" } },
   { tag: "div", attrs: { class: "se-component-content" } },
   { tag: "div", attrs: { class: "se-component se-text se-l-default" } },
-  { tag: "div", attrs: { class: "se-main-container" } },
 ];
 const SE_ONE_PLACEHOLDER_PARENTS = [{ tag: "p", attrs: { class: "se-text-paragraph se-text-paragraph-align-left" } }, ...SE_ONE_PARA_PARENTS];
 
@@ -163,30 +171,70 @@ function dom() {
     return els;
   }
   if (sim.mode === "write") {
-    const els = [el("textarea", { attrs: { placeholder: "제목을 입력해주세요" }, titleField: true })];
+    const els = [el("textarea", { attrs: { placeholder: "제목을 입력해주세요" }, titleField: true, rect: [100, 400, 700, 40] })];
     if (sim.seOne) {
+      // 2026-12-23 두 번째 실측 editableInfo 그대로 — .se-main-container 없음
       els.push(
-        el("div", { attrs: { class: "se-main-container" }, text: "" }),
-        el("div", { attrs: { class: "se-component se-text se-l-default" }, text: "" }),
-        // 함정: 이전 코드가 먼저 잡던 contenteditable(빈 innerText → 읽기 실패 시 document.body.innerText 450자로 폴백)
-        el("div", { attrs: { class: "se-component-content", contenteditable: "true", role: "textbox" }, decoy: true, text: "" }),
-        el("p", {
-          attrs: { class: "se-text-paragraph se-text-paragraph-align-left" },
-          editor: true,
-          seOneParagraph: true,
-          parents: SE_ONE_PARA_PARENTS,
+        el("div", { attrs: { class: "se-component se-text se-l-default" }, rect: [734, 613, 860, 24], text: "" }),
+        // 함정: 화면 밖(-9999) contenteditable div — 절대 클릭·읽기 대상이 되면 안 된다
+        el("div", {
+          attrs: { contenteditable: "true" },
+          offscreenTrap: true,
+          rect: [-9999, 0, 17, 889],
           text: "",
+          parents: sim.seOneTrapChild ? [SE_ONE_PARA_PARENTS[SE_ONE_PARA_PARENTS.length - 1]] : [],
         }),
-        el("span", {
-          attrs: { class: "se-placeholder", placeholder: "내용을 입력해주세요" },
-          seOnePlaceholder: true,
-          visible: !sim.editorText,
-          text: "내용을 입력해주세요",
-          parents: SE_ONE_PLACEHOLDER_PARENTS,
-        })
+        // 1px about:blank iframe — 클릭하면 이 iframe(body contenteditable=true)으로 포커스가 간다
+        el("iframe", { attrs: {}, iframeEditor: true, rect: [764, 633, 1273, 1], text: "" })
       );
+      if (!sim.seOneTrapOnly) {
+        els.push(
+          el("p", {
+            attrs: { class: "se-text-paragraph se-text-paragraph-align-left" },
+            editor: true,
+            seOneParagraph: true,
+            parents: SE_ONE_PARA_PARENTS,
+            rect: [764, 613, 800, 24],
+            text: "",
+          }),
+          el("span", {
+            attrs: { class: "se-placeholder __se_placeholder se-ff-system se-fs15 se-placeholder-focused" },
+            seOnePlaceholder: true,
+            visible: !sim.editorText,
+            text: "내용을 입력해주세요",
+            parents: SE_ONE_PLACEHOLDER_PARENTS,
+            rect: [764, 615, 140, 20],
+          })
+        );
+      } else {
+        els.push(
+          el("span", {
+            attrs: { class: "se-placeholder __se_placeholder se-ff-system se-fs15 se-placeholder-focused" },
+            seOnePlaceholder: true,
+            visible: !sim.editorText,
+            text: "내용을 입력해주세요",
+            parents: SE_ONE_PLACEHOLDER_PARENTS,
+            rect: [764, 615, 140, 20],
+          })
+        );
+      }
     } else {
       els.push(el("div", { attrs: { class: "se-component-content", contenteditable: "true", role: "textbox" }, editor: true }));
+    }
+    // 글쓰기 화면 게시판 버튼(실측: aria-label '자유게시판선택됨') + 열린 목록(role=option)
+    els.push(
+      el("button", {
+        attrs: { type: "button", role: "button", "aria-label": sim.boardSelected + "선택됨" },
+        text: sim.boardSelected,
+        boardBtn: true,
+        rect: [734, 560, 160, 32],
+      })
+    );
+    if (sim.boardDropdownOpen) {
+      const opts = process.env.CAFE_SETUP_MOCK_BOARD_DROPDOWN_DEFAULT_ONLY === "1" ? [{ name: "자유게시판" }] : BOARDS;
+      for (const b of opts) {
+        els.push(el("li", { attrs: { role: "option" }, text: b.name, boardOpt: b.name, rect: [734, 600, 300, 30] }));
+      }
     }
     els.push(
       el("button", { attrs: { type: "button", role: "button" }, text: "등록", publish: true }),
@@ -388,6 +436,12 @@ class MockLocator {
   async isVisible() {
     return this._els.length > 0 && this._els[0].visible !== false;
   }
+  async boundingBox() {
+    const e = this._els[0];
+    if (!e || e.visible === false) return null;
+    const r = e.rect || [100, 100, 200, 24];
+    return { x: r[0], y: r[1], width: r[2], height: r[3] };
+  }
   async innerText() {
     if (!this._els.length) throw new Error("mock: no element for innerText " + this.selector);
     const e = this._els[0];
@@ -458,7 +512,7 @@ class MockLocator {
     } else if (e.trigger === "openType") {
       sim.openSelect = "openType";
       emit({ type: "click", target: "opentype-trigger" });
-    } else if (e.attrs.role === "option") {
+    } else if (e.attrs.role === "option" && !e.boardOpt) {
       if (sim.openSelect === "parent") {
         sim.parentTheme = e.optionText;
         sim.childTheme = "";
@@ -474,12 +528,25 @@ class MockLocator {
         return;
       }
       const artId = ++sim.articleId;
-      sim.published.push({ articleId: artId, menuId: sim.currentMenuId, title: sim.titleValue, body: sim.editorText });
-      emit({ type: "publish", articleId: artId, menuId: sim.currentMenuId, title: sim.titleValue, bodyLen: sim.editorText.length, bodyHead: sim.editorText.slice(0, 40) });
+      sim.published.push({ articleId: artId, menuId: sim.currentMenuId, title: sim.titleValue, body: sim.editorText, board: sim.boardSelected });
+      emit({ type: "publish", articleId: artId, menuId: sim.currentMenuId, title: sim.titleValue, bodyLen: sim.editorText.length, bodyHead: sim.editorText.slice(0, 40), board: sim.boardSelected });
       sim.mode = "article";
       sim.currentUrl = `https://cafe.naver.com/${SLUG}?iframe_url=/ArticleRead.nhn?clubid=${CAFE_ID}&articleid=${artId}`;
       this.page._currentUrl = sim.currentUrl;
+    } else if (e.boardBtn) {
+      sim.boardDropdownOpen = !sim.boardDropdownOpen;
+      emit({ type: "click", target: "board-button", selected: sim.boardSelected });
+    } else if (e.boardOpt) {
+      sim.boardSelected = e.boardOpt;
+      sim.boardDropdownOpen = false;
+      sim.selectAllAt = null;
+      emit({ type: "click", target: "board-option", value: e.boardOpt });
+    } else if (e.seOnePlaceholder) {
+      // placeholder("내용을 입력해주세요") 클릭 → 숨은 iframe 으로 포커스
+      sim.focus = "body";
+      emit({ type: "click", target: "se-placeholder" });
     } else if (e.editor) {
+      // 실제 SE ONE 처럼 오프스크린 div 가 아니라 숨은 1px iframe 으로 포커스가 들어간다(mock: focus=body 로 모델링)
       sim.focus = "body";
     } else if (e.titleField) {
       sim.focus = "title";
@@ -545,8 +612,16 @@ class MockPage {
       sim.currentMenuId = w[2];
       sim.mode = "write";
       sim.titleValue = "";
-      sim.editorText = "";
+      // CAFE_SETUP_MOCK_PREFILL_BODY=1: 글쓰기 화면에 이전 본문이 남아 있는 상태(Control+A+Backspace 비우기 경로 재현)
+      sim.editorText = sim.prefillBody ? "이전에 남아 있던 본문 텍스트입니다. 이 문단은 비워져야 합니다." : "";
       sim.focus = "";
+      sim.selectAllAt = null;
+      sim.boardDropdownOpen = false;
+      // URL 의 menuId 가 그 게시판을 선택한다(실제 화면). CAFE_SETUP_MOCK_BOARD_FORCE_DEFAULT=1 이면 실측처럼 '자유게시판'이 기본 선택.
+      const idx = Number(sim.currentMenuId) - 3000;
+      const b = idx >= 0 && idx < BOARDS.length ? BOARDS[idx] : null;
+      sim.boardSelected = sim.forceDefaultBoard ? "자유게시판" : b ? b.name : "자유게시판";
+      emit({ type: "write-open", menuId: sim.currentMenuId, boardSelected: sim.boardSelected });
       return { status: () => 200 };
     }
     const slugRe = new RegExp("^https://cafe\\.naver\\.com/" + SLUG + "/?(\\?.*)?$");
@@ -573,21 +648,60 @@ class MockPage {
   }
   async evaluate(fn, arg) {
     const src = String(fn);
-    if (/collectEditableInFrame/.test(src)) {
-      return this._editableInfo();
+    if (/readSeOneParagraphs/.test(src)) {
+      if (sim.mode !== "write" || !sim.seOne) return { hasPara: false, count: 0, text: null };
+      if (sim.seOneFail) return { hasPara: true, count: 1, text: "" };
+      // TRAP_ONLY: 문단(.se-text-paragraph)이 아직 없는 화면 — 읽을 문단이 없다
+      if (sim.seOneTrapOnly) return { hasPara: false, count: 0, text: null };
+      // evaluate 안에서 placeholder 문단(.se-placeholder + a11y 문구)은 "" 로 정리된다 — mock 도 같은 결과를 돌려준다.
+      const txt = sim.editorText ? editorInnerText(sim.editorText) : "";
+      return { hasPara: true, count: 1, text: txt };
     }
     if (/editorActiveElementInfo/.test(src)) {
+      if (sim.mode !== "write") {
+        return { ok: true, tag: "BODY", cls: "", ce: null, isTitle: false, inEditor: false, onScreen: true, inIframe: false, placeholderVisible: false };
+      }
+      const phVis = sim.seOne ? !sim.editorText : false;
       if (sim.focus === "body") {
+        if (sim.seOne) {
+          // 실측: 문단을 클릭하면 activeElement = 1px about:blank IFRAME, 그 안 body contenteditable=true
+          return {
+            ok: true,
+            tag: "IFRAME",
+            cls: "",
+            ce: null,
+            isTitle: false,
+            inEditor: false,
+            onScreen: true,
+            rect: [764, 633, 1273, 1],
+            inIframe: true,
+            iframeBodyEditable: true,
+            iframeActiveEditable: true,
+            iframeActiveIsBody: true,
+            iframeActiveTag: "BODY",
+            placeholderVisible: phVis,
+          };
+        }
         return {
           ok: true,
-          tag: "P",
-          cls: "se-text-paragraph se-text-paragraph-align-left",
-          ce: null,
-          inEditor: true,
-          rect: [100, 260, 600, 40],
+          tag: "DIV",
+          cls: "se-component-content",
+          ce: "true",
+          isTitle: false,
+          inEditor: false,
+          onScreen: true,
+          rect: [100, 200, 600, 400],
+          inIframe: false,
+          placeholderVisible: phVis,
         };
       }
-      return { ok: true, tag: "BODY", cls: "", ce: null, inEditor: false, rect: [0, 0, 1400, 900] };
+      if (sim.focus === "title") {
+        return { ok: true, tag: "TEXTAREA", cls: "", ce: null, isTitle: true, inEditor: false, onScreen: true, rect: [100, 400, 700, 40], inIframe: false, placeholderVisible: phVis };
+      }
+      return { ok: true, tag: "BODY", cls: "", ce: null, isTitle: false, inEditor: false, onScreen: true, rect: [0, 0, 1400, 900], inIframe: false, placeholderVisible: phVis };
+    }
+    if (/collectEditableInFrame/.test(src)) {
+      return this._editableInfo();
     }
     if (/clipboard/.test(src)) {
       sim.clipboard = String(arg || "");
@@ -600,45 +714,24 @@ class MockPage {
     return null;
   }
   // diag_*.json.editableInfo 용 — collectEditableInfo() 의 evaluate 안에서만 쓰인다.
+  // 2026-12-23 두 번째 실측 diag_editor_savejeongins_notice_20261223-154840.json 의 editableInfo 와 같은 모양.
   _editableInfo() {
     if (sim.mode !== "write") return [];
     if (sim.seOne) {
+      const pText = sim.editorText ? String(sim.editorText).slice(0, 60) : "내용을 입력해주세요";
       const list = [
-        { tag: "DIV", cls: "se-main-container", contenteditable: null, placeholder: null, rect: [0, 0, 1200, 700], text: "", visible: true, active: false },
-        { tag: "DIV", cls: "se-component se-text se-l-default", contenteditable: null, placeholder: null, rect: [0, 0, 1200, 60], text: "", visible: true, active: false },
-        { tag: "DIV", cls: "se-component-content", contenteditable: "true", placeholder: null, rect: [100, 200, 600, 20], text: "", visible: true, active: false },
-        {
-          tag: "P",
-          cls: "se-text-paragraph se-text-paragraph-align-left",
-          contenteditable: null,
-          placeholder: null,
-          rect: [100, 260, 600, 40],
-          text: String(sim.editorText || "").slice(0, 40),
-          visible: true,
-          active: sim.focus === "body",
-        },
-        {
-          tag: "SPAN",
-          cls: "se-placeholder",
-          contenteditable: null,
-          placeholder: "내용을 입력해주세요",
-          rect: [100, 260, 200, 20],
-          text: "내용을 입력해주세요",
-          visible: !sim.editorText,
-          active: false,
-        },
+        { tag: "DIV", cls: "se-component se-text se-l-default", contenteditable: null, placeholder: null, rect: [734, 613, 860, 24], text: pText, visible: true, offscreen: false, active: false },
+        { tag: "P", cls: "se-text-paragraph se-text-paragraph-align-left", contenteditable: null, placeholder: null, rect: [764, 613, 800, 24], text: pText, visible: true, offscreen: false, active: false },
+        { tag: "SPAN", cls: "se-placeholder __se_placeholder se-ff-system se-fs15 se-placeholder-focused", contenteditable: null, placeholder: null, rect: [764, 615, 140, 20], text: "내용을 입력해주세요", visible: !sim.editorText, offscreen: false, active: false },
+        { tag: "DIV", cls: "", contenteditable: "true", placeholder: null, rect: [-9999, 0, 17, 889], text: "", visible: true, offscreen: true, active: false },
+        { tag: "IFRAME", cls: "", contenteditable: null, placeholder: null, rect: [764, 633, 1273, 1], text: "", visible: true, offscreen: false, active: false },
       ];
       if (sim.focus === "body") {
-        list.push({
-          tag: "P",
-          cls: "se-text-paragraph se-text-paragraph-align-left",
-          contenteditable: null,
-          rect: [100, 260, 600, 40],
-          text: String(sim.editorText || "").slice(0, 40),
-          visible: true,
-          activeElement: true,
-          inEditor: true,
-        });
+        list.push({ tag: "IFRAME", cls: "", contenteditable: null, placeholder: null, rect: [764, 633, 1273, 1], text: "", visible: true, offscreen: false, activeElement: true, inEditor: false, inIframe: true, iframeBodyEditable: true });
+        list.push({ frame: "about:blank", tag: "BODY", cls: "", contenteditable: "true", placeholder: null, rect: [0, 1, 1273, 0], text: "", visible: false, offscreen: false, activeElement: true, active: true });
+      }
+      if (sim.focus === "title") {
+        list.push({ tag: "TEXTAREA", cls: "", contenteditable: null, placeholder: "제목을 입력해주세요", rect: [100, 400, 700, 40], text: "", visible: true, offscreen: false, activeElement: true, inEditor: false, inIframe: false });
       }
       return list;
     }
@@ -651,6 +744,7 @@ class MockPage {
         rect: [100, 200, 600, 400],
         text: String(sim.editorText || "").slice(0, 40),
         visible: true,
+        offscreen: false,
         active: sim.focus === "body",
       },
     ];
@@ -684,22 +778,29 @@ class MockPage {
   }
   keyboard = {
     press: async (keys) => {
-      emit({ type: "keyboard", keys });
+      emit({ type: "keyboard", keys, focus: sim.focus });
       if (/Control\+V/i.test(keys)) {
-        if (sim.focus === "body" || sim.mode === "write") sim.editorText = sim.clipboard;
+        // 포커스가 있는 곳(숨은 iframe 본문 / 제목 textarea)에만 붙여넣어진다.
+        if (sim.focus === "body") sim.editorText = sim.clipboard;
+        else if (sim.focus === "title") sim.titleValue = sim.clipboard;
       } else if (/Control\+A/i.test(keys)) {
-        // noop
-      } else if (/^Delete$/i.test(keys)) {
-        if (sim.focus === "body") sim.editorText = "";
+        sim.selectAllAt = sim.focus || null;
+      } else if (/^(Delete|Backspace)$/i.test(keys)) {
+        // 전체선택이 된 곳(본문 iframe 또는 제목 textarea)만 지워진다 — 제목 포커스에서 누르면 제목이 날아간다.
+        if (sim.selectAllAt === "title" || (sim.focus === "title" && !sim.selectAllAt)) sim.titleValue = "";
+        else if (sim.selectAllAt === "body" || (sim.focus === "body" && !sim.selectAllAt)) sim.editorText = "";
+        sim.selectAllAt = null;
       } else if (/^Enter$/i.test(keys)) {
         if (sim.focus === "body") sim.editorText += "\n";
       } else if (/^Escape$/i.test(keys)) {
         sim.openSelect = null;
+        sim.boardDropdownOpen = false;
       }
     },
     insertText: async (text) => {
-      emit({ type: "insertText", len: String(text).length });
-      if (sim.mode === "write") sim.editorText += String(text);
+      emit({ type: "insertText", len: String(text).length, focus: sim.focus });
+      if (sim.focus === "body") sim.editorText += String(text);
+      else if (sim.focus === "title") sim.titleValue += String(text);
     },
   };
   async screenshot(opts = {}) {
