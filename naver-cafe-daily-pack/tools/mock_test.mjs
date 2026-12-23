@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+// tools/mock_test.mjs
+// cafe_daily_publish.mjs 를 mock Playwright(tools/mock_browser.mjs)로 검증한다 (브라우저 없음).
+//   A. --selftest / --plan
+//   B. 슬롯 게이팅 + 멱등성 + 3일치 12편 소진 + QUEUE_EMPTY + publishing 선기록
+//   C. --cafe all → myungli → savejeong 순차 1편씩
+//   D. 카페 미개설 → [NOT_OPENED] exit 0 (크래시·게시 없음)
+//   E. 캡차 → exit 6 + state failed(CAPTCHA) + err_*.png / diag_*.json
+//   F. 게시판 없음 → BOARD_FALLBACK (기본 게시판)
+//   G. 밀린 슬롯 catch-up 우선순위 + 최소 간격 GAP_WAIT
+//   H. SmartEditor ONE 노이즈(\r\n·\u00A0·\u200B·\uFEFF, +1.2%) → 정규화 92~108% 통과
+//   I. savejeong 실제 흐름 (첫 슬롯 1편)
+//   J. 잘못된 --now → exit 1
+//
+// 사용: node tools/mock_test.mjs
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PACK_ROOT = path.resolve(__dirname, "..");
+const SCRIPT = path.join(PACK_ROOT, "cafe_daily_publish.mjs");
+const MOCK = path.join(PACK_ROOT, "tools", "mock_browser.mjs");
+
+let failures = 0;
+const results = [];
+function assert(cond, msg) {
+  if (cond) results.push("  PASS " + msg);
+  else {
+    failures++;
+    results.push("  FAIL " + msg);
+  }
+}
+function freshHome(name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cafe-daily-" + name + "-"));
+  fs.mkdirSync(path.join(dir, "logs"), { recursive: true });
+  return dir;
+}
+function dataOf(slug) {
+  return JSON.parse(fs.readFileSync(path.join(PACK_ROOT, "data", slug + "-queue.json"), "utf8"));
+}
+function uniqueBoards(queue) {
+  const out = [];
+  for (const p of queue.posts) if (!out.includes(p.board)) out.push(p.board);
+  return out;
+}
+function runCase(name, { scenario = "existing", args, home, extraEnv = {} }) {
+  const logPath = path.join(home, "ev_" + name + ".jsonl");
+  const env = {
+    ...process.env,
+    ...extraEnv,
+    CAFE_DAILY_HOME: home,
+    CAFE_DAILY_MOCK_BROWSER: MOCK,
+    CAFE_DAILY_MOCK_SCENARIO: scenario,
+    CAFE_DAILY_MOCK_LOG: logPath,
+    CAFE_DAILY_MOCK_STATE: path.join(home, "state.json"),
+    CAFE_DAILY_TIMEOUT_SCALE: "0.003",
+    CAFE_DAILY_PROFILE_MYUNGLI: path.join(home, "myungli-profile"),
+    CAFE_DAILY_PROFILE_SAVEJEONG: path.join(home, "savejeong-profile"),
+    CAFE_DAILY_HEADLESS: "1",
+  };
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], { env, encoding: "utf8", timeout: 60000 });
+  let events = [];
+  try {
+    events = fs.readFileSync(logPath, "utf8").split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
+  } catch (e) {}
+  let state = null;
+  try {
+    state = JSON.parse(fs.readFileSync(path.join(home, "state.json"), "utf8"));
+  } catch (e) {}
+  return { status: r.status, stdout: r.stdout || "", stderr: r.stderr || "", events, state };
+}
+const pubs = (r) => r.events.filter((e) => e.type === "publish");
+
+// ---------------------------------------------------------------- A. selftest / plan
+{
+  results.push("[A] --selftest / --plan");
+  const s = spawnSync(process.execPath, [SCRIPT, "--selftest"], { encoding: "utf8", timeout: 30000 });
+  assert(s.status === 0 && /SELFTEST OK/.test(s.stdout), "--selftest exit 0 + SELFTEST OK");
+  assert(/posts=24 \(12\+12\)/.test(s.stdout), "24편(12+12) 검사");
+  assert(/banned\(savejeong\)=0/.test(s.stdout), "금소법 금지어 0건");
+  assert(/bodyVerify=92~108%/.test(s.stdout), "본문 검증 92~108% 기준 표기");
+
+  const home = freshHome("A");
+  const p = spawnSync(process.execPath, [SCRIPT, "--plan", "--cafe", "all", "--now", "2026-12-23 15:00"], {
+    encoding: "utf8",
+    timeout: 30000,
+    env: { ...process.env, CAFE_DAILY_HOME: home, CAFE_DAILY_TIMEOUT_SCALE: "0.003" },
+  });
+  assert(p.status === 0, "--plan exit 0");
+  assert(p.stdout.includes("moneysidejobnote") && p.stdout.includes("savejeongins"), "--plan 두 카페 출력");
+  assert(p.stdout.includes("다음 실행"), "--plan '다음 실행' 출력");
+  assert(p.stdout.includes("대기"), "--plan 15:00 에서는 대기(첫 슬롯 전)");
+}
+
+// ---------------------------------------------------------------- B. 슬롯 게이팅 + 멱등 + 12편 소진 + QUEUE_EMPTY
+{
+  results.push("[B] 슬롯 게이팅 / 멱등성 / 12편 소진 / QUEUE_EMPTY");
+  const home = freshHome("B");
+  const q = dataOf("moneysidejobnote");
+  const ubs = uniqueBoards(q);
+
+  // 15:00 — 첫 슬롯 전
+  let r = runCase("b_1500", { args: ["--cafe", "myungli", "--now", "2026-12-23 15:00"], home });
+  assert(r.status === 0, "15:00 exit 0");
+  assert(/\[WAIT\]/.test(r.stdout), "15:00 [WAIT] 로그");
+  assert(r.events.filter((e) => e.type === "launch").length === 0, "15:00 브라우저 미실행");
+  assert(pubs(r).length === 0, "15:00 게시 0건");
+
+  // 19:00 — 첫 글
+  r = runCase("b_1900", { args: ["--cafe", "myungli", "--now", "2026-12-23 19:00"], home });
+  assert(r.status === 0, "19:00 exit 0");
+  let pp = pubs(r);
+  assert(pp.length === 1, `19:00 게시 1건 (got ${pp.length})`);
+  assert(pp[0].title === q.posts[0].title, "19:00 첫 글 제목이 큐 0번과 일치");
+  assert(pp[0].menuId === "3000" && ubs[0] === q.posts[0].board, "19:00 게시판 = 배당·주식·세금 정리 (menuId 3000)");
+  assert(pp[0].stateStatusAtClick === "publishing", "등록 클릭 순간 state.status = publishing (선기록)");
+  assert(pp[0].slug === "moneysidejobnote", "slug moneysidejobnote");
+  assert(r.state.cafes.moneysidejobnote.posts[q.posts[0].id].status === "posted", "state posted 기록");
+  assert(r.state.cafes.moneysidejobnote.lastPostedAt === "2026-12-23T10:00:00.000Z", "lastPostedAt 기록(19:00 KST)");
+
+  // 19:20 — 같은 슬롯 재실행 → 아직 다음 슬롯 전
+  r = runCase("b_1920", { args: ["--cafe", "myungli", "--now", "2026-12-23 19:20"], home });
+  assert(r.status === 0 && pubs(r).length === 0 && /\[WAIT\]/.test(r.stdout), "19:20 재실행 → 게시 0 / [WAIT]");
+  assert(r.events.filter((e) => e.type === "launch").length === 0, "19:20 브라우저 미실행");
+
+  // 20:00 / 21:00 / 22:00 — 나머지 3편
+  for (const [idx, hm] of [[1, "20:00"], [2, "21:00"], [3, "22:00"]]) {
+    r = runCase("b_" + hm.replace(":", ""), { args: ["--cafe", "myungli", "--now", "2026-12-23 " + hm], home });
+    const p = pubs(r);
+    assert(r.status === 0 && p.length === 1 && p[0].title === q.posts[idx].title, `12-23 ${hm} → 큐 ${idx}번 1편 (got ${p.length})`);
+    assert(p[0].menuId === String(3000 + ubs.indexOf(q.posts[idx].board)), `12-23 ${hm} 게시판 메뉴 일치(${q.posts[idx].board})`);
+  }
+
+  // 22:30 — 다음 날 슬롯 대기
+  r = runCase("b_2230", { args: ["--cafe", "myungli", "--now", "2026-12-23 22:30"], home });
+  assert(r.status === 0 && /\[WAIT\]/.test(r.stdout) && /2026-12-24 19:00/.test(r.stdout), "22:30 → [WAIT] 다음 슬롯 2026-12-24 19:00");
+
+  // Day2, Day3 — 19/20/21/22
+  let expectedIdx = 4;
+  for (const d of ["2026-12-24", "2026-12-25"]) {
+    for (const hm of ["19:00", "20:00", "21:00", "22:00"]) {
+      r = runCase("b_" + d + "_" + hm.replace(":", ""), { args: ["--cafe", "myungli", "--now", d + " " + hm], home });
+      const p = pubs(r);
+      assert(r.status === 0 && p.length === 1 && p[0].title === q.posts[expectedIdx].title, `${d} ${hm} → 큐 ${expectedIdx}번 (got ${p.length})`);
+      expectedIdx++;
+    }
+  }
+  const cs = r.state.cafes.moneysidejobnote;
+  assert(q.posts.every((p) => cs.posts[p.id].status === "posted"), "12편 모두 posted");
+  assert(expectedIdx === 12, "총 12편 소진(4편×3일)");
+
+  // 큐 소진 후 → QUEUE_EMPTY, exit 0, 브라우저 미실행
+  r = runCase("b_empty", { args: ["--cafe", "myungli", "--now", "2026-12-26 19:00"], home });
+  assert(r.status === 0 && /\[QUEUE_EMPTY\]/.test(r.stdout), "큐 소진 → [QUEUE_EMPTY] exit 0");
+  assert(pubs(r).length === 0 && r.events.filter((e) => e.type === "launch").length === 0, "큐 소진 시 게시·브라우저 0");
+  assert(/QUEUE_EMPTY/.test(r.stdout) && /all|모두|모든|12/.test(r.stdout), "QUEUE_EMPTY 요약 문구");
+}
+
+// ---------------------------------------------------------------- C. --cafe all 순차
+{
+  results.push("[C] --cafe all → myungli → savejeong 순차");
+  const home = freshHome("C");
+  const qm = dataOf("moneysidejobnote");
+  const qs = dataOf("savejeongins");
+  const r = runCase("c_all", { args: ["--cafe", "all", "--now", "2026-12-23 19:00"], home });
+  assert(r.status === 0, "exit 0");
+  const pp = pubs(r);
+  assert(pp.length === 2, `카페당 1편 → 총 2건 (got ${pp.length})`);
+  assert(pp[0] && pp[0].slug === "moneysidejobnote" && pp[0].title === qm.posts[0].title, "1번째는 myungli 첫 글");
+  assert(pp[1] && pp[1].slug === "savejeongins" && pp[1].title === qs.posts[0].title, "2번째는 savejeong 첫 글");
+  assert(r.state.cafes.moneysidejobnote.posts[qm.posts[0].id].status === "posted", "myungli state posted");
+  assert(r.state.cafes.savejeongins.posts[qs.posts[0].id].status === "posted", "savejeong state posted");
+  assert(/myungli: POSTED/.test(r.stdout) && /savejeong: POSTED/.test(r.stdout), "SUMMARY 두 카페 POSTED");
+}
+
+// ---------------------------------------------------------------- D. 카페 미개설 → NOT_OPENED exit 0
+{
+  results.push("[D] 카페 미개설 → [NOT_OPENED] exit 0");
+  const home = freshHome("D");
+  const r = runCase("d_notopened", { scenario: "notopened", args: ["--cafe", "myungli", "--now", "2026-12-23 19:00"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status})`);
+  assert(/\[NOT_OPENED\]/.test(r.stdout), "[NOT_OPENED] 안내 로그");
+  assert(pubs(r).length === 0, "게시 시도 0건");
+  assert(!r.state || r.state.cafes.moneysidejobnote.posts["msj-d1-1900"].status === "pending", "state 는 pending 그대로(attempts 0)");
+  const st = r.state && r.state.cafes.moneysidejobnote.posts["msj-d1-1900"];
+  assert(!st || st.attempts === 0, "미개설 시 attempts 증가 없음");
+  assert(!/FATAL/.test(r.stdout + r.stderr), "크래시 없음");
+  assert(/NOT_OPENED/.test(r.stdout), "SUMMARY NOT_OPENED");
+}
+
+// ---------------------------------------------------------------- E. 캡차 → exit 6 + 진단 파일
+{
+  results.push("[E] 캡차 → exit 6 + state failed(CAPTCHA) + err/diag");
+  const home = freshHome("E");
+  const q = dataOf("moneysidejobnote");
+  const r = runCase("e_captcha", { scenario: "captcha", args: ["--cafe", "myungli", "--now", "2026-12-23 19:00"], home });
+  assert(r.status === 6, `exit 6 (got ${r.status})`);
+  const st = r.state.cafes.moneysidejobnote.posts[q.posts[0].id];
+  assert(st.status === "failed" && st.lastError === "CAPTCHA", "state failed(CAPTCHA)");
+  assert(r.state.cafes.moneysidejobnote.posts[q.posts[1].id].status === "pending", "다음 글은 pending 유지");
+  const logs = fs.readdirSync(path.join(home, "logs"));
+  assert(logs.some((f) => /^err_captcha_.*\.png$/.test(f)), "err_captcha_*.png 저장");
+  assert(logs.some((f) => /^diag_captcha_.*\.json$/.test(f)), "diag_captcha_*.json 저장");
+  assert(pubs(r).length === 0, "등록 클릭 0건");
+}
+
+// ---------------------------------------------------------------- F. 기본 게시판 폴백
+{
+  results.push("[F] BOARD_FALLBACK");
+  const home = freshHome("F");
+  const q = dataOf("moneysidejobnote");
+  const r = runCase("f_fallback", { args: ["--cafe", "myungli", "--now", "2026-12-23 19:00"], home, extraEnv: { CAFE_DAILY_MOCK_DEFAULT_BOARD_ONLY: "1" } });
+  assert(r.status === 0, `exit 0 (got ${r.status})`);
+  const p = pubs(r);
+  assert(p.length === 1 && p[0].menuId === "3000", "기본 게시판(자유게시판) 3000 으로 1편 게시");
+  const st = r.state.cafes.moneysidejobnote.posts[q.posts[0].id];
+  assert(st.boardFallback === true && st.boardUsed === "자유게시판", "state boardFallback=true / boardUsed=자유게시판");
+  assert(/BOARD_FALLBACK/.test(r.stdout), "BOARD_FALLBACK 로그");
+}
+
+// ---------------------------------------------------------------- G. catch-up 우선순위 + 최소 간격 GAP_WAIT
+{
+  results.push("[G] 밀린 슬롯 catch-up 우선순위 + GAP_WAIT");
+  const home = freshHome("G");
+  const q = dataOf("moneysidejobnote");
+  // 12-24 19:30 — Day1 네 편을 모두 놓친 상태: 가장 이른 미발행(12-23 19:00)부터 1편
+  let r = runCase("g_1", { args: ["--cafe", "myungli", "--now", "2026-12-24 19:30"], home });
+  let p = pubs(r);
+  assert(r.status === 0 && p.length === 1 && p[0].title === q.posts[0].title, "놓친 슬롯 중 가장 이른 글(12-23 19:00)부터 1편");
+  // 12-24 19:45 — 직전 발행 15분 뒤 → 최소 간격(50분) 부족 → GAP_WAIT, 게시 0
+  r = runCase("g_2", { args: ["--cafe", "myungli", "--now", "2026-12-24 19:45"], home });
+  assert(r.status === 0 && /\[GAP_WAIT\]/.test(r.stdout), "15분 뒤 재실행 → [GAP_WAIT] exit 0");
+  assert(pubs(r).length === 0 && r.events.filter((e) => e.type === "launch").length === 0, "GAP_WAIT 시 게시·브라우저 0");
+  assert(r.state.cafes.moneysidejobnote.posts[q.posts[1].id].status === "pending", "간격 대기 중에는 다음 글이 pending 유지");
+  // 20:30 — 60분 경과 → 다음 밀린 글 1편
+  r = runCase("g_3", { args: ["--cafe", "myungli", "--now", "2026-12-24 20:30"], home });
+  p = pubs(r);
+  assert(r.status === 0 && p.length === 1 && p[0].title === q.posts[1].title, "60분 뒤 → 다음 밀린 글(12-23 20:00) 1편");
+}
+
+// ---------------------------------------------------------------- H. SmartEditor ONE 노이즈 정규화
+{
+  results.push("[H] SmartEditor ONE 노이즈(\\r\\n·\\u00A0·\\u200B·\\uFEFF) → 정규화 92~108% 통과");
+  const home = freshHome("H");
+  const q = dataOf("moneysidejobnote");
+  const expected = q.posts[0].body.replace(/\s/g, "").length;
+  const r = runCase("h_noise", { args: ["--cafe", "myungli", "--now", "2026-12-23 19:00"], home, extraEnv: { CAFE_DAILY_MOCK_NOISE: "1" } });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-400) + r.stderr.slice(-300) : ""}`);
+  const p = pubs(r);
+  assert(p.length === 1, "노이즈가 섞여도 게시 1건");
+  const rawRatio = p[0] ? p[0].rawCompactLen / expected : 0;
+  assert(p[0] && rawRatio > 1.005 && rawRatio < 1.03, `노이즈가 실제로 섞임 (raw ratio ${rawRatio.toFixed(3)}, +${Math.round((rawRatio - 1) * 1000) / 10}%)`);
+  assert(/본문 입력 완료 \(paste, .*비율 1\)/.test(r.stdout), "정규화 후 비율 1 로 검증 통과");
+  assert(r.state.cafes.moneysidejobnote.posts[q.posts[0].id].status === "posted", "state posted");
+}
+
+// ---------------------------------------------------------------- I. savejeong 흐름
+{
+  results.push("[I] savejeong 첫 슬롯 (금소법 안전선 유지)");
+  const home = freshHome("I");
+  const q = dataOf("savejeongins");
+  const r = runCase("i_sj", { args: ["--cafe", "savejeong", "--now", "2026-12-23 19:00"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-400) + r.stderr.slice(-200) : ""}`);
+  const p = pubs(r);
+  assert(p.length === 1 && p[0].title === q.posts[0].title, "savejeong 19:00 첫 글 1편");
+  assert(p[0].slug === "savejeongins" && p[0].menuId === "3000", "slug savejeongins · 첫 게시판(보험금 청구·서류 체크리스트) 3000");
+  assert(r.events.some((e) => e.type === "launch" && /savejeong-profile$/.test(e.profile)), "C:\\savejeong-profile 프로필 사용");
+}
+
+// ---------------------------------------------------------------- J. 잘못된 --now
+{
+  results.push("[J] 잘못된 --now → exit 1");
+  const home = freshHome("J");
+  const r = runCase("j_badnow", { args: ["--cafe", "myungli", "--now", "not-a-date"], home });
+  assert(r.status === 1, `exit 1 (got ${r.status})`);
+  assert(pubs(r).length === 0, "게시 0건");
+}
+
+console.log(results.join("\n"));
+console.log("");
+console.log(failures === 0 ? "MOCK TEST OK (A~J 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+process.exit(failures === 0 ? 0 : 1);
