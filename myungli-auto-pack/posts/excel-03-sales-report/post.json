@@ -69,6 +69,10 @@
     },
     {
       "type": "paragraph",
+      "text": "엑셀 오류 체크리스트와 실무 질문은 카페(https://cafe.naver.com/moneysidejobnote) 무료 자료·Q&A 게시판에서도 함께 나누고 있어요."
+    },
+    {
+      "type": "paragraph",
       "text": "■ 기준과 출처 (2026.12.23)\nMicrosoft Excel 지원 문서(SUMIFS·UNIQUE 함수, 조건부 서식 데이터 막대, 고급 필터)"
     }
   ]
