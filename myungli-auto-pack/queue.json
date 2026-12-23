@@ -6,8 +6,8 @@
     "minGapHours": 6,
     "minGapHardMinHours": 6
   },
-  "generatedAt": "2026-12-21T07:29:02.710Z",
-  "note": "myungli 전용 자동 발행 큐 — 정보글 8편 전용(2026-12-21 쇼핑커넥트 제휴글 5편은 queue.shopping-hold.json 에 원본 보관). Task Scheduler MyungliAutoPublish 가 매일 10:00·18:00 두 번 실행된다. publishAfter(KST) 이후이면서 마지막 발행 글과 minGapHours(6h, 하한 6h) 이상 간격일 때 미발행 글 중 가장 이른 1편만 발행한다. warmup-01-2027-isa 는 2026-12-21 11:18 발행 완료(state.json 기록) → 12-21 18:00 warmup-02 → 12-22 10:00 warmup-03 → 12-22 18:00 remake2027-01 → 12-23 10:00 remake2027-02 → 12-23 18:00 remake2027-03 → 12-24 10:00 remake2027-04 → 12-24 18:00 remake2027-05.",
+  "generatedAt": "2026-12-23T07:46:09.319Z",
+  "note": "myungli 전용 자동 발행 큐 — 정보글 11편(예열·2027 리메이크 8편 + 엑셀 문제해결 3편) 전용. 2026-12-21 쇼핑커넥트 제휴글 5편은 queue.shopping-hold.json 에 원본 보관. Task Scheduler MyungliAutoPublish 가 매일 10:00·18:00 두 번 실행된다. publishAfter(KST) 이후이면서 마지막 발행 글과 minGapHours(6h, 하한 6h) 이상 간격일 때 미발행 글 중 가장 이른 1편만 발행한다. warmup-01-2027-isa 는 2026-12-21 11:18 발행 완료(state.json 기록) → 12-21 18:00 warmup-02 → 12-22 10:00 warmup-03 → 12-22 18:00 remake2027-01 → 12-23 10:00 remake2027-02 → 12-23 18:00 remake2027-03 → 12-24 10:00 remake2027-04 → 12-24 18:00 remake2027-05 → 12-25 10:00 excel-01(#REF!/#N/A 오류) → 12-26 10:00 excel-02(엑셀 취합 자동 집계) → 12-27 10:00 excel-03(매출·거래처 요약표).",
   "posts": [
     {
       "id": "warmup-01-2027-isa",
@@ -255,6 +255,93 @@
         "charsNoSpace": 1157,
         "quoteCount": 4,
         "imageCount": 3
+      }
+    },
+    {
+      "id": "excel-01-ref-na-fix",
+      "title": "엑셀 #REF! #N/A 오류, 5분 안에 찾고 고치는 순서",
+      "category": "돈이되는 기사",
+      "tags": [
+        "엑셀오류",
+        "엑셀REF오류",
+        "참조오류",
+        "엑셀수식",
+        "IFERROR",
+        "VLOOKUP",
+        "엑셀단축키",
+        "엑셀함수",
+        "엑셀오류해결",
+        "직장인엑셀"
+      ],
+      "publishAfter": "2026-12-25T09:30:00+09:00",
+      "minGapHours": 6,
+      "dir": "posts\\excel-01-ref-na-fix",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1175,
+        "quoteCount": 4,
+        "imageCount": 1
+      }
+    },
+    {
+      "id": "excel-02-auto-summary",
+      "title": "매주 복붙하던 엑셀 취합, 함수 2개로 자동 집계표 만드는 법",
+      "category": "돈이되는 기사",
+      "tags": [
+        "엑셀취합",
+        "SUM함수",
+        "SUMIF함수",
+        "3D참조",
+        "다중시트합계",
+        "엑셀자동화",
+        "엑셀집계표",
+        "엑셀SUMIF",
+        "엑셀초보",
+        "직장인엑셀"
+      ],
+      "publishAfter": "2026-12-26T09:30:00+09:00",
+      "minGapHours": 6,
+      "dir": "posts\\excel-02-auto-summary",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1176,
+        "quoteCount": 4,
+        "imageCount": 1
+      }
+    },
+    {
+      "id": "excel-03-sales-report",
+      "title": "엑셀 매출·거래처 요약표, 피벗 없이도 한눈에 보는 구조",
+      "category": "돈이되는 기사",
+      "tags": [
+        "엑셀요약표",
+        "엑셀매출표",
+        "SUMIFS함수",
+        "UNIQUE함수",
+        "엑셀조건부서식",
+        "엑셀데이터막대",
+        "거래처별매출",
+        "엑셀대시보드",
+        "엑셀SUMIF",
+        "직장인엑셀"
+      ],
+      "publishAfter": "2026-12-27T09:30:00+09:00",
+      "minGapHours": 6,
+      "dir": "posts\\excel-03-sales-report",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1177,
+        "quoteCount": 4,
+        "imageCount": 1
       }
     }
   ]

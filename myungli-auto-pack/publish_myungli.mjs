@@ -1097,7 +1097,7 @@ function escHtml(s) {
 // 2026-12-21 확정 톤 (publish_sc1_final.mjs 1736ee0 / publish_sc_queue.mjs 4242901 와 동일 계열)
 //   1) notice  : 대가성 고지 전용 앰버 박스 (#fff8e1 / #e6b450 / #9a4d00) — 기존 스타일 그대로 유지
 //   2) quote   : 소제목 인용구 — 딥네이비 좌측 바(#1b365d) + 연한 배경(#eef3f9) + 18px 굵게
-//   3) source  : '■ 이 글의 기준과 출처' — 차분한 회색 카드(#f6f7f9 / #6b7280 / 13px)
+//   3) source  : '■ 기준과 출처 (YYYY.MM.DD)' / '■ 이 글의 기준과 출처' — 차분한 회색 카드(#f6f7f9 / #6b7280 / 13px)
 //   4) 체크 포인트(첫째,·둘째,·셋째,) — 연한 카드(#fafbfc) + 앰버 좌측 바(#d97706)
 //   5) 본문    : 16px · line-height 1.85 · 아래 여백 15px + 핵심 숫자 딥네이비 굵게
 const HL_NUM = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?";
@@ -1141,7 +1141,7 @@ function blocksToHtml(blocks) {
         );
       }
       // 3) 기준과 출처: 차분한 회색 카드 (숫자 강조 없음)
-      if (raw.startsWith("■ 이 글의 기준과 출처")) {
+      if (/^■\s*(이 글의\s*)?기준과 출처/.test(raw)) {
         const slines = raw.split("\n").map(escHtml);
         return (
           '<blockquote style="margin:24px 0 8px 0;padding:12px 14px;background:#f6f7f9;border-left:3px solid #9ca3af;color:#6b7280;font-size:13px;line-height:1.65;">' +
