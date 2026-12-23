@@ -152,7 +152,7 @@
 - 종료 코드: `0` OK · `2` 로그인 필요 · `3` PNG 자산 없음 · `4` 브라우저 실패/PROFILE_BUSY · `7` UI 실패(진단 저장) · `8` 저장 후 재확인 실패 · `9` 타이틀 교체 차단
 - 지원 플래그: `--cafe all|myungli|savejeong` · `--part all|title|gate|icon` · `--dry-run` · `--replace-title` · `--selftest` · `--help`
 - ⚠ **실화면 검증 범위**: 2026-12-23 실측 진단 3종(`title`·`gate`·`icon`, savejeongins)의 화면 구조·버튼·실패 지점을 그대로 재현한 mock 회귀(Y1~Y7)까지 통과했습니다. 대문 포토업로더 팝업의 내부 DOM 은 진단에 안 잡힌 부분이라 'file input 또는 내 PC 버튼 → 올리기' 범용 패턴으로 처리합니다 — 실패하면 남는 diag JSON 으로 1회 보정하면 됩니다.
-- 검증: `node --check cafe_design_setup.mjs` · `--selftest` (`checks=120`) · `node tools/design_mock_test.mjs` → `MOCK TEST OK (A~Y 전체 통과)` 191 PASS (기존 A~X + 실측 진단 3종 회귀 Y1~Y7 포함).
+- 검증: `node --check cafe_design_setup.mjs` · `--selftest` (`checks=121`) · `node tools/design_mock_test.mjs` → `MOCK TEST OK (A~Y 전체 통과)` 191 PASS (기존 A~X + 실측 진단 3종 회귀 Y1~Y7 포함).
 
 ---
 

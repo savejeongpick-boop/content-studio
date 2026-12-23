@@ -105,6 +105,7 @@ export const CAFE_DEFS = {
     clubId: "31837326",
     profile: process.env.CAFE_DESIGN_PROFILE_MYUNGLI || "C:\\myungli-profile",
     label: "myungli / moneysidejobnote",
+    intro: "월급 외 수익·배당·엑셀 자동화·디지털 부업을 공식 자료와 실전 기록으로 나누는 카페",
   },
   savejeong: {
     key: "savejeong",
@@ -113,6 +114,7 @@ export const CAFE_DEFS = {
     clubId: "31837305",
     profile: process.env.CAFE_DESIGN_PROFILE_SAVEJEONG || "C:\\savejeong-profile",
     label: "savejeong / savejeongins",
+    intro: "보험금 청구·약관 용어·병원비 보장을 상품 추천 없이 쉽게 정리하는 정보 카페",
   },
 };
 
@@ -2209,19 +2211,29 @@ async function verifyIconSaved(page, clubId, prevSrc, asset, via) {
 }
 
 // 카페 데이터(data/<slug>.json)의 한 줄 소개 — Studio 기본 정보의 '카페 소개'(필수 *) 가 비어 저장이 막힐 때만 사용.
+// (배포 시 스크립트는 C:\naver-cafe-setup 에만 설치되므로 data 파일이 없을 수 있다 → CAFE_DEFS[...].intro 폴백)
 function cafeIntroFromData(cafe) {
+  const fb = String((cafe && cafe.intro) || "").trim();
+  if (fb) return Array.from(fb).slice(0, 50).join("");
   try {
-    const p = path.join(SCRIPT_DIR, "data", String(cafe.slug) + ".json");
-    if (!fs.existsSync(p)) return "";
-    const d = JSON.parse(fs.readFileSync(p, "utf8"));
-    const s = String((d && (d.summary || d.description)) || "")
-      .replace(/<[^>]+>/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    return s ? Array.from(s).slice(0, 50).join("") : "";
-  } catch (e) {
-    return "";
-  }
+    const cands = [
+      path.join(SCRIPT_DIR, "data", String(cafe.slug) + ".json"),
+      path.join(HOME_DIR, "data", String(cafe.slug) + ".json"),
+      path.join(SCRIPT_DIR, "..", "data", String(cafe.slug) + ".json"),
+    ];
+    for (const p of cands) {
+      try {
+        if (!fs.existsSync(p)) continue;
+        const d = JSON.parse(fs.readFileSync(p, "utf8"));
+        const s = String((d && (d.summary || d.description)) || "")
+          .replace(/<[^>]+>/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (s) return Array.from(s).slice(0, 50).join("");
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return "";
 }
 
 async function fillEmptyCafeIntro(page, cafe) {
@@ -2632,6 +2644,10 @@ export function runSelftest() {
   assert(CAFE_DEFS.myungli.clubId === "31837326" && CAFE_DEFS.savejeong.clubId === "31837305", "clubId 정본 (31837326 / 31837305)");
   assert(CAFE_DEFS.myungli.slug === "moneysidejobnote" && CAFE_DEFS.savejeong.slug === "savejeongins", "slug 정본");
   assert(CAFE_DEFS.myungli.profile === "C:\\myungli-profile" && CAFE_DEFS.savejeong.profile === "C:\\savejeong-profile", "프로필 경로 정본");
+  assert(
+    !!CAFE_DEFS.myungli.intro && Array.from(CAFE_DEFS.myungli.intro).length <= 50 && !!CAFE_DEFS.savejeong.intro && Array.from(CAFE_DEFS.savejeong.intro).length <= 50,
+    "카페 소개 빈 칸 자동 채움 문구 50자 이내"
+  );
   assert(PARTS.length === 3 && PARTS.includes("title") && PARTS.includes("gate") && PARTS.includes("icon"), "파트 3종 (title·gate·icon)");
 
   // 2) 꾸미기 자산 6장 (repo 안 assets/design/)
