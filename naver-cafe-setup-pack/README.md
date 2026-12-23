@@ -106,6 +106,52 @@
 
 ---
 
+## 1-D. 꾸미기 풀세트(타이틀 · 카페 대문 · 대표 아이콘) 자동 적용 — `cafe_design_setup.mjs`
+
+`moneysidejobnote` · `savejeongins` 두 카페에 2026-12-23 제작한 **꾸미기 6장**(타이틀 1080×260 · 카페 대문 860×380 · 대표 아이콘 300×300 × 2카페, `assets/design/` 원본 그대로)을 적용합니다.
+
+**① 두 카페 전체 실행 (권장)**
+```powershell
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack/run_cafe_design.ps1" -OutFile "$env:TEMP\run_cafe_design.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\run_cafe_design.ps1" -Cafe all -Part all
+```
+
+**② 먼저 미리보기만 (`-DryRun`: 경로 탐색·화면 확인만, 업로드/저장 없음)**
+```powershell
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack/run_cafe_design.ps1" -OutFile "$env:TEMP\run_cafe_design.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\run_cafe_design.ps1" -Cafe all -Part all -DryRun
+```
+
+**③ 카페/파트 지정**: 같은 줄에서 마지막만 바꿈 — `-Cafe myungli` / `-Cafe savejeong`, `-Part title` / `-Part gate` / `-Part icon`
+**④ 타이틀 강제 교체**: 같은 줄에 `-ReplaceTitle` 를 붙임 (⚠ 기존 타이틀을 확인 없이 덮어씀 — 되돌릴 수 없음)
+**⑤ 이미 git pull 한 폴더가 있으면**: `powershell -ExecutionPolicy Bypass -File "naver-cafe-setup-pack\run_cafe_design.ps1" -LocalDir "naver-cafe-setup-pack" -Cafe all -Part all` (다운로드 생략)
+
+**런너 없이 raw 직접 실행 (NODE 한 줄)**
+```powershell
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $b="https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack"; New-Item -ItemType Directory -Force "C:\naver-cafe-setup\assets\design" | Out-Null; foreach($f in "myungli-title-1080x260.png","myungli-gate-860x380.png","myungli-icon-300.png","savejeong-title-1080x260.png","savejeong-gate-860x380.png","savejeong-icon-300.png"){ iwr -UseBasicParsing "$b/assets/design/$f" -OutFile "C:\naver-cafe-setup\assets\design\$f" }; iwr -UseBasicParsing "$b/cafe_design_setup.mjs" -OutFile "C:\naver-cafe-setup\cafe_design_setup.mjs"; node "C:\naver-cafe-setup\cafe_design_setup.mjs" --cafe all --part all
+```
+(미리보기: 마지막만 `--cafe all --part all --dry-run`)
+
+- 자산(원본 그대로, `assets/design/`):
+  - `moneysidejobnote`(31837326): `myungli-title-1080x260.png` · `myungli-gate-860x380.png` · `myungli-icon-300.png`
+  - `savejeongins`(31837305): `savejeong-title-1080x260.png` · `savejeong-gate-860x380.png` · `savejeong-icon-300.png`
+- **경로 탐색 (실제 근거)**:
+  - 타이틀 → `https://cafe.naver.com/ManageLogoUserImageView.nhn?clubid=<id>` (실측 Studio 사이드바 '타이틀' 링크) → Studio 홈(@<id>) '타이틀' 링크 → 카페 메인 링크 순
+  - 카페 대문 → `https://cafe.naver.com/ManageGateEditor.nhn?clubid=<id>` (실측 '카페 대문 꾸미기' 링크) → `ManageHome.nhn` → Studio 홈 → 카페 메인. 저장·재조회 뒤 **꾸미기 > 레이아웃**(`ManageLayout.nhn`)에서 '대문 사용' 선택 + '바로적용' 까지 이어서 처리(고객센터 15729 안내 경로). 레이아웃에서 대문 항목을 못 찾으면 `layout-skipped` 경고로 남기고 직접 선택을 안내.
+  - 대표 아이콘 → `https://studio.cafe.naver.com/@<id>/operation/base-info` (Cafe studio v26.1221.0 '기본 정보' 라우트 — `button[aria-label="카페 아이콘 편집"]` → 숨은 `input[type=file]` → 대화상자 **대표사진 편집**(150×150 이상·20MB 미만, **완료**) → `cafeMobileIcon` 업로드 → **저장하기** → 알림 `성공적으로 반영되었습니다.`) → 레거시 `ManageBaseInformation.nhn?clubid=<id>` (실측 '카페 프로필 변경하기' 링크) → `creator/home-design` → Studio 홈 → 카페 메인
+  - **SPA 로딩 대기**: 후보 화면이 로딩 중(`loading`)이거나 링크만 보이면(`links`) 결정 상태(작업 UI/로그인)가 될 때까지 폴링합니다. **`disabled` 버튼(사진 첨부하기·대문 만들기·완료·바로적용 등)은 즉시 실패로 보지 않고 활성화를 기다립니다.**
+- **타이틀 안전장치 (삭제/미사용 전환 불가 대응 — 네이버 고객센터 15727)**:
+  - 기존 타이틀이 없으면 → 새 시안 적용 (로그로 "적용 후 삭제/미사용 전환 불가" 명시)
+  - `state.json` 에 기록된 **우리 시안이 그대로** 적용 중 → **SKIP** (재실행해도 중복 0)
+  - `state.json` 에 기록된 **우리 이전 시안**과 다름 → 새 시안으로 교체 ("기존에 업로드한 시안을 새 시안으로 교체합니다" 로그)
+  - 기존 타이틀이 있는데 우리 시안인지 확인 불가 → **교체하지 않고 exit 9** + 명시 로그. 정말 교체하려면 `--replace-title` / `-ReplaceTitle` (되돌릴 수 없음)
+- **멱등성**: 대문·아이콘도 `state.json` 의 `cafes[<slug>].designSetup.parts.<part>` (file·sha256·appliedSrc) 와 화면이 일치하면 다시 올리지 않습니다.
+- **진단**: 실패(또는 타이틀 교체 차단) 시 `logs\diag_design_<slug>_<part>_<ts>.json` (URL·title·frames(iframe 구조)·input[type=file]·버튼/링크 목록·입력칸·대화상자·이미지·편집영역·select) + `logs\err_design_<slug>_<part>_<ts>.png` 저장. 저장 성공 신호 후 재조회에서 확인되지 않으면 **exit 8**.
+- 종료 코드: `0` OK · `2` 로그인 필요 · `3` PNG 자산 없음 · `4` 브라우저 실패/PROFILE_BUSY · `7` UI 실패(진단 저장) · `8` 저장 후 재확인 실패 · `9` 타이틀 교체 차단
+- 지원 플래그: `--cafe all|myungli|savejeong` · `--part all|title|gate|icon` · `--dry-run` · `--replace-title` · `--selftest` · `--help`
+- ⚠ **실화면 미검증**: 실제 네이버 로그인 세션으로 조작해 본 실행은 아직 없습니다. 화면 구조는 Cafe studio v26.1221.0 번들(base-info·home-design·cafeUploadApi·CafeProfileCropDialog) + 2026-12-23 실측 진단 JSON 의 카페 관리 링크 + 고객센터 15727/15729 안내 기준 mock으로 검증했습니다(`tools/design_mock_test.mjs` A~X 148 PASS). 실패하면 diag JSON 으로 1회 보정하면 됩니다.
+- 검증: `node --check cafe_design_setup.mjs` · `--selftest` (`checks=105`) · `node tools/design_mock_test.mjs` → `MOCK TEST OK (A~X 전체 통과)` (타이틀/대문/아이콘 성공 · SPA 대기 · 크롭 disabled 대기 · 타이틀 차단/강제/이전시안 교체 · 파일 없음 · 진단 저장 포함).
+
+---
+
 ## 2. 스크립트 팩 구성
 
 ```
@@ -114,9 +160,18 @@ naver-cafe-setup-pack/
 ├─ cafe_setup.mjs        ← 본체: 개설 확인→입력 보조→초기 글 5편 등록 (멱등성/진단 포함)
 ├─ cafe_menu_setup.mjs   ← 게시판(관리>메뉴) 자동 생성: 8개/7개, 멱등성·권한·진단 포함
 ├─ cafe_banner_setup.mjs ← 카온다 배너 v2 2장 + 카페별 UTM 링크 자동 등록(경로 탐색·진단 포함)
+├─ cafe_design_setup.mjs ← 꾸미기 풀세트(타이틀·카페 대문·대표 아이콘) 자동 적용 — 타이틀 안전정책·레이아웃 대문 사용·진단 포함
+├─ run_cafe_design.ps1   ← 꾸미기 실행기 (raw 다운로드 → node --check → --selftest → 실행, pure ASCII)
 ├─ banners/
 │  ├─ caronda-banner-wide-v2.png   ← 가로형 1080×240
 │  └─ caronda-banner-square-v2.png ← 정사각 640×640
+├─ assets/design/
+│  ├─ myungli-title-1080x260.png    ← 타이틀 1080×260
+│  ├─ myungli-gate-860x380.png      ← 카페 대문 860×380
+│  ├─ myungli-icon-300.png          ← 대표 아이콘 300×300
+│  ├─ savejeong-title-1080x260.png
+│  ├─ savejeong-gate-860x380.png
+│  └─ savejeong-icon-300.png
 ├─ data/
 │  ├─ moneysidejobnote.json    ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 8 + 검색어 10)
 │  └─ savejeongins.json        ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 7 + 검색어 10)
@@ -128,6 +183,8 @@ naver-cafe-setup-pack/
 │  ├─ menu_mock_test.mjs ← cafe_menu_setup.mjs mock 테스트 A~V
 │  ├─ banner_mock_browser.mjs ← Playwright mock (Cafe studio 글양식 > 배너 화면 모의)
 │  ├─ banner_mock_test.mjs ← cafe_banner_setup.mjs mock 테스트 A~U
+│  ├─ design_mock_browser.mjs ← Playwright mock (타이틀·대문 편집·레이아웃·Studio 기본 정보 아이콘 화면 모의)
+│  ├─ design_mock_test.mjs ← cafe_design_setup.mjs mock 테스트 A~X
 │  └─ fixtures/diag_banner_savejeongins_20261223-183807.json ← 2026-12-23 실측 진단 JSON (회귀 테스트 고정본)
 └─ README.md
 ```
