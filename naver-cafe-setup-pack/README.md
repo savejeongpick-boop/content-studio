@@ -67,6 +67,42 @@
 
 ---
 
+## 1-C. 카온다(caronda) 배너 v2 + 카페별 UTM 링크 자동 등록 — `cafe_banner_setup.mjs`
+
+`moneysidejobnote` · `savejeongins` 두 카페에 **카온다 배너 v2 2장**(가로형 1080×240 · 정사각 640×640)을 **카페별 UTM 링크**와 함께 등록합니다.
+
+**① 두 카페 순차 실행 (권장)**
+```powershell
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $b="https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack"; New-Item -ItemType Directory -Force "C:\naver-cafe-setup\banners" | Out-Null; iwr -UseBasicParsing "$b/banners/caronda-banner-wide-v2.png" -OutFile "C:\naver-cafe-setup\banners\caronda-banner-wide-v2.png"; iwr -UseBasicParsing "$b/banners/caronda-banner-square-v2.png" -OutFile "C:\naver-cafe-setup\banners\caronda-banner-square-v2.png"; iwr -UseBasicParsing "$b/cafe_banner_setup.mjs" -OutFile "C:\naver-cafe-setup\cafe_banner_setup.mjs"; node "C:\naver-cafe-setup\cafe_banner_setup.mjs" --cafe all
+```
+
+**② myungli 카페만**: 같은 줄에서 마지막만 `--cafe myungli`
+**③ savejeong 카페만**: 같은 줄에서 마지막만 `--cafe savejeong`
+**④ 먼저 미리보기만 (`--dry-run`)**: 같은 줄에서 마지막만 `--cafe all --dry-run` (업로드/저장 안 함)
+
+- 카페별 연결 URL (정본 — 글자 하나까지 그대로):
+  - `moneysidejobnote` → `https://caronda.co.kr/?utm_source=moneysidejobnote&utm_medium=banner&utm_campaign=cafe`
+  - `savejeongins` → `https://caronda.co.kr/?utm_source=savejeongins&utm_medium=banner&utm_campaign=cafe`
+- 대체 텍스트(alt): `[광고·제휴] 카온다 신차 장기렌트 — 홈페이지 바로가기`
+- **실측 기반 경로 탐색**(순서대로 실제로 열어 보며 배너 입력 UI를 찾음):
+  1. `https://studio.cafe.naver.com/@<cafeId>/article/form` — 2026-12-23 Cafe studio v26.1221.0 번들에서 확인한 유일한 '배너' 입력 UI (**글양식 > 배너**)
+     - 배너 스위치 `button[role="switch"][aria-label="배너"]` → `이미지 추가`/`이미지 수정` → 대화상자 "이미지 추가"
+     - 파일 `input[type=file][aria-label="배너 이미지 파일 선택"]` + `선택` 버튼 · URL `#banner-url-<id>` (`http:// 또는 https://로 시작하는 URL`) · 대체 텍스트 `#banner-alt-<id>` (`배너 내용과 동일한 텍스트 문구 입력`, 최대 200자) → `추가하기` → `저장하기` → `글양식이 저장되었습니다.`
+     - 새 글양식 이름은 **`카온다 제휴 배너`**(이미 있으면 그 양식을 수정 — 멱등). 게시판은 `적용 게시판 선택`에서 다른 글양식이 없는 게시판을 자동 선택(`--no-apply-boards` 로 끔)
+  2. `.../@<cafeId>/creator/home-design` (크리에이터 카페 '홈 꾸미기')
+  3. `.../@<cafeId>/decorate/...` (`decorate/banner` · `banners` · `widget` · `layout` · `decorate`) — 번들에 아직 없는 후보 라우트, 생기면 그대로 사용
+  4. 레거시 꾸미기: `ManageLayout.nhn?clubid=` · `ManageHome.nhn?clubid=` · `ManageSkin.nhn?search.clubid=` · `ManageWidget.nhn?search.clubid=`
+  5. Studio 홈(`/@<cafeId>`) 좌측 메뉴에서 꾸미기/배너/위젯/레이아웃/스킨/타이틀/카페 대문/글양식 **링크 href** 수집 → 이어서 방문
+  6. 카페 메인(`cafe.naver.com/<slug>`)의 관리 링크 수집
+- 같은 UTM 링크 배너가 이미 있으면 다시 올리지 않음(재실행해도 중복 0).
+- 기존 프로필(`C:\myungli-profile` / `C:\savejeong-profile`)의 네이버 로그인 세션을 그대로 재사용합니다(재로그인 없음).
+- 실패(배너 폼/파일 입력/링크 입력/저장 버튼을 못 찾음, 저장 오류 등) 시 `logs\diag_banner_<slug>_<ts>.json` + `logs\err_banner_<slug>_<ts>.png` 를 남기고 **exit 7**. 저장 성공 신호 후 다시 열어 확인했을 때 링크·대체 텍스트가 보이지 않으면 **exit 8**. 로그인 세션 없음은 **exit 2**, 배너 PNG 자산 없음은 **exit 3**.
+- 지원 플래그: `--cafe all|myungli|savejeong`, `--banner all|wide|square`(기본 all), `--dry-run`, `--no-apply-boards`, `--selftest`, `--help`.
+- ⚠️ **실화면 미검증**: 실제 네이버 로그인 세션으로 조작해 본 실행은 아직 없습니다. 화면 구조는 v26.1221.0 번들 기준 mock으로 검증했고(`tools/banner_mock_test.mjs` A~Q 111 PASS), 실패하면 diag 파일로 1회 보정하면 됩니다.
+- 검증: `node --check` · `--selftest` (`checks=64`) · `node tools/banner_mock_test.mjs` → `MOCK TEST OK (A~Q 전체 통과)`.
+
+---
+
 ## 2. 스크립트 팩 구성
 
 ```
@@ -74,6 +110,10 @@ naver-cafe-setup-pack/
 ├─ setup_cafe.ps1        ← 원클릭 설치/실행기 (pure ASCII, PowerShell 5.1)
 ├─ cafe_setup.mjs        ← 본체: 개설 확인→입력 보조→초기 글 5편 등록 (멱등성/진단 포함)
 ├─ cafe_menu_setup.mjs   ← 게시판(관리>메뉴) 자동 생성: 8개/7개, 멱등성·권한·진단 포함
+├─ cafe_banner_setup.mjs ← 카온다 배너 v2 2장 + 카페별 UTM 링크 자동 등록(경로 탐색·진단 포함)
+├─ banners/
+│  ├─ caronda-banner-wide-v2.png   ← 가로형 1080×240
+│  └─ caronda-banner-square-v2.png ← 정사각 640×640
 ├─ data/
 │  ├─ moneysidejobnote.json    ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 8 + 검색어 10)
 │  └─ savejeongins.json        ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 7 + 검색어 10)
@@ -82,7 +122,9 @@ naver-cafe-setup-pack/
 │  ├─ mock_browser.mjs   ← Playwright mock (브라우저 없이 흐름 검증)
 │  ├─ mock_test.mjs      ← cafe_setup.mjs mock 시나리오 테스트 A~S
 │  ├─ menu_mock_browser.mjs ← Playwright mock (Cafe studio 게시판 관리 화면 모의)
-│  └─ menu_mock_test.mjs ← cafe_menu_setup.mjs mock 테스트 A~V
+│  ├─ menu_mock_test.mjs ← cafe_menu_setup.mjs mock 테스트 A~V
+│  ├─ banner_mock_browser.mjs ← Playwright mock (Cafe studio 글양식 > 배너 화면 모의)
+│  └─ banner_mock_test.mjs ← cafe_banner_setup.mjs mock 테스트 A~Q
 └─ README.md
 ```
 

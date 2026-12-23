@@ -78,6 +78,9 @@ function Download-PackFile {
 Write-Host "[2/8] Downloading pack (script + data + tools + README)..." -ForegroundColor Cyan
 Download-PackFile -RelPath "cafe_setup.mjs" -DestPath (Join-Path $baseDir "cafe_setup.mjs")
 Download-PackFile -RelPath "cafe_menu_setup.mjs" -DestPath (Join-Path $baseDir "cafe_menu_setup.mjs")
+Download-PackFile -RelPath "cafe_banner_setup.mjs" -DestPath (Join-Path $baseDir "cafe_banner_setup.mjs")
+Download-PackFile -RelPath "banners/caronda-banner-wide-v2.png" -DestPath (Join-Path $baseDir "banners\caronda-banner-wide-v2.png")
+Download-PackFile -RelPath "banners/caronda-banner-square-v2.png" -DestPath (Join-Path $baseDir "banners\caronda-banner-square-v2.png")
 Download-PackFile -RelPath "data/moneysidejobnote.json" -DestPath (Join-Path $dataDir "moneysidejobnote.json")
 Download-PackFile -RelPath "data/savejeongins.json" -DestPath (Join-Path $dataDir "savejeongins.json")
 Download-PackFile -RelPath "tools/build_data.mjs" -DestPath (Join-Path $toolsDir "build_data.mjs")
@@ -85,6 +88,8 @@ Download-PackFile -RelPath "tools/mock_browser.mjs" -DestPath (Join-Path $toolsD
 Download-PackFile -RelPath "tools/mock_test.mjs" -DestPath (Join-Path $toolsDir "mock_test.mjs")
 Download-PackFile -RelPath "tools/menu_mock_browser.mjs" -DestPath (Join-Path $toolsDir "menu_mock_browser.mjs")
 Download-PackFile -RelPath "tools/menu_mock_test.mjs" -DestPath (Join-Path $toolsDir "menu_mock_test.mjs")
+Download-PackFile -RelPath "tools/banner_mock_browser.mjs" -DestPath (Join-Path $toolsDir "banner_mock_browser.mjs")
+Download-PackFile -RelPath "tools/banner_mock_test.mjs" -DestPath (Join-Path $toolsDir "banner_mock_test.mjs")
 Download-PackFile -RelPath "README.md" -DestPath (Join-Path $baseDir "README.md")
 
 # JSON sanity check
@@ -132,6 +137,7 @@ if ($chromeFound) {
 Write-Host "[4/8] Checking syntax (node --check)..." -ForegroundColor Cyan
 $mjs = Join-Path $baseDir "cafe_setup.mjs"
 $menuMjs = Join-Path $baseDir "cafe_menu_setup.mjs"
+$bannerMjs = Join-Path $baseDir "cafe_banner_setup.mjs"
 $prevPref = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
 $chkOut = (& $nodeExe --check $mjs 2>&1 | Out-String)
@@ -140,11 +146,14 @@ $chk2Out = (& $nodeExe --check (Join-Path $toolsDir "build_data.mjs") 2>&1 | Out
 $chk2Code = $LASTEXITCODE
 $chk3Out = (& $nodeExe --check $menuMjs 2>&1 | Out-String)
 $chk3Code = $LASTEXITCODE
+$chk4Out = (& $nodeExe --check $bannerMjs 2>&1 | Out-String)
+$chk4Code = $LASTEXITCODE
 $ErrorActionPreference = $prevPref
-if ($chkCode -ne 0 -or $chk2Code -ne 0 -or $chk3Code -ne 0) {
+if ($chkCode -ne 0 -or $chk2Code -ne 0 -or $chk3Code -ne 0 -or $chk4Code -ne 0) {
     Write-Host $chkOut
     Write-Host $chk2Out
     Write-Host $chk3Out
+    Write-Host $chk4Out
     throw "node --check failed."
 }
 Write-Host "  node --check OK"
@@ -204,6 +213,11 @@ $ErrorActionPreference = "Continue"
 $menuSelfCode = $LASTEXITCODE
 $ErrorActionPreference = "Stop"
 if ($menuSelfCode -ne 0) { throw ("cafe_menu_setup.mjs --selftest failed (exit " + $menuSelfCode + ").") }
+$ErrorActionPreference = "Continue"
+& $nodeExe $bannerMjs --selftest
+$bannerSelfCode = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($bannerSelfCode -ne 0) { throw ("cafe_banner_setup.mjs --selftest failed (exit " + $bannerSelfCode + ").") }
 
 Write-Host "[7/8] Current plan (no browser)..." -ForegroundColor Cyan
 $ErrorActionPreference = "Continue"
