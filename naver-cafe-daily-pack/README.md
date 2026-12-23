@@ -141,7 +141,7 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
 
 1. `data/moneysidejobnote-queue.json`(또는 `savejeongins-queue.json`)의 `posts` 배열 끝에 4일차부터 새 글을 이어 붙입니다 — `id`(고유) · `slotDate`("2026-12-26"…) · `slotTime`(19:00/20:00/21:00/22:00) · `board`(런칭팩 게시판명 그대로) · `format` · `title` · `body` · `sourceSummary`.
 2. `body` 끝에 `이 글의 기준과 출처 (YYYY.MM.DD 기준)` + `·` 2줄을 넣고, `savejeongins` 는 금소법 금지어 0건·`이 글은 일반 정보이며` 1줄을, `moneysidejobnote` 는 상품 언급 시 첫 줄 고지 + `disclosure: true` 를 확인합니다.
-3. PC에서 `node C:\naver-cafe-daily\cafe_daily_publish.mjs --selftest` → `--plan` 이 통과하면 끝 — 새 작업 등록 없이 `NaverCafeDailySeed` 가 19~22시에 이어서 발행합니다(3일치 12편이 기준이므로, 4일차부터는 4편 단위로 추가).
+3. PC에서 `node C:\naver-cafe-daily\cafe_daily_publish.mjs --selftest` → `--plan` 이 통과하면 끝 — 새 작업 등록 없이 `NaverCafeDailySeed` 가 19~22시에 이어서 발행합니다(3일치 12편 이상·4편 단위 큐를 받습니다).
 
 ---
 

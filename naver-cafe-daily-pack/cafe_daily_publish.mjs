@@ -1572,6 +1572,9 @@ export function runSelftest() {
   const errors = [];
   const summaries = [];
   const allTitles = new Set();
+  let totalPosts = 0;
+  const postCounts = [];
+  let dayCount = 0;
 
   for (const key of Object.keys(CAFES)) {
     const cafe = CAFES[key];
@@ -1585,15 +1588,20 @@ export function runSelftest() {
     if (queue.cafe !== cafe.slug) fail(errors, `[${key}] queue.cafe 불일치: ${queue.cafe}`);
     if (queue.account !== cafe.account) fail(errors, `[${key}] queue.account 불일치: ${queue.account}`);
     if (JSON.stringify(queue.dailySlots) !== JSON.stringify(SLOTS)) fail(errors, `[${key}] dailySlots 가 ${SLOTS.join("/")} 가 아님`);
-    if (!Array.isArray(queue.posts) || queue.posts.length !== 12) {
-      fail(errors, `[${key}] 글 수가 12편이 아님: ${queue.posts ? queue.posts.length : 0}`);
+    // 3일치 12편 이상, 4일차 이후 큐는 4편(하루) 단위로 이어 붙인다.
+    if (!Array.isArray(queue.posts) || queue.posts.length < 12 || queue.posts.length % 4 !== 0) {
+      fail(errors, `[${key}] 글 수가 12편 이상·4편 단위가 아님: ${queue.posts ? queue.posts.length : 0}`);
       continue;
     }
+    totalPosts += queue.posts.length;
+    postCounts.push(queue.posts.length);
 
     const ids = new Set();
     const slotKey = new Set();
     const dates = [...new Set(queue.posts.map((p) => p.slotDate))].sort();
-    if (dates.length !== 3) fail(errors, `[${key}] 슬롯 날짜가 3일이 아님: ${dates.join(",")}`);
+    if (dates.length * 4 !== queue.posts.length) fail(errors, `[${key}] 슬롯 날짜 수(${dates.length})가 글 수(${queue.posts.length})의 1/4 이 아님`);
+    if (dates.length < 3) fail(errors, `[${key}] 슬롯 날짜가 3일 미만: ${dates.join(",")}`);
+    if (dates.length > dayCount) dayCount = dates.length;
     for (let i = 1; i < dates.length; i++) {
       const a = Date.parse(dates[i - 1] + "T00:00:00Z");
       const b = Date.parse(dates[i] + "T00:00:00Z");
@@ -1809,7 +1817,9 @@ export function runSelftest() {
     for (const e of errors) console.error(" - " + e);
     return EXIT.ERROR;
   }
-  console.log("SELFTEST OK: cafes=2 posts=24 (12+12) slots=4/day x 3days banned(savejeong)=0 sourceBlocks=2~3lines bodyVerify=92~108%");
+  console.log(
+    `SELFTEST OK: cafes=2 posts=${totalPosts} (${postCounts.join("+")}) slots=4/day x ${dayCount}days banned(savejeong)=0 sourceBlocks=2~3lines bodyVerify=92~108%`
+  );
   for (const s of summaries) console.log("  " + s);
   return EXIT.OK;
 }
