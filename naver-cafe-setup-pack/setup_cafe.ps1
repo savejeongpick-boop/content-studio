@@ -77,11 +77,14 @@ function Download-PackFile {
 
 Write-Host "[2/8] Downloading pack (script + data + tools + README)..." -ForegroundColor Cyan
 Download-PackFile -RelPath "cafe_setup.mjs" -DestPath (Join-Path $baseDir "cafe_setup.mjs")
+Download-PackFile -RelPath "cafe_menu_setup.mjs" -DestPath (Join-Path $baseDir "cafe_menu_setup.mjs")
 Download-PackFile -RelPath "data/moneysidejobnote.json" -DestPath (Join-Path $dataDir "moneysidejobnote.json")
 Download-PackFile -RelPath "data/savejeongins.json" -DestPath (Join-Path $dataDir "savejeongins.json")
 Download-PackFile -RelPath "tools/build_data.mjs" -DestPath (Join-Path $toolsDir "build_data.mjs")
 Download-PackFile -RelPath "tools/mock_browser.mjs" -DestPath (Join-Path $toolsDir "mock_browser.mjs")
 Download-PackFile -RelPath "tools/mock_test.mjs" -DestPath (Join-Path $toolsDir "mock_test.mjs")
+Download-PackFile -RelPath "tools/menu_mock_browser.mjs" -DestPath (Join-Path $toolsDir "menu_mock_browser.mjs")
+Download-PackFile -RelPath "tools/menu_mock_test.mjs" -DestPath (Join-Path $toolsDir "menu_mock_test.mjs")
 Download-PackFile -RelPath "README.md" -DestPath (Join-Path $baseDir "README.md")
 
 # JSON sanity check
@@ -128,16 +131,20 @@ if ($chromeFound) {
 
 Write-Host "[4/8] Checking syntax (node --check)..." -ForegroundColor Cyan
 $mjs = Join-Path $baseDir "cafe_setup.mjs"
+$menuMjs = Join-Path $baseDir "cafe_menu_setup.mjs"
 $prevPref = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
 $chkOut = (& $nodeExe --check $mjs 2>&1 | Out-String)
 $chkCode = $LASTEXITCODE
 $chk2Out = (& $nodeExe --check (Join-Path $toolsDir "build_data.mjs") 2>&1 | Out-String)
 $chk2Code = $LASTEXITCODE
+$chk3Out = (& $nodeExe --check $menuMjs 2>&1 | Out-String)
+$chk3Code = $LASTEXITCODE
 $ErrorActionPreference = $prevPref
-if ($chkCode -ne 0 -or $chk2Code -ne 0) {
+if ($chkCode -ne 0 -or $chk2Code -ne 0 -or $chk3Code -ne 0) {
     Write-Host $chkOut
     Write-Host $chk2Out
+    Write-Host $chk3Out
     throw "node --check failed."
 }
 Write-Host "  node --check OK"
@@ -192,6 +199,11 @@ $ErrorActionPreference = "Continue"
 $selfCode = $LASTEXITCODE
 $ErrorActionPreference = "Stop"
 if ($selfCode -ne 0) { throw ("--selftest failed (exit " + $selfCode + "). Fix the data and re-run.") }
+$ErrorActionPreference = "Continue"
+& $nodeExe $menuMjs --selftest
+$menuSelfCode = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($menuSelfCode -ne 0) { throw ("cafe_menu_setup.mjs --selftest failed (exit " + $menuSelfCode + ").") }
 
 Write-Host "[7/8] Current plan (no browser)..." -ForegroundColor Cyan
 $ErrorActionPreference = "Continue"

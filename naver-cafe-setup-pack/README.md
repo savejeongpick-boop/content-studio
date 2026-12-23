@@ -1,4 +1,4 @@
-# 네이버 카페 2종 개설 보조 + 초기 글 5편 등록 스크립트 팩
+# 네이버 카페 2종 개설 보조 + 초기 글 5편 등록 + 게시판(관리>메뉴) 자동 생성 스크립트 팩
 
 원영님 PC에서 **한 번에** 아래 두 카페의 개설 확인/입력 보조와 초기 글 5편(공지 1 + 가입인사 안내 1 + 씨앗 글 3) 등록을 처리합니다.
 
@@ -32,19 +32,57 @@
 
 ---
 
+## 1-B. 게시판(관리 > 메뉴) 자동 생성 — `cafe_menu_setup.mjs`
+
+`moneysidejobnote`(8개) · `savejeongins`(7개) 카페의 **Cafe studio > 게시판·글 > 게시판 관리** 메뉴를 자동 생성합니다. 게시판 이름은 `naver-cafe-daily-pack/cafe_daily_publish.mjs` 의 `boards[]` 와 글자 하나까지 같습니다.
+
+**① 두 카페 순차 실행 (권장)**
+```powershell
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack/cafe_menu_setup.mjs" -OutFile "$env:TEMP\cafe_menu_setup.mjs"; node "$env:TEMP\cafe_menu_setup.mjs" --cafe all
+```
+
+**② myungli 카페만**
+```powershell
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack/cafe_menu_setup.mjs" -OutFile "$env:TEMP\cafe_menu_setup.mjs"; node "$env:TEMP\cafe_menu_setup.mjs" --cafe myungli
+```
+
+**③ savejeong 카페만**
+```powershell
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack/cafe_menu_setup.mjs" -OutFile "$env:TEMP\cafe_menu_setup.mjs"; node "$env:TEMP\cafe_menu_setup.mjs" --cafe savejeong
+```
+
+**④ 먼저 미리보기만 (`--dry-run`: 관리 페이지 진입·현재 메뉴 읽기만, 추가/저장 안 함)**
+```powershell
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack/cafe_menu_setup.mjs" -OutFile "$env:TEMP\cafe_menu_setup.mjs"; node "$env:TEMP\cafe_menu_setup.mjs" --cafe all --dry-run
+```
+
+- 기존 프로필(`C:\myungli-profile` / `C:\savejeong-profile`)의 네이버 로그인 세션을 그대로 재사용합니다(아이디·비밀번호 입력·재로그인 없음).
+- `C:\naver-cafe-setup\state.json` 의 `cafes[<slug>].cafeId` 를 자동으로 읽고, 없으면 카페 공개 페이지에서 조회해 저장합니다.
+- 이미 같은 이름의 메뉴가 있으면 **SKIP**(재실행해도 중복 0). 실제 관리 화면은 `https://studio.cafe.naver.com/@<cafeId>/article/board` 입니다(구경로 `ManageMenu.nhn`, `ca-fe/.../manage...`, 카페 메인 `카페관리` 버튼 폴백도 순서대로 시도).
+- 메뉴마다: `메뉴 추가: 통합 게시판` 클릭 → `메뉴명` 입력 → `글쓰기`/`댓글쓰기`/`읽기` 선택 → `저장하기` → `성공적으로 반영되었습니다.` 확인 → 메뉴 목록에서 이름 재확인.
+- 권한: `공지사항·이용규칙/광고·영업 금지 규칙` = 읽기 전체 / 쓰기 매니저·스탭, `가입인사`·`출석체크` = 읽기·쓰기 전체(최저 등급), `무료 자료·템플릿` = 읽기 일반회원 이상 / 쓰기 매니저·스탭, 나머지 = 읽기·쓰기 일반회원 이상. 댓글쓰기 칸이 보이면 `읽기` 등급과 같게 맞춥니다(앱의 `읽기 ≤ 댓글쓰기 ≤ 글쓰기` 검증 규칙).
+- **등급(멤버등급)을 아직 켜지 않은 카페**에서는 글쓰기/읽기 선택칸이 안 보일 수 있습니다. 이때는 메뉴만 만들고 **권한 미확인(exit 8)** 으로 경고를 출력합니다 — 게시판 관리에서 권한을 직접 설정하거나 등급 사용 설정 후 다시 확인해 주세요.
+- 실패(추가 버튼/메뉴명 입력칸/저장 버튼을 못 찾음, 저장 오류 등) 시 가짜 성공 없이 `logs\diag_menu_<slug>_<ts>.json` + `logs\err_menu_<slug>_<ts>.png` 를 남기고 **exit 7**. 저장 성공 신호는 났지만 목록에서 메뉴가 확인되지 않으면 **exit 8**.
+- 지원 플래그: `--cafe all|myungli|savejeong`, `--selftest`, `--dry-run`, `--help`.
+
+---
+
 ## 2. 스크립트 팩 구성
 
 ```
 naver-cafe-setup-pack/
 ├─ setup_cafe.ps1        ← 원클릭 설치/실행기 (pure ASCII, PowerShell 5.1)
 ├─ cafe_setup.mjs        ← 본체: 개설 확인→입력 보조→초기 글 5편 등록 (멱등성/진단 포함)
+├─ cafe_menu_setup.mjs   ← 게시판(관리>메뉴) 자동 생성: 8개/7개, 멱등성·권한·진단 포함
 ├─ data/
 │  ├─ moneysidejobnote.json    ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 8 + 검색어 10)
 │  └─ savejeongins.json        ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 7 + 검색어 10)
 ├─ tools/
 │  ├─ build_data.mjs     ← .md → JSON 변환기 (재현용)
 │  ├─ mock_browser.mjs   ← Playwright mock (브라우저 없이 흐름 검증)
-│  └─ mock_test.mjs      ← mock 시나리오 테스트 A~R
+│  ├─ mock_test.mjs      ← cafe_setup.mjs mock 시나리오 테스트 A~S
+│  ├─ menu_mock_browser.mjs ← Playwright mock (Cafe studio 게시판 관리 화면 모의)
+│  └─ menu_mock_test.mjs ← cafe_menu_setup.mjs mock 테스트 A~V
 └─ README.md
 ```
 
@@ -154,7 +192,7 @@ naver-cafe-setup-pack/
 ## 5. 자동으로 안 되는 것 — 원영님이 직접 해 주세요
 
 1. **실명확인(본인인증)·약관 동의·캡차·최종 [만들기] 클릭** — 창에서 직접. 스크립트는 입력값을 미리 채우고 최대 300초(5분) 대기하며 완료를 감지합니다.
-2. **게시판 만들기(8개/7개, 출석체크 포함)** — 개설 직후에는 기본 게시판만 자동 생성됩니다. 런칭팩의 게시판 이름·설명대로 카페 관리에서 만든 뒤, 기본 게시판에 임시 등록된 글(`BOARD_FALLBACK`)이 있으면 해당 게시판으로 옮겨 주세요.
+2. **게시판 만들기(8개/7개, 출석체크 포함)** — `cafe_menu_setup.mjs --cafe all` 로 자동 생성할 수 있습니다. 자동 생성 후에도 **읽기/쓰기 권한**이 화면에 `exit 8` 경고로 남으면 `게시판 관리`에서 직접 맞춰 주세요(등급 미사용 카페는 등급 설정이 먼저 필요할 수 있음). 기본 게시판(`자유게시판`)에 임시 등록된 글(`BOARD_FALLBACK`)이 있으면 해당 게시판으로 옮겨 주세요.
 3. **공지·가입인사 글 상단 고정** — 글 등록은 자동이지만 ‘상단 고정’은 카페 관리에서 직접 해 주세요.
 4. **카페 소개·검색어·읽기 권한·등업 기준 설정** — 개설 화면에 없는 항목이라 카페 관리에서 JSON 값 그대로 입력해 주세요. 특히 게시판 읽기 권한(새싹회원: 공지·가입인사·출석체크만 / 일반회원 이상: 정보·씨앗 게시판)과 등업 기준(인사글 1회 + 출석체크 1회)을 맞춰 주세요.
 5. **글 5편을 하루에 몰아 올린 경우** — 런칭팩 권장은 “씨앗 글을 하루 1편씩”이지만, 스크립트는 한 번에 5편을 등록합니다. 필요하면 `data/*.json`의 `posts` 순서를 조정하거나 등록 후 일부를 숨김 처리하세요.
@@ -165,6 +203,21 @@ naver-cafe-setup-pack/
 ## 6. 검증 결과 (이 PC에서 실행한 검증)
 
 - `node --check cafe_setup.mjs` · `tools/build_data.mjs` · `tools/mock_browser.mjs` · `tools/mock_test.mjs` 통과
+- `node --check cafe_menu_setup.mjs` · `tools/menu_mock_browser.mjs` · `tools/menu_mock_test.mjs` 통과
+- `node cafe_menu_setup.mjs --selftest` → `SELFTEST OK: checks=128 menus=15 (8+7) dailyCrossCheck=yes idempotent=OK permissions=OK` (게시판 이름·권한·MS949 40바이트·daily 팩과 100% 교차 확인 포함)
+- `node tools/menu_mock_test.mjs` → `MOCK TEST OK (A~V 전체 통과)`
+  - A. fresh myungli → 8개 생성(이름·순서·권한: 공지 읽기 전체/쓰기 스탭, 무료 자료 읽기 일반회원/쓰기 스탭, 나머지 일반회원) · state・cafeId・프로필 확인
+  - B. 같은 home 재실행 → 전부 SKIP(추가/저장 0) · state의 cafeId 재사용
+  - C. partial(가입인사·출석체크 이미 있음) → 6개만 생성
+  - D. existing → 0개 생성
+  - E. savejeong → 7개 생성
+  - F. `--cafe all` → 두 카페 15개 · 프로필 2개 각각 사용
+  - G. `--dry-run` → 추가/저장 0, 계획만 출력
+  - H~L. 추가 버튼 없음 / 저장 버튼 없음 / 저장 오류 / 추가 후 입력칸 없음 → exit 7 + `diag_menu_*.json`·`err_menu_*.png`; 성공 알림만 뜨고 목록에 없음 → exit 8 + state unverified (가짜 성공 금지)
+  - M~O. 등급 미사용(권한칸 없음) → 메뉴 8개 생성·exit 8 경고 / 읽기칸 없음 → exit 8 / 댓글칸 없음 → write·read만 적용·exit 0
+  - P~R. 새싹멤버·일반멤버·매니저 이름 매핑 / 모바일 `메뉴 추가` 대화상자 경로 / 카페 메인 `카페관리` 폴백 경로
+  - S~U. 로그인 세션 없음 → exit 2(로그인 페이지 이동 0) / 관리 페이지 로그인 리다이렉트 → exit 2 / 관리 API 500 → DOM 목록 대체 + 재실행 SKIP
+  - V. `--selftest` 통과
 - `node cafe_setup.mjs --selftest` → `SELFTEST OK: cafes=2 posts=10 (5+5) banned(savejeong seed+welcome)=0 sourceBlocks=2~3lines` (slug 정규식·20바이트, 실제 테마 이름, 공개(바로 가입), joinPolicy/levelUpRule/readPermission, 옛 문구 잔존, euc-kr not-found 판정, legacy state 마이그레이션까지 검사)
 - `node tools/mock_test.mjs` → `MOCK TEST OK (A~R 전체 통과)`
   - A. existing → 5편 등록 → 재실행 시 전부 skip
@@ -199,3 +252,5 @@ naver-cafe-setup-pack/
 - 확인된 것 / 남은 것: 실제 로그인 글쓰기 화면의 제목(`textarea[placeholder="제목을 입력해주세요"]`)·본문 영역(`내용을 입력해주세요` / `본문 컴포넌트 빈 줄` — SmartEditor ONE)·iframe 포커스·-9999 함정·게시판 버튼(`자유게시판선택됨`)·페이지 전체 테스트 450자·실패 지점은 `diag_*.json` 으로 확인했습니다. 다만 본문 입력 성공·등록 클릭·등록 후 URL·게시판 드롭다운 목록 DOM 은 아직 실제 네이버에서 미검증입니다(PC 전용 원칙). 다음 실행이 실패하면 `logs\diag_*.json` 의 `editableInfo` 로 바로 보정합니다.
 
 > 실제 네이버 대상 실행은 이 환경에서 하지 않았습니다(PC 전용 원칙). 실제 첫 실행은 열린 창에서 실명확인/만들기 버튼을 직접 눌러 주세요.
+>
+> `cafe_menu_setup.mjs` 의 게시판 관리 화면 구조는 2026-12-23 **Cafe studio 프런트 번들**(`board.BeLMQUIC.js` 등)에서 확인한 실제 라우트·문구·aria-label·권한 검증 규칙을 기준으로 작성했습니다. 다만 **실제 네이버 로그인 세션으로 실화면 DOM을 조작한 검증은 아직 하지 않았습니다** — 첫 실행이 실패하면 `logs\diag_menu_<slug>_<ts>.json` 의 `clickables`·`inputs`·`comboboxes`·`dialogs` 로 1회 보정합니다.
