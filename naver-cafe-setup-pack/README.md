@@ -4,8 +4,8 @@
 
 | 카페 | 주소 | 사용 프로필 | 정본 데이터 |
 |---|---|---|---|
-| 돈이 되는 부업·재테크 노트 | https://cafe.naver.com/moneysidejob_note | `C:\myungli-profile` | `data/moneysidejob_note.json` |
-| 알면 아끼는 보험·청구 노트 | https://cafe.naver.com/savejeong_ins | `C:\savejeong-profile` | `data/savejeong_ins.json` |
+| 돈이 되는 부업·재테크 노트 | https://cafe.naver.com/moneysidejobnote | `C:\myungli-profile` | `data/moneysidejobnote.json` |
+| 알면 아끼는 보험·청구 노트 | https://cafe.naver.com/savejeongins | `C:\savejeong-profile` | `data/savejeongins.json` |
 
 두 프로필은 기존에 로그인해 둔 세션을 그대로 재사용합니다(스크립트가 아이디·비밀번호를 입력하지 않음).
 
@@ -13,12 +13,12 @@
 
 ## 1. 원영님 PC 실행 명령어 (PowerShell 1줄)
 
-**① myungli 카페 (moneysidejob_note)**
+**① myungli 카페 (moneysidejobnote)**
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack/setup_cafe.ps1" -OutFile "$env:TEMP\setup_cafe.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\setup_cafe.ps1" -Cafe myungli
 ```
 
-**② savejeong 카페 (savejeong_ins)**
+**② savejeong 카페 (savejeongins)**
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-setup-pack/setup_cafe.ps1" -OutFile "$env:TEMP\setup_cafe.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\setup_cafe.ps1" -Cafe savejeong
 ```
@@ -39,8 +39,8 @@ naver-cafe-setup-pack/
 ├─ setup_cafe.ps1        ← 원클릭 설치/실행기 (pure ASCII, PowerShell 5.1)
 ├─ cafe_setup.mjs        ← 본체: 개설 확인→입력 보조→초기 글 5편 등록 (멱등성/진단 포함)
 ├─ data/
-│  ├─ moneysidejob_note.json   ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 7 + 검색어 10)
-│  └─ savejeong_ins.json       ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 6 + 검색어 10)
+│  ├─ moneysidejobnote.json    ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 8 + 검색어 10)
+│  └─ savejeongins.json        ← 런칭팩 .md 에서 파싱한 정본 (글 5편 + 게시판 7 + 검색어 10)
 ├─ tools/
 │  ├─ build_data.mjs     ← .md → JSON 변환기 (재현용)
 │  ├─ mock_browser.mjs   ← Playwright mock (브라우저 없이 흐름 검증)
@@ -59,8 +59,14 @@ naver-cafe-setup-pack/
 1. `https://cafe.naver.com/{slug}` 접속 → HTTP 404/“존재하지 않는 카페” 문구면 **미개설**, `cafeId`·f-e/cafes 경로가 보이면 **이미 개설**로 판정하고 개설을 건너뜁니다.
 2. 미개설이면 `https://cafe.naver.com/ca-fe/home/create`(네이버 PC 카페 만들기 실제 라우트 — 2026-12-23 JS 번들로 확인)로 이동해 **가능한 범위에서 자동 입력**:
    - 카페 이름(정본 값) · 카페 주소(slug) — 입력 후 “사용 가능한 이름/주소입니다.” 확인
-   - 카페 주제(대분류 → 소분류) — 경제·금융 → 재테크 / 생활·건강 → 금융·보험
-   - 카페 공개 설정 — **공개(가입 승인)** (실제 옵션 라벨은 ‘공개 카페(가입 승인)’라 키워드로 매칭)
+   - **카페 주소 규칙(2026-12-23 확인)**: 영문 소문자와 숫자만 — 밑줄(`_`)·대문자·하이픈 불가(`카페 주소는 영문 소문자와 숫자만 사용 가능합니다.`). 최대 20바이트(`maxByteCafeUrl = 20`, `글자수가 초과되었습니다.`).
+     - `--selftest` 가 `/^[a-z0-9]{2,30}$/` + 20바이트 이하를 검사하고, 폼을 채우기 전에도 한 번 더 막습니다.
+     - 정본 주소: `moneysidejobnote`(16자) / `savejeongins`(12자). 옛 `moneysidejob_note`·`savejeong_ins` 는 `--cafe` 별칭으로만 호환(주소로는 사용 안 함).
+   - 카페 주제(대분류 → 소분류) — **경제/금융 → 재테크**(myungli) / **경제/금융 → 보험**(savejeong). 2026-12-23 실제 네이버 테마 API(`v2/themecafes` → `v1/directories/{id}/sub-directories`)에 있는 정확한 이름입니다.
+     - 대분류를 고르면 소분류 목록을 비동기로 불러오고, 그동안 소분류 콤보박스는 `disabled`·옵션 0개입니다 → 활성화되고 옵션이 붙을 때까지 기다렸다가(최대 15초, 재시도) 고릅니다.
+     - (기존 `생활·건강 > 금융·보험` 은 실제 테마에 없는 이름이라 소분류가 `미입력`이 되었습니다. `생활` 하위는 맛집·요리·인테리어 등뿐이고 `보험`은 `경제/금융` 하위에 있습니다.)
+   - 카페 공개 설정 — **공개(바로 가입)** = 자동승인 (실제 옵션 라벨은 ‘공개 카페(바로 가입)’ / 설명 ‘누구나 바로 가입할 수 있습니다.’, 기본값 `IMMEDIATELY_JOIN`)
+     - 이미 ‘공개(바로 가입)’면 클릭 없이 already 로 끝나고, ‘공개(가입 승인)’ 등 다른 값이면 `바로 가입` 키워드로 바꿉니다.
    - 카페 타입 — 기본값 **일반 카페** 유지
    - 후보 주소(`/ca-fe/home/create` → `/ca-fe/create` → `section.cafe.naver.com/ca-fe/home/create`)를 차례로 시도하고, `#app`이 빈 화면(SPA 라우트 미매칭)이면 30초를 기다리지 않고 다음 후보로 넘어갑니다.
 3. 아래는 스크립트가 하지 않고 **눈에 보이는 Chrome 창에서 원영님이 직접** 합니다(최대 180초 대기하며 개설 완료를 자동 감지):
@@ -74,15 +80,21 @@ naver-cafe-setup-pack/
 
 > 참고: 네이버 카페 만들기 화면에는 ‘한 줄 소개·상세 소개·검색어·가입 질문’ 입력란이 없습니다(개설 후 카페 관리에서 설정). 이 값들은 JSON에 정리해 두었고, 마지막에 수동 설정 안내로 출력됩니다.
 
+> 2026-12-23 추가 수정: ① 카페 주소 밑줄(`_`) 제거 → `moneysidejobnote`·`savejeongins`(영문 소문자·숫자만, 20바이트 이하 검사) ② `savejeong` 소분류 미입력 원인 = 없는 테마(생활/건강) → `경제/금융 > 보험` 으로 수정 ③ 가입 설정 `공개(가입 승인)` → `공개(바로 가입)` 자동승인 ④ 가입·등업 기준 확정(아래 3-5) ⑤ 개설 완료 HTTP 확인이 euc-kr not-found 페이지를 UTF-8로 읽어 ‘개설됨’으로 오판하던 버그 수정 ⑥ 게시 결과 확인이 클릭 뒤의 새 alert 를 보지 못하던 버그 수정.
+
 ### 3-2. 단계 2 — 초기 글 5편 자동 등록
 
 - 글 순서: `notice`(공지) → `welcome`(가입인사 안내) → `seed1` → `seed2` → `seed3`
 - 게시판은 카페 홈의 메뉴 링크(`/menus/{id}`, `menuid=`)에서 이름을 매칭해 해당 메뉴의 글쓰기 화면(`/ca-fe/cafes/{cafeId}/menus/{menuId}/articles/write`)으로 이동합니다.
+- **읽기 권한**: 새싹회원은 공지사항·가입인사·출석체크만, 일반회원(등업) 이상만 정보·씨앗 게시판을 읽고 씁니다(카페 관리 > 게시판 설정에서 읽기 권한 지정).
 - **게시판이 아직 없으면**(기본 게시판만 있으면) `BOARD_FALLBACK` 로그를 남기고 사용 가능한 게시판(자유게시판 등)에 안전하게 올립니다 (`keepDefaultBoardIfMissing`). 이 경우 `state.json`의 `boardFallback=true`와 마지막 수동 안내에 표시됩니다.
 - 입력: 제목(`textarea[placeholder*="제목"]`) → 본문(SmartEditor ONE `contenteditable`, 모든 프레임 탐색) → 클립보드 붙여넣기 → `insertText` → 줄 단위 타이핑 순 폴백, 길이/앞부분 검증 후 `등록` 클릭.
 - **멱등성**(`state.json`):
   - 게시 전 `attempting` 기록 → 실패 시 `failed`(재실행 시 재시도) → 성공 시 `posted`(+글 주소) → 이후 재실행은 `SKIP`.
-  - 결과를 확인하지 못하면 `unverified`로 저장해 자동 재시도를 막습니다(중복 방지). 카페에서 확인 후 정말 안 올라갔을 때만 `--retry-unverified`.
+  - **등록 버튼을 누르기 직전** `publishing` 을 저장합니다(클릭 직후 결과 기록 전에 프로세스가 끊겨도 재실행이 중복 게시하지 않도록).
+  - 결과를 확인하지 못하면 `unverified`로 저장해 자동 재시도를 막습니다(`publishing`·`unverified` 모두 자동 `SKIP`). 카페에서 확인 후 정말 안 올라갔을 때만 `--retry-unverified`.
+  - 동시 실행 방지: 실행 중 `C:\naver-cafe-setup\run.lock` 을 만들고 끝나면 지웁니다. 다른 실행이 남아 있으면 `exit 4`(15분 지난 잠금은 무시).
+  - 예전 슬러그(`moneysidejob_note`·`savejeong_ins`) 키로 저장된 `state.json` 은 새 슬러그로 자동 이전(양쪽 키가 있으면 새 키 우선 + 옛 키에만 있는 글 상태 합침).
 - **즉시 멈춤 + 진단**: 캡차 감지 → exit 6, 에디터/등록버튼/제목·본문 입력 실패 → exit 7, 결과 미확인 → exit 8. 이때 `logs\err_*.png`(스크린샷)와 `logs\diag_*.json`(URL·버튼·입력칸·본문 샘플)을 남깁니다.
 - **프로필 충돌 가드**: `C:\myungli-profile` / `C:\savejeong-profile`을 쥐고 있는 Chrome 프로세스가 있으면 시작 전에 `PROFILE_BUSY`(exit 4)로 멈춥니다.
 
@@ -90,7 +102,7 @@ naver-cafe-setup-pack/
 
 | 명령 | 설명 |
 |---|---|
-| `--cafe myungli` / `savejeong` / `all` | 처리할 카페 (별칭 `moneysidejob_note`, `savejeong_ins` 가능) |
+| `--cafe myungli` / `savejeong` / `all` | 처리할 카페 (별칭 `moneysidejobnote`, `savejeongins` — 옛 `moneysidejob_note`·`savejeong_ins` 도 호환) |
 | `--seed-only` | 개설은 건너뛰고 글만 등록 (카페가 없으면 오류) |
 | `--selftest` | JSON 구조·본문 글자수·`✔` 0건·금지어·출처 2~3줄·멱등성 로직 검사 (브라우저 안 띄움) |
 | `--plan` | 현재 `state.json` 기준 상태와 다음 할 일 출력 |
@@ -100,14 +112,25 @@ naver-cafe-setup-pack/
 
 `0` OK · `1` 일반 오류 · `2` 로그인 필요 · `4` 브라우저 실패/PROFILE_BUSY · `5` 개설 미확인(시간 초과) · `6` 캡차/수동 확인 · `7` 에디터/UI 셀렉터 실패 · `8` 게시 결과 미확인
 
+### 3-5. 가입·등업 운영 기준 (2026-12-23 원영님 확정)
+
+| 항목 | 기준 |
+|---|---|
+| 가입 설정 | **자동승인 = 공개 카페(바로 가입)** — 별도 승인·가입 질문 없음. 가입 즉시 ‘새싹회원’ |
+| 읽기 권한 | **등업(일반회원) 이상**만 정보·씨앗 게시판 열람 가능. 새싹회원은 공지사항·가입인사·출석체크 게시판만 이용 |
+| 등업 기준 | **가입인사(인사글) 1회 작성 + 출석체크 1회** (두 가지 모두) → 일반회원 |
+| 게시판 | myungli 8개(출석체크 포함) / savejeong 7개(출석체크 포함). 공지·가입인사·출석체크는 전체(새싹 포함), 나머지 정보·씨앗 게시판은 일반회원 이상 |
+
+- `data/*.json` 의 `joinPolicy` · `levelUpRule` · `readPermission` · `boards[].permission` · 공지·가입인사 안내 글 본문에 같은 기준이 들어 있습니다. `--selftest` 가 옛 문구(`24시간`·`세 줄`·`3줄`·`가입 승인`) 잔존을 차단합니다.
+
 ---
 
 ## 4. 콘텐츠 안전 기준 (정본 그대로)
 
-- `savejeong_ins` 글은 **금소법 제22조 안전 원칙**에 따라 씨앗 글 3편·가입인사 안내에 **특정 보험회사명·상품명·전화번호·카톡·상담·견적·연락처 등 0건**입니다. (공지사항은 금지 규칙을 설명하는 운영 규칙 글이라 ‘상담·연락처’ 같은 단어가 규칙 문맥에서만 나오며, 회사명·전화번호는 0건입니다.)
+- `savejeongins` 글은 **금소법 제22조 안전 원칙**에 따라 씨앗 글 3편·가입인사 안내에 **특정 보험회사명·상품명·전화번호·카톡·상담·견적·연락처 등 0건**입니다. (공지사항은 금지 규칙을 설명하는 운영 규칙 글이라 ‘상담·연락처’ 같은 단어가 규칙 문맥에서만 나오며, 회사명·전화번호는 0건입니다.)
 - 출처 블록은 원영님 피드백대로 **`이 글의 기준과 출처 (YYYY.MM.DD 기준)` + 핵심 기관·법령 2줄(총 3줄)** 로 단순화했습니다. 긴 URL 나열·장문 설명 없음.
 - `✔` 나열 0건, 모든 씨앗 글에 `이 글의 기준과 출처` 포함.
-- `moneysidejob_note` 씨앗2는 맨 위에 “이 글에는 직접 제작·판매 중인 엑셀 템플릿 안내가 포함되어 있습니다.” 한 줄이 들어갑니다.
+- `moneysidejobnote` 씨앗2는 맨 위에 “이 글에는 직접 제작·판매 중인 엑셀 템플릿 안내가 포함되어 있습니다.” 한 줄이 들어갑니다.
 - 공정위 대가성 표기 원칙·금소법 안전 원칙 문구는 그대로 유지했습니다.
 
 ### 단순화된 출처 블록 (6편)
@@ -124,9 +147,9 @@ naver-cafe-setup-pack/
 ## 5. 자동으로 안 되는 것 — 원영님이 직접 해 주세요
 
 1. **실명확인(본인인증)·약관 동의·캡차·최종 [만들기] 클릭** — 창에서 직접. 스크립트는 입력값을 미리 채우고 최대 180초 대기하며 완료를 감지합니다.
-2. **게시판 만들기(7개/6개)** — 개설 직후에는 기본 게시판만 자동 생성됩니다. 런칭팩의 게시판 이름·설명대로 카페 관리에서 만든 뒤, 기본 게시판에 임시 등록된 글(`BOARD_FALLBACK`)이 있으면 해당 게시판으로 옮겨 주세요.
+2. **게시판 만들기(8개/7개, 출석체크 포함)** — 개설 직후에는 기본 게시판만 자동 생성됩니다. 런칭팩의 게시판 이름·설명대로 카페 관리에서 만든 뒤, 기본 게시판에 임시 등록된 글(`BOARD_FALLBACK`)이 있으면 해당 게시판으로 옮겨 주세요.
 3. **공지·가입인사 글 상단 고정** — 글 등록은 자동이지만 ‘상단 고정’은 카페 관리에서 직접 해 주세요.
-4. **카페 소개·검색어·가입 질문·등업 기준 설정** — 개설 화면에 없는 항목이라 카페 관리에서 JSON 값 그대로 입력해 주세요.
+4. **카페 소개·검색어·읽기 권한·등업 기준 설정** — 개설 화면에 없는 항목이라 카페 관리에서 JSON 값 그대로 입력해 주세요. 특히 게시판 읽기 권한(새싹회원: 공지·가입인사·출석체크만 / 일반회원 이상: 정보·씨앗 게시판)과 등업 기준(인사글 1회 + 출석체크 1회)을 맞춰 주세요.
 5. **글 5편을 하루에 몰아 올린 경우** — 런칭팩 권장은 “씨앗 글을 하루 1편씩”이지만, 스크립트는 한 번에 5편을 등록합니다. 필요하면 `data/*.json`의 `posts` 순서를 조정하거나 등록 후 일부를 숨김 처리하세요.
 6. **네이버 UI가 바뀐 경우** — 셀렉터가 안 맞으면 즉시 멈추고 `logs\diag_*.json`을 남깁니다. 그 파일을 바탕으로 셀렉터를 보정해야 합니다.
 
@@ -135,8 +158,8 @@ naver-cafe-setup-pack/
 ## 6. 검증 결과 (이 PC에서 실행한 검증)
 
 - `node --check cafe_setup.mjs` · `tools/build_data.mjs` · `tools/mock_browser.mjs` · `tools/mock_test.mjs` 통과
-- `node cafe_setup.mjs --selftest` → `SELFTEST OK: cafes=2 posts=10 (5+5) banned(savejeong seed+welcome)=0 sourceBlocks=2~3lines`
-- `node tools/mock_test.mjs` → `MOCK TEST OK (A~H 전체 통과)`
+- `node cafe_setup.mjs --selftest` → `SELFTEST OK: cafes=2 posts=10 (5+5) banned(savejeong seed+welcome)=0 sourceBlocks=2~3lines` (slug 정규식·20바이트, 실제 테마 이름, 공개(바로 가입), joinPolicy/levelUpRule/readPermission, 옛 문구 잔존, euc-kr not-found 판정, legacy state 마이그레이션까지 검사)
+- `node tools/mock_test.mjs` → `MOCK TEST OK (A~K 전체 통과)`
   - A. existing → 5편 등록 → 재실행 시 전부 skip
   - B. not exists → 개설 폼 자동 입력(이름/주소/대분류/소분류/공개설정) → 개설 감지 → 5편 등록 → 재실행 skip (`/ca-fe/home/create` 이동 확인)
   - C. `--seed-only` + 미개설 → 개설·게시 없이 exit 1
@@ -144,6 +167,16 @@ naver-cafe-setup-pack/
   - E. savejeong existing → 5편 등록
   - G. 기본 게시판만 있을 때 `BOARD_FALLBACK`으로 등록 + 수동 안내 출력
   - H. 폼 미발견(manualform) → exit 7이 아니라 수동 개설 안내 배너 → 개설 감지 → 5편 등록
+  - I. savejeong notexists → 경제/금융 > 보험 소분류·자동승인·slug `savejeongins` → 5편 등록
+  - J. 가입 설정이 ‘공개(가입 승인)’로 돼 있으면 → ‘공개 카페(바로 가입)’ 옵션을 클릭해 변경
+  - K. 소분류 로딩 지연(disabled 3회) → 기다렸다가 ‘재테크’ 선택
   - F. `--selftest` / `--plan` 정상
+
+### 6-1. AI 교차검토 반영 (2026-12-23 — 4AI 실제 호출)
+
+제미나이(무료 API `gemini-3.5-flash-lite`) · 지피티 웹 · 클로드 웹 · 퍼플렉시티 웹 4곳을 실제로 호출해 받은 검토 의견만 반영했습니다(원문: `downloads/naver-cafes-20261223/ai-cross-review-20261223.md`).
+
+- 반영: ① `probeCafeViaHttp` euc-kr·utf-8 두 디코딩 모두에서 not-found 확인 + **cafeId 필수**(200+글자수만으로 성공 판정하지 않음) + fetch 6초 제한 ② 개설 화면 재이동 직전 HTTP 재확인 ③ manualMode 재입력은 빈 칸만(`keepExisting`) ④ 제목 영역 `contenteditable` 은 본문 후보에서 제외 ⑤ 본문 검증 강화(전체 일치 또는 97~103%+앞 24자+뒤 16자), 폴백마다 매번 비우기 ⑥ 등록 직전 `publishing` 저장 → 재실행 자동 스킵 ⑦ `run.lock` 동시 실행 방지 ⑧ 금지어 NFC 정규화·공백 제거 검사 + 회사명 추가(신한·농협·롯데·라이나·AIA 등) ⑨ 임시저장 불러오기 dialog 는 취소.
+- 확인불가로 남긴 것: 실제 로그인 SmartEditor ONE DOM(제목·본문 셀렉터, 등록 버튼, 등록 후 URL) — 네이버 로그인 금지로 미검증. 첫 실행이 실패하면 `logs\diag_*.json` 으로 셀렉터를 보정합니다.
 
 > 실제 네이버 대상 실행은 이 환경에서 하지 않았습니다(PC 전용 원칙). 실제 첫 실행은 열린 창에서 실명확인/만들기 버튼을 직접 눌러 주세요.

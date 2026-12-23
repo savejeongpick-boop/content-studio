@@ -16,7 +16,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PACK_ROOT = path.resolve(__dirname, "..");
 
 const SCENARIO = process.env.CAFE_SETUP_MOCK_SCENARIO || "existing";
-const SLUG = process.env.CAFE_SETUP_MOCK_SLUG || "moneysidejob_note";
+const SLUG = process.env.CAFE_SETUP_MOCK_SLUG || "moneysidejobnote";
 const LOG_PATH = process.env.CAFE_SETUP_MOCK_LOG || "";
 const DATA_PATH = process.env.CAFE_SETUP_MOCK_DATA || path.join(PACK_ROOT, "data", SLUG + ".json");
 
@@ -48,7 +48,8 @@ const sim = {
   creationPolls: 0,
   parentTheme: "",
   childTheme: "",
-  openTypeText: "공개(바로 가입)",
+  openTypeText: process.env.CAFE_SETUP_MOCK_OPENTYPE_INITIAL || "공개(바로 가입)",
+  childThemesPending: 0,
   openSelect: null, // parent | child | openType
   prefillDone: false,
   titleValue: "",
@@ -87,10 +88,14 @@ function menuElements() {
 
 function optionElements() {
   let texts = [];
-  if (sim.openSelect === "parent") texts = ["경제·금융", "생활·건강", "취미·여가", "교육·학문"];
+  // 2026-12-23 실제 네이버 테마 API 이름 그대로: 경제/금융 → [증권, 보험, 재테크, 부동산, ...]
+  if (sim.openSelect === "parent") texts = ["경제/금융", "생활", "건강/다이어트", "취미"];
   else if (sim.openSelect === "child") {
-    if (sim.parentTheme === "경제·금융") texts = ["재테크", "부동산", "주식"];
-    else if (sim.parentTheme === "생활·건강") texts = ["금융·보험", "건강", "취미"];
+    // 소분류는 대분류를 고른 뒤 API 로딩이 끝나야 붙는다(그동안 disabled) → CAFE_SETUP_MOCK_CHILD_DELAY 폴링 수만큼 지연
+    if (sim.childThemesPending > 0) texts = [];
+    else if (sim.parentTheme === "경제/금융") texts = ["증권", "보험", "재테크", "부동산"];
+    else if (sim.parentTheme === "생활") texts = ["맛집", "요리", "인테리어", "생활정보"];
+    else if (sim.parentTheme === "건강/다이어트") texts = ["운동", "다이어트", "질병/증상"];
     else texts = ["기타"];
   } else if (sim.openSelect === "openType") {
     // 실제 사이트 DOM: li[role=option] 안에 .option_text(라벨) + .option_description 이 들어 있어 innerText 가 길다.
@@ -258,7 +263,17 @@ class MockLocator {
   }
   async getAttribute(name) {
     if (!this._els.length) return null;
-    const v = attrOf(this._els[0], name);
+    const e = this._els[0];
+    // 소분류 콤보박스는 대분류 선택 직후 API 로딩이 끝날 때까지 disabled 상태 (폴링할 때마다 하나씩 줄어든다)
+    if (name === "disabled" && e.trigger === "child") {
+      if (sim.childThemesPending > 0) {
+        sim.childThemesPending--;
+        emit({ type: "child-disabled-poll", remaining: sim.childThemesPending });
+        return "";
+      }
+      return null;
+    }
+    const v = attrOf(e, name);
     return v === "" ? null : v;
   }
   async isChecked() {
@@ -293,8 +308,11 @@ class MockLocator {
       sim.openSelect = "openType";
       emit({ type: "click", target: "opentype-trigger" });
     } else if (e.attrs.role === "option") {
-      if (sim.openSelect === "parent") sim.parentTheme = e.optionText;
-      else if (sim.openSelect === "child") sim.childTheme = e.optionText;
+      if (sim.openSelect === "parent") {
+        sim.parentTheme = e.optionText;
+        sim.childTheme = "";
+        sim.childThemesPending = Number(process.env.CAFE_SETUP_MOCK_CHILD_DELAY || 0);
+      } else if (sim.openSelect === "child") sim.childTheme = e.optionText;
       else if (sim.openSelect === "openType") sim.openTypeText = e.optionText;
       emit({ type: "option", select: sim.openSelect, value: e.optionText });
       sim.openSelect = null;

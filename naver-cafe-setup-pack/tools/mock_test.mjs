@@ -7,6 +7,9 @@
 //   D. captcha   : 글쓰기 화면 캡차 → exit 6 + state failed(CAPTCHA) + 진단 파일
 //   E. savejeong : 두 번째 카페(existing) 흐름 확인
 //   H. manualform : 카페 만들기 폼 미발견 → exit 7 대신 수동 개설 안내 → 개설 감지 → 5편 등록
+//   I. savejeong notexists : 경제/금융 > 보험 소분류 · 자동승인 · slug savejeongins
+//   J. opentype-wrong : '공개(가입 승인)' 로 돼 있으면 '공개 카페(바로 가입)' 를 클릭해 바꾼다
+//   K. child-delay : 소분류 목록 로딩 지연(disabled) → 기다렸다가 소분류 선택
 //
 // 사용: node tools/mock_test.mjs
 
@@ -39,15 +42,16 @@ function freshHome(name) {
   return dir;
 }
 
-function runCase(name, { scenario, slug, dataFile, args, home }) {
+function runCase(name, { scenario, slug, dataFile, args, home, extraEnv }) {
   const logPath = path.join(home, "mock_events_" + name + ".jsonl");
   const env = {
     ...process.env,
+    ...(extraEnv || {}),
     CAFE_SETUP_HOME: home,
     CAFE_SETUP_MOCK_BROWSER: MOCK,
     CAFE_SETUP_MOCK_SCENARIO: scenario,
-    CAFE_SETUP_MOCK_SLUG: slug || "moneysidejob_note",
-    CAFE_SETUP_MOCK_DATA: path.join(PACK_ROOT, "data", dataFile || (slug === "savejeong_ins" ? "savejeong_ins.json" : "moneysidejob_note.json")),
+    CAFE_SETUP_MOCK_SLUG: slug || "moneysidejobnote",
+    CAFE_SETUP_MOCK_DATA: path.join(PACK_ROOT, "data", dataFile || (slug === "savejeongins" ? "savejeongins.json" : "moneysidejobnote.json")),
     CAFE_SETUP_MOCK_LOG: logPath,
     CAFE_SETUP_TIMEOUT_SCALE: "0.003",
     CAFE_SETUP_PROFILE_MYUNGLI: path.join(home, "myungli-profile"),
@@ -81,7 +85,7 @@ function dataOf(slug) {
 // ---------------- A. existing → seed → rerun skip
 {
   const home = freshHome("A");
-  const data = dataOf("moneysidejob_note");
+  const data = dataOf("moneysidejobnote");
   const r1 = runCase("A1", { scenario: "existing", args: ["--cafe", "myungli"], home });
   results.push("[A] existing → seed");
   assert(r1.status === 0, `exit 0 (got ${r1.status}) ${r1.status !== 0 ? r1.stderr.slice(-300) : ""}`);
@@ -93,7 +97,7 @@ function dataOf(slug) {
   // mock editor text 는 공백 그대로 보관하므로 원문 길이와 같아야 한다(앞뒤 trim 제외)
   const bodiesMatch = data.posts.every((p, i) => pub1[i] && pub1[i].bodyLen === p.body.length);
   assert(bodiesMatch, "본문 5편 길이가 정본 원문과 일치");
-  const st = r1.state && r1.state.cafes && r1.state.cafes.moneysidejob_note;
+  const st = r1.state && r1.state.cafes && r1.state.cafes.moneysidejobnote;
   assert(st && st.created === true, "state.created=true");
   assert(st && ["notice", "welcome", "seed1", "seed2", "seed3"].every((id) => st.posts[id].status === "posted"), "state 5편 모두 posted");
   assert(pub1.every((e) => /articleId/.test(e.articleId) || e.articleId > 7000), "articleId 기록");
@@ -110,24 +114,32 @@ function dataOf(slug) {
 // ---------------- B. not exists → create prefill → seed
 {
   const home = freshHome("B");
-  const data = dataOf("moneysidejob_note");
+  const data = dataOf("moneysidejobnote");
   const r1 = runCase("B1", { scenario: "notexists", args: ["--cafe", "myungli"], home });
   results.push("[B] not exists → create prefill → seed");
   assert(r1.status === 0, `exit 0 (got ${r1.status}) ${r1.status !== 0 ? r1.stdout.slice(-600) + r1.stderr.slice(-400) : ""}`);
   const fills = r1.events.filter((e) => e.type === "fill");
   assert(r1.events.some((e) => e.type === "goto" && e.url === "https://cafe.naver.com/ca-fe/home/create"), "카페 만들기 실제 라우트 /ca-fe/home/create 로 이동");
   assert(fills.some((f) => f.field === "name" && f.value === data.name), "카페 이름 자동 입력");
-  assert(fills.some((f) => f.field === "url" && f.value === "moneysidejob_note"), "카페 주소(slug) 자동 입력");
+  assert(fills.some((f) => f.field === "url" && f.value === "moneysidejobnote"), "카페 주소(slug) 자동 입력(밑줄 없음)");
+  assert(!fills.some((f) => /_/.test(String(f.value))), "입력값에 밑줄(_) 없음");
   const opts = r1.events.filter((e) => e.type === "option");
-  assert(opts.some((o) => o.select === "parent" && o.value.includes("경제")), "대분류 선택(경제·금융)");
+  assert(opts.some((o) => o.select === "parent" && o.value === "경제/금융"), "대분류 선택(경제/금융 — 실제 네이버 테마 이름)");
   assert(opts.some((o) => o.select === "child" && o.value === "재테크"), "소분류 선택(재테크)");
-  assert(opts.some((o) => o.select === "openType" && o.value.includes("가입 승인")), "공개 설정 '공개(가입 승인)' (실제 li 라벨 '공개 카페(가입 승인)')");
+  const openOpts = opts.filter((o) => o.select === "openType");
+  assert(
+    openOpts.length === 0
+      ? /공개설정=OK\(이미 선택됨\)/.test(r1.stdout) && /공개\(바로 가입\)/.test(r1.stdout)
+      : openOpts.every((o) => /바로 가입/.test(o.value) && !/가입 승인/.test(o.value)),
+    "가입 설정 자동승인(공개(바로 가입)) — 기본값이면 클릭 없이 already, 아니면 '바로 가입' 옵션 선택"
+  );
+  assert(!/가입 승인/.test(r1.stdout), "로그에 '가입 승인' 없음");
   assert(r1.events.some((e) => e.type === "human-create-complete"), "개설 완료 감지 후 자동 진행");
   const pubs = r1.events.filter((e) => e.type === "publish");
   assert(pubs.length === 5, `개설 후 글 5편 등록 (got ${pubs.length})`);
   // menuId 가 정본 게시판 순서와 맞는지(첫 글 공지사항·이용규칙 → 3000)
   assert(pubs[0] && pubs[0].menuId === "3000", "첫 글(공지)이 '공지사항·이용규칙' 메뉴(3000)로 감");
-  const st = r1.state && r1.state.cafes && r1.state.cafes.moneysidejob_note;
+  const st = r1.state && r1.state.cafes && r1.state.cafes.moneysidejobnote;
   assert(st && st.created === true && st.cafeId === "555000111", "state.created / cafeId 기록");
   assert(st && st.posts.notice.boardFallback === false, "게시판 정확 매칭(boardFallback=false)");
 
@@ -152,7 +164,7 @@ function dataOf(slug) {
   const r = runCase("D", { scenario: "captcha", args: ["--cafe", "myungli"], home });
   results.push("[D] captcha → 즉시 중단");
   assert(r.status === 6, `exit 6 (got ${r.status})`);
-  const st = r.state && r.state.cafes && r.state.cafes.moneysidejob_note;
+  const st = r.state && r.state.cafes && r.state.cafes.moneysidejobnote;
   assert(st && st.posts.notice.status === "failed" && st.posts.notice.lastError === "CAPTCHA", "state notice failed(CAPTCHA)");
   assert(st && st.posts.welcome.status === "pending", "다음 글은 시도하지 않음(pending)");
   const logs = fs.readdirSync(path.join(home, "logs"));
@@ -164,14 +176,14 @@ function dataOf(slug) {
 // ---------------- E. savejeong existing
 {
   const home = freshHome("E");
-  const data = dataOf("savejeong_ins");
-  const r = runCase("E", { scenario: "existing", slug: "savejeong_ins", dataFile: "savejeong_ins.json", args: ["--cafe", "savejeong"], home });
+  const data = dataOf("savejeongins");
+  const r = runCase("E", { scenario: "existing", slug: "savejeongins", dataFile: "savejeongins.json", args: ["--cafe", "savejeong"], home });
   results.push("[E] savejeong existing → seed");
   assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-600) + r.stderr.slice(-300) : ""}`);
   const pubs = r.events.filter((e) => e.type === "publish");
   assert(pubs.length === 5, `publish 5건 (got ${pubs.length})`);
   assert(pubs.every((p, i) => p.title === data.posts[i].title), "savejeong 제목 5편 일치");
-  const st = r.state && r.state.cafes && r.state.cafes.savejeong_ins;
+  const st = r.state && r.state.cafes && r.state.cafes.savejeongins;
   assert(st && st.posts.seed3.status === "posted", "savejeong seed3 posted");
 }
 
@@ -184,8 +196,8 @@ function dataOf(slug) {
     CAFE_SETUP_HOME: home,
     CAFE_SETUP_MOCK_BROWSER: MOCK,
     CAFE_SETUP_MOCK_SCENARIO: "existing",
-    CAFE_SETUP_MOCK_SLUG: "moneysidejob_note",
-    CAFE_SETUP_MOCK_DATA: path.join(PACK_ROOT, "data", "moneysidejob_note.json"),
+    CAFE_SETUP_MOCK_SLUG: "moneysidejobnote",
+    CAFE_SETUP_MOCK_DATA: path.join(PACK_ROOT, "data", "moneysidejobnote.json"),
     CAFE_SETUP_MOCK_LOG: logPath,
     CAFE_SETUP_MOCK_DEFAULT_BOARD_ONLY: "1",
     CAFE_SETUP_TIMEOUT_SCALE: "0.003",
@@ -205,7 +217,7 @@ function dataOf(slug) {
   assert(r.status === 0, `exit 0 (got ${r.status})`);
   const pubs = events.filter((e) => e.type === "publish");
   assert(pubs.length === 5 && pubs.every((p) => p.menuId === "3000"), "기본 게시판(자유게시판) 5편 모두 등록");
-  const st = state && state.cafes && state.cafes.moneysidejob_note;
+  const st = state && state.cafes && state.cafes.moneysidejobnote;
   assert(st && st.posts.notice.boardFallback === true && st.posts.notice.boardUsed === "자유게시판", "state.boardFallback=true / boardUsed=자유게시판");
   assert(/BOARD_FALLBACK/.test(r.stdout), "BOARD_FALLBACK 로그 안내");
   assert(/임시 등록된 글/.test(r.stdout), "수동 안내(기본 게시판 임시 등록) 출력");
@@ -218,13 +230,66 @@ function dataOf(slug) {
   results.push("[H] 폼 미발견 → 수동 개설 안내 폴백(방탄) → 개설 감지 → seed");
   assert(r.status === 0, `exit 7 이 아니라 exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-500) + r.stderr.slice(-300) : ""}`);
   assert(/입력 폼을 자동으로 찾지 못했습니다/.test(r.stdout), "수동 개설 안내 배너 출력");
-  assert(/카페 이름: /.test(r.stdout) && /카페 주소: moneysidejob_note/.test(r.stdout), "카페 이름·주소 수동 입력 안내 출력");
+  assert(/카페 이름: /.test(r.stdout) && /카페 주소: moneysidejobnote/.test(r.stdout), "카페 이름·주소 수동 입력 안내 출력");
   assert(/ca-fe\/home\/create/.test(r.stdout), "직접 열 주소 안내(/ca-fe/home/create)");
   const pubs = r.events.filter((e) => e.type === "publish");
   assert(pubs.length === 5, `수동 개설 감지 후 글 5편 등록 (got ${pubs.length})`);
-  const st = r.state && r.state.cafes && r.state.cafes.moneysidejob_note;
+  const st = r.state && r.state.cafes && r.state.cafes.moneysidejobnote;
   assert(st && st.created === true, "state.created=true");
   assert(r.events.some((e) => e.type === "human-create-complete"), "개설 완료 감지 이벤트");
+}
+
+// ---------------- I. savejeong not exists → 경제/금융 > 보험 소분류까지 실제 이름으로 선택
+{
+  const home = freshHome("I");
+  const data = dataOf("savejeongins");
+  const r = runCase("I", { scenario: "notexists", slug: "savejeongins", dataFile: "savejeongins.json", args: ["--cafe", "savejeong"], home });
+  results.push("[I] savejeong notexists → 경제/금융 > 보험 소분류 · 자동승인 · slug=savejeongins");
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-600) + r.stderr.slice(-300) : ""}`);
+  const fills = r.events.filter((e) => e.type === "fill");
+  assert(fills.some((f) => f.field === "url" && f.value === "savejeongins"), "savejeong 주소(slug) 자동 입력(savejeongins)");
+  const opts = r.events.filter((e) => e.type === "option");
+  assert(opts.some((o) => o.select === "parent" && o.value === "경제/금융"), "savejeong 대분류 경제/금융");
+  assert(opts.some((o) => o.select === "child" && o.value === "보험"), "savejeong 소분류 보험(미입력 아님)");
+  assert(/소분류=OK/.test(r.stdout), "로그 소분류=OK");
+  assert(/공개설정=OK/.test(r.stdout) && !/가입 승인/.test(r.stdout), "savejeong 가입 설정 공개(바로 가입)");
+  assert(r.events.filter((e) => e.type === "publish").length === 5, "savejeong 개설 후 글 5편 등록");
+}
+
+// ---------------- J. openType 이 '공개(가입 승인)' 로 돼 있으면 '바로 가입' 을 클릭해 바꾼다
+{
+  const home = freshHome("J");
+  const r = runCase("J", {
+    scenario: "notexists",
+    args: ["--cafe", "myungli"],
+    home,
+    extraEnv: { CAFE_SETUP_MOCK_OPENTYPE_INITIAL: "공개(가입 승인)" },
+  });
+  results.push("[J] 가입 설정이 '공개(가입 승인)'면 → '공개 카페(바로 가입)' 옵션을 클릭해 변경");
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-500) + r.stderr.slice(-300) : ""}`);
+  const openOpts = r.events.filter((e) => e.type === "option" && e.select === "openType");
+  assert(openOpts.length === 1 && /바로 가입/.test(openOpts[0].value) && !/가입 승인/.test(openOpts[0].value), `openType 옵션 '공개 카페(바로 가입)' 선택 (got ${JSON.stringify(openOpts)})`);
+  assert(/공개설정=OK/.test(r.stdout) && /공개 카페\(바로 가입\)|공개\(바로 가입\)/.test(r.stdout), "로그 공개설정=OK [공개(바로 가입)]");
+  assert(r.events.filter((e) => e.type === "publish").length === 5, "이후 글 5편 등록");
+}
+
+// ---------------- K. 소분류 목록 로딩 지연(disabled 폴링) → 활성화 기다렸다가 재테크 선택
+{
+  const home = freshHome("K");
+  const r = runCase("K", {
+    scenario: "notexists",
+    args: ["--cafe", "myungli"],
+    home,
+    extraEnv: { CAFE_SETUP_MOCK_CHILD_DELAY: "3" },
+  });
+  results.push("[K] 소분류 로딩 지연(disabled 3회) → 기다렸다가 소분류 선택");
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-500) + r.stderr.slice(-300) : ""}`);
+  const disabledPolls = r.events.filter((e) => e.type === "child-disabled-poll");
+  assert(disabledPolls.length === 3, `소분류 disabled 폴링 3회 관찰 (got ${disabledPolls.length})`);
+  const opts = r.events.filter((e) => e.type === "option");
+  assert(opts.some((o) => o.select === "child" && o.value === "재테크"), "지연 후 소분류 재테크 선택");
+  assert(/소분류=OK/.test(r.stdout), "로그 소분류=OK");
+  assert(r.events.filter((e) => e.type === "publish").length === 5, "이후 글 5편 등록");
 }
 
 // ---------------- F. selftest / plan
@@ -238,10 +303,10 @@ function dataOf(slug) {
     timeout: 30000,
     env: { ...process.env, CAFE_SETUP_HOME: home },
   });
-  assert(p.status === 0 && p.stdout.includes("다음 실행") && p.stdout.includes("savejeong_ins"), "--plan 출력 정상");
+  assert(p.status === 0 && p.stdout.includes("다음 실행") && p.stdout.includes("savejeongins"), "--plan 출력 정상");
 }
 
 console.log(results.join("\n"));
 console.log("");
-console.log(failures === 0 ? "MOCK TEST OK (A~H 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+console.log(failures === 0 ? "MOCK TEST OK (A~K 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
 process.exit(failures === 0 ? 0 : 1);

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // C:\naver-cafe-setup\cafe_setup.mjs
-// 네이버 카페 2종(moneysidejob_note / savejeong_ins) 개설 보조 + 초기 글 5편 등록 Playwright 스크립트
+// 네이버 카페 2종(moneysidejobnote / savejeongins) 개설 보조 + 초기 글 5편 등록 Playwright 스크립트
 //
-//   - myungli  카페: moneysidejob_note  · 프로필 C:\myungli-profile
-//   - savejeong 카페: savejeong_ins     · 프로필 C:\savejeong-profile
+//   - myungli  카페: moneysidejobnote  · 프로필 C:\myungli-profile
+//   - savejeong 카페: savejeongins     · 프로필 C:\savejeong-profile
 //   - 설치 폴더: C:\naver-cafe-setup  (state.json / data\ / logs\)
 //
 // 사용법:
@@ -79,28 +79,68 @@ const CHROMIUM_SANDBOX = process.env.CAFE_SETUP_TEST_NO_SANDBOX !== "1";
 export const CAFES = {
   myungli: {
     key: "myungli",
-    slug: "moneysidejob_note",
+    slug: "moneysidejobnote",
     profile: process.env.CAFE_SETUP_PROFILE_MYUNGLI || "C:\\myungli-profile",
-    dataFile: "moneysidejob_note.json",
-    label: "myungli / moneysidejob_note",
+    dataFile: "moneysidejobnote.json",
+    label: "myungli / moneysidejobnote",
   },
   savejeong: {
     key: "savejeong",
-    slug: "savejeong_ins",
+    slug: "savejeongins",
     profile: process.env.CAFE_SETUP_PROFILE_SAVEJEONG || "C:\\savejeong-profile",
-    dataFile: "savejeong_ins.json",
-    label: "savejeong / savejeong_ins",
+    dataFile: "savejeongins.json",
+    label: "savejeong / savejeongins",
   },
 };
 
 const ALIASES = {
   myungli: "myungli",
+  moneysidejobnote: "myungli",
+  // 2026-12-23 이전 슬러그(밑줄) — 예전 명령·문서 호환용으로만 남긴다(실제 주소로는 쓰지 않음).
   moneysidejob_note: "myungli",
   "moneysidejob-note": "myungli",
   savejeong: "savejeong",
+  savejeongins: "savejeong",
   savejeong_ins: "savejeong",
   "savejeong-ins": "savejeong",
   all: "all",
+};
+
+// 이전 슬러그(_) → 새 슬러그. PC에 남아 있는 옛 state.json 키를 새 slug 로 옮길 때 쓴다.
+export const LEGACY_SLUGS = {
+  moneysidejob_note: "moneysidejobnote",
+  savejeong_ins: "savejeongins",
+};
+
+// 2026-12-23 실제 SectionCreateCafe.e1846a7b.js 확인:
+//   - 카페 주소: 영문 소문자+숫자만("카페 주소는 영문 소문자와 숫자만 사용 가능합니다."). 밑줄(_)·대문자·하이픈 불가.
+//     최대 20바이트(maxByteCafeUrl = D = 20, "글자수가 초과되었습니다.").
+//   - 가입 설정 옵션(ct): IMMEDIATELY_JOIN "공개(바로 가입)"/listLabel "공개 카페(바로 가입)",
+//     AFTER_CONFIRM_JOIN "공개(가입 승인)", INVITE_JOIN "비공개(초대 승인)". 기본값은 IMMEDIATELY_JOIN.
+//   - 카페 주제: 대분류는 apis.naver.com/cafe-home-web/cafe-home/v2/themecafes,
+//     소분류는 /v1/directories/{themeId}/sub-directories 로 불러온다(대분류 선택 후 비동기 로딩 · 로딩 전까지 소분류 콤보박스 disabled).
+export const CAFE_SLUG_RE = /^[a-z0-9]{2,30}$/;
+export const CAFE_SLUG_MAX_BYTES = 20;
+export function isValidCafeSlug(slug) {
+  const s = String(slug || "");
+  return CAFE_SLUG_RE.test(s) && Buffer.byteLength(s, "utf8") <= CAFE_SLUG_MAX_BYTES;
+}
+
+export const NAVER_OPEN_TYPES_20261223 = {
+  IMMEDIATELY_JOIN: { label: "공개(바로 가입)", listLabel: "공개 카페(바로 가입)", description: "누구나 바로 가입할 수 있습니다." },
+  AFTER_CONFIRM_JOIN: { label: "공개(가입 승인)", listLabel: "공개 카페(가입 승인)", description: "매니저 승인 후 가입할 수 있습니다." },
+  INVITE_JOIN: { label: "비공개(초대 승인)", listLabel: "비공개 카페(초대 승인)", description: "초대를 통해 가입할 수 있습니다." },
+};
+
+// 2026-12-23 실제 API 확인 — 자주 쓰는 대분류와 하위 소분류(정확한 이름).
+// 없는 이름을 childKeywords 에 넣으면 소분류 옵션이 0개라 '소분류=미입력'이 된다.
+export const NAVER_THEMES_20261223 = {
+  "경제/금융": [
+    "증권", "보험", "재테크", "부동산", "세금/세무", "기업/산업", "경영",
+    "광고/마케팅", "무역", "취업/창업", "경제동향/경제이론", "경제기관/단체", "경제/금융일반",
+  ],
+  "생활": ["맛집", "요리", "인테리어", "주거살림", "교통", "생활가전", "생활정보", "운세/풍수지리", "중고용품", "생활일반"],
+  "건강/다이어트": ["식생활/식습관", "운동", "건강관리/건강식품", "다이어트", "질병/증상", "의료기관", "심리상담", "한방/대체의학", "건강/다이어트일반"],
 };
 
 // 2026-12-23 확인: 네이버 카페 PC(web-section SPA)의 카페 만들기 라우트는 `/ca-fe/home/create` 이다.
@@ -235,6 +275,59 @@ export function emptyState() {
   return { version: 1, updatedAt: null, cafes: {} };
 }
 
+// 예전 슬러그(_)로 저장된 state.json 항목을 새 슬러그 키로 옮긴다(진행 상태 보존).
+export function migrateLegacySlugs(state) {
+  if (!state || !state.cafes || typeof state.cafes !== "object") return state;
+  for (const [oldSlug, newSlug] of Object.entries(LEGACY_SLUGS)) {
+    const oldRec = state.cafes[oldSlug];
+    if (!oldRec) continue;
+    const newRec = state.cafes[newSlug];
+    if (!newRec) {
+      state.cafes[newSlug] = Object.assign({}, oldRec, { slug: newSlug });
+    } else {
+      // 새 키와 옛 키가 둘 다 있으면 새 키를 우선하되, 옛 키에만 있는 글 상태는 합친다(유실 방지).
+      const mergedPosts = Object.assign({}, oldRec.posts || {}, newRec.posts || {});
+      state.cafes[newSlug] = Object.assign({}, oldRec, newRec, { slug: newSlug, posts: mergedPosts });
+    }
+    delete state.cafes[oldSlug];
+  }
+  return state;
+}
+
+// 동시 실행 방지용 잠금(run.lock). 15분 넘은 잠금은 죽은 실행이 남긴 것으로 보고 무시한다.
+const RUN_LOCK_PATH = path.join(HOME_DIR, "run.lock");
+function acquireRunLock() {
+  try {
+    fs.mkdirSync(HOME_DIR, { recursive: true });
+    if (fs.existsSync(RUN_LOCK_PATH)) {
+      let age = Infinity;
+      try {
+        age = Date.now() - fs.statSync(RUN_LOCK_PATH).mtimeMs;
+      } catch (e) {}
+      if (age < T(15 * 60 * 1000)) {
+        throw new StageError(
+          "lock",
+          `다른 cafe_setup.mjs 실행이 진행 중입니다(run.lock, ${Math.round(age / 1000)}초 전). 열린 실행 창을 닫고 15분 뒤 다시 시도해 주세요.`,
+          EXIT.BROWSER
+        );
+      }
+      try {
+        fs.unlinkSync(RUN_LOCK_PATH);
+      } catch (e) {}
+    }
+    fs.writeFileSync(RUN_LOCK_PATH, JSON.stringify({ pid: process.pid, at: nowIso() }), "utf8");
+    return true;
+  } catch (e) {
+    if (e instanceof StageError) throw e;
+    return false;
+  }
+}
+function releaseRunLock() {
+  try {
+    if (fs.existsSync(RUN_LOCK_PATH)) fs.unlinkSync(RUN_LOCK_PATH);
+  } catch (e) {}
+}
+
 export function loadState() {
   if (!fs.existsSync(STATE_PATH)) return emptyState();
   try {
@@ -243,7 +336,7 @@ export function loadState() {
     if (!s || typeof s !== "object") throw new Error("state.json 형식 오류");
     if (!s.cafes || typeof s.cafes !== "object") s.cafes = {};
     if (!s.version) s.version = 1;
-    return s;
+    return migrateLegacySlugs(s);
   } catch (e) {
     // 깨진 state.json 은 버리지 않고 백업해 두고 새로 시작한다.
     try {
@@ -294,7 +387,9 @@ export function ensureCafeState(state, data) {
 export function postDecision(rec, opts = {}) {
   if (!rec) return "attempt";
   if (rec.status === "posted") return "skip";
-  if (rec.status === "unverified" && !opts.retryUnverified) return "skip-unverified";
+  // unverified = 결과 미확인, publishing = 등록 버튼을 누른 직후(결과 기록 전에 프로세스가 끊겼을 수 있음)
+  // 둘 다 자동 재시도하면 중복 게시 위험이 있어 건너뛰고 --retry-unverified 로만 다시 시도한다.
+  if ((rec.status === "unverified" || rec.status === "publishing") && !opts.retryUnverified) return "skip-unverified";
   return "attempt";
 }
 
@@ -418,9 +513,29 @@ export function extractArticleUrlFromUrl(url) {
 }
 
 export function isNotFoundText(text) {
-  return /존재하지 않는 카페|카페가 존재하지 않|찾으시는 카페가 없|페이지를 찾을 수 없|삭제된 카페|카페가 없습니다|개설되지 않은 카페/i.test(
+  return /존재하지 않는 카페|카페가 존재하지 않|찾으시는 카페가 없|페이지를 찾을 수 없|등록된 네이버 카페가 아|등록된 카페가 아|삭제된 카페|카페가 없습니다|개설되지 않은 카페|h2_notfound|notfound\.gif/i.test(
     String(text || "")
   );
+}
+
+// cafe.naver.com 은 euc-kr(KS_C_5601) HTML 을 준다. UTF-8 로만 읽으면 "등록된 네이버 카페가 아닙니다" 같은
+// 문장이 깨져서 not-found 판정을 빠뜨린다(2026-12-23 실제 응답으로 확인: 없는 주소도 HTTP 200 + euc-kr 안내 페이지).
+export function decodeCafeHtml(buf, contentType) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf || []);
+  let head = "";
+  try {
+    head = new TextDecoder("utf-8").decode(bytes.slice(0, 2048));
+  } catch (e) {}
+  const eucKr = /euc-kr|ks_c_5601|ksc5601|cp949|ms949/i.test(String(contentType || "")) || /charset\s*=\s*["']?(euc-kr|ks_c_5601|ksc5601|cp949|ms949)/i.test(head);
+  try {
+    return new TextDecoder(eucKr ? "euc-kr" : "utf-8").decode(bytes);
+  } catch (e) {
+    try {
+      return new TextDecoder("utf-8").decode(bytes);
+    } catch (e2) {
+      return "";
+    }
+  }
 }
 
 export function detectCaptchaText(text) {
@@ -571,6 +686,15 @@ async function anyLocatorVisible(selector, page) {
   return isVisible(page, selector);
 }
 
+async function isInsideSelector(locator, sel) {
+  try {
+    const r = await locator.evaluate((el, s) => !!(el && el.closest && el.closest(s)), sel);
+    return !!r;
+  } catch (e) {
+    return false;
+  }
+}
+
 async function findFirstVisible(page, selectors, opts = {}) {
   const timeoutMs = opts.timeoutMs || 0;
   const pollMs = opts.pollMs || T(500);
@@ -582,6 +706,8 @@ async function findFirstVisible(page, selectors, opts = {}) {
         try {
           const loc = frame.locator(sel).first();
           if ((await loc.count()) > 0 && (await loc.isVisible())) {
+            // 제목 영역 안의 contenteditable 을 본문으로 오인하지 않는다(범용 셀렉터 폴백 대비).
+            if (opts.exclude && (await isInsideSelector(loc, opts.exclude))) continue;
             return { frame, locator: loc, selector: sel };
           }
         } catch (e) {}
@@ -592,12 +718,22 @@ async function findFirstVisible(page, selectors, opts = {}) {
   }
 }
 
-async function fillFirst(page, selectors, value) {
+async function fillFirst(page, selectors, value, opts = {}) {
   for (const frame of allFrames(page)) {
     for (const sel of selectors) {
       try {
         const loc = frame.locator(sel).first();
         if ((await loc.count()) > 0 && (await loc.isVisible())) {
+          if (opts.keepExisting) {
+            // 수동 모드에서 사용자가 직접 입력 중인 값은 덮어쓰지 않는다(빈 칸만 채운다).
+            let cur = "";
+            try {
+              cur = String(await loc.inputValue({ timeout: T(1000) }));
+            } catch (e) {}
+            if (cur.trim() !== "" && cur.trim() !== String(value).trim()) {
+              return { frame, locator: loc, selector: sel, kept: true };
+            }
+          }
           await loc.click({ timeout: T(5000) }).catch(() => {});
           await loc.fill(value, { timeout: T(5000) });
           return { frame, locator: loc, selector: sel };
@@ -817,7 +953,7 @@ async function probeCafeViaHttp(slug) {
   if (process.env.CAFE_SETUP_MOCK_BROWSER) return { exists: false, skipped: true };
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), T(15000));
+    const timer = setTimeout(() => ctl.abort(), T(6000));
     let resp;
     try {
       resp = await fetch(`${URLS.base}/${slug}`, {
@@ -832,12 +968,21 @@ async function probeCafeViaHttp(slug) {
     const status = resp.status;
     if (status === 404 || status === 410) return { exists: false, status };
     let text = "";
+    let textEuc = "";
     try {
-      text = await resp.text();
+      const ab = await resp.arrayBuffer();
+      const bytes = new Uint8Array(ab);
+      text = decodeCafeHtml(bytes, resp.headers.get("content-type"));
+      textEuc = decodeCafeHtml(bytes, "text/html; charset=euc-kr");
     } catch (e) {}
-    if (isNotFoundText(text)) return { exists: false, status };
+    // 인코딩 선언이 틀려도 놓치지 않게 두 디코딩 결과 모두에서 not-found 문구를 본다.
+    if (isNotFoundText(text) || isNotFoundText(textEuc)) return { exists: false, status, reason: "not-found-text" };
     if (status >= 200 && status < 400) {
-      return { exists: true, status, cafeId: extractCafeIdFromText(text) };
+      // 2026-12-23 ChatGPT·Claude 지적 반영: '200 + 글자수'만으로는 오류·리다이렉트 페이지를 성공으로 오인할 수 있다.
+      // 존재하는 카페 페이지에만 있는 cafeId(/f-e/cafes/{id}·clubid) 를 필수 신호로 요구한다.
+      const cafeId = extractCafeIdFromText(text) || extractCafeIdFromText(textEuc);
+      if (!cafeId) return { exists: false, status, reason: "no-cafe-id", len: text.length };
+      return { exists: true, status, cafeId };
     }
     return { exists: false, status };
   } catch (e) {
@@ -919,97 +1064,193 @@ async function probeCreatePageState(page) {
   }
 }
 
-async function selectComboboxOption(page, triggerSelector, wantedLabel, keywords) {
-  const trigger = page.locator(triggerSelector).first();
-  if ((await trigger.count().catch(() => 0)) === 0) return { ok: false, reason: "no-trigger" };
-  let cur = "";
-  try {
-    cur = String(await trigger.innerText({ timeout: T(1500) })).replace(/\s+/g, " ").trim();
-  } catch (e) {}
-  if (wantedLabel && normText(cur) === normText(wantedLabel)) return { ok: true, already: true, text: cur };
-  if (keywords && keywords.length) {
-    const cn = normText(cur);
-    if (keywords.some((k) => cn.includes(normText(k)))) return { ok: true, already: true, text: cur };
-  }
-  try {
-    await trigger.click({ timeout: T(5000) });
-    await sleep(T(400));
-  } catch (e) {
-    return { ok: false, reason: "click-trigger:" + shortErr(e) };
-  }
-  let opts = page.locator(CREATE_SELECTORS.options);
-  let count = await opts.count().catch(() => 0);
-  if (!count) {
-    // 옵션이 다른 프레임에 렌더될 수 있음 → 실제로 옵션이 있는 프레임의 locator 를 쓴다.
-    for (const frame of allFrames(page)) {
-      const loc = frame.locator(CREATE_SELECTORS.options);
-      const c = await loc.count().catch(() => 0);
-      if (c > 0) {
-        opts = loc;
-        count = c;
+async function optionTriggerState(page, triggerSelector) {
+  let loc = null;
+  for (const frame of allFrames(page)) {
+    try {
+      const l = frame.locator(triggerSelector).first();
+      if ((await l.count().catch(() => 0)) > 0) {
+        loc = l;
         break;
       }
+    } catch (e) {}
+  }
+  if (!loc) return { exists: false, disabled: true, text: "", loc: null };
+  let disabled = false;
+  try {
+    const d = await loc.getAttribute("disabled", { timeout: T(1000) });
+    disabled = d !== null;
+  } catch (e) {}
+  if (!disabled) {
+    try {
+      if (typeof loc.isEnabled === "function" && !(await loc.isEnabled())) disabled = true;
+    } catch (e) {}
+  }
+  let text = "";
+  try {
+    text = String(await loc.innerText({ timeout: T(1500) })).replace(/\s+/g, " ").trim();
+  } catch (e) {}
+  return { exists: true, disabled, text, loc };
+}
+
+// 콤보박스 하나를 고른다.
+//  - opts.waitMs: 트리거가 나타나고 활성화(disabled 해제)될 때까지 기다리는 최대 시간
+//    (소분류는 대분류 선택 후 /v1/directories/{id}/sub-directories API 로딩이 끝나야 활성화된다)
+//  - 이미 원하는 값이 선택돼 있으면 클릭 없이 already 로 돌려준다.
+//  - 옵션은 li[role=option] 중 '보이는 것'만 본다(다른 콤보박스의 listbox 가 v-show 로 숨은 채 DOM 에 함께 있다).
+//  - 고른 뒤에는 트리거 텍스트가 바뀌는지 확인한다.
+async function selectComboboxOption(page, triggerSelector, wantedLabel, keywords, opts = {}) {
+  const waitMs = opts.waitMs || 0;
+  const pollMs = opts.pollMs || T(500);
+  const deadline = Date.now() + waitMs;
+  let cur = "";
+  let trigger = null;
+  for (;;) {
+    const st = await optionTriggerState(page, triggerSelector);
+    if (st.text) cur = st.text;
+    if (st.exists && !st.disabled) {
+      trigger = st.loc;
+      if (wantedLabel && normText(cur) === normText(wantedLabel)) return { ok: true, already: true, text: cur };
+      if (keywords && keywords.length) {
+        const cn = normText(cur);
+        if (keywords.some((k) => normText(k) && cn.includes(normText(k)))) return { ok: true, already: true, text: cur };
+      }
+      break;
+    }
+    if (Date.now() >= deadline) return { ok: false, reason: st.exists ? "disabled" : "no-trigger", text: cur };
+    await sleep(pollMs);
+  }
+
+  let alreadyOpen = false;
+  try {
+    alreadyOpen = String(await trigger.getAttribute("aria-expanded", { timeout: T(1000) })) === "true";
+  } catch (e) {}
+  if (!alreadyOpen) {
+    try {
+      await trigger.click({ timeout: T(5000) });
+      await sleep(T(400));
+    } catch (e) {
+      return { ok: false, reason: "click-trigger:" + shortErr(e) };
     }
   }
-  const texts = await readTexts(opts);
-  // 실제 옵션 li 안에는 .option_text(라벨) 와 .option_description 이 함께 들어 있어 innerText 가
-  // "공개 카페(가입 승인) 매니저 승인 후 가입할 수 있습니다." 처럼 길어진다 → 라벨만 따로 읽어 둔다.
-  let labels = [];
-  try {
-    const labelLoc = opts.locator(".option_text");
-    const ln = await labelLoc.count().catch(() => 0);
-    for (let i = 0; i < ln; i++) {
-      let t = "";
+
+  let optionRoot = null;
+  for (const frame of allFrames(page)) {
+    try {
+      const loc = frame.locator(CREATE_SELECTORS.options);
+      if ((await loc.count().catch(() => 0)) > 0) {
+        optionRoot = loc;
+        break;
+      }
+    } catch (e) {}
+  }
+  if (!optionRoot) {
+    try {
+      await page.keyboard.press("Escape");
+    } catch (e) {}
+    return { ok: false, reason: "no-options" };
+  }
+
+  const collect = async () => {
+    const list = [];
+    const n = await optionRoot.count().catch(() => 0);
+    for (let i = 0; i < n && list.length < 120; i++) {
+      const li = optionRoot.nth(i);
+      let vis = true;
       try {
-        t = await labelLoc.nth(i).innerText({ timeout: T(1500) });
+        vis = await li.isVisible();
+      } catch (e) {
+        vis = false;
+      }
+      if (!vis) continue;
+      let text = "";
+      try {
+        text = String(await li.innerText({ timeout: T(1500) })).replace(/\s+/g, " ").trim();
       } catch (e) {}
-      labels.push(String(t || "").replace(/\s+/g, " ").trim());
+      let label = "";
+      try {
+        const lab = li.locator(".option_text").first();
+        if ((await lab.count().catch(() => 0)) > 0) {
+          label = String(await lab.innerText({ timeout: T(1000) })).replace(/\s+/g, " ").trim();
+        }
+      } catch (e) {}
+      list.push({ li, text, label: label || text });
     }
-  } catch (e) {}
-  const squash = (t) => normText(t).replace(/\s+/g, "");
-  const labelOf = (i) => (labels[i] !== undefined && labels[i] !== "" ? labels[i] : texts[i] || "");
+    return list;
+  };
+
+  let items = await collect();
   const findIdx = () => {
     if (wantedLabel) {
-      const exact = texts.findIndex((t, i) => normText(t) === normText(wantedLabel) || normText(labelOf(i)) === normText(wantedLabel) || squash(labelOf(i)) === squash(wantedLabel));
-      if (exact >= 0) return exact;
+      const wq = normText(wantedLabel);
+      const idx = items.findIndex((it) => normText(it.label) === wq || normText(it.text) === wq);
+      if (idx >= 0) return idx;
     }
     if (keywords && keywords.length) {
       for (const k of keywords) {
         const kn = normText(k);
-        const kq = squash(k);
-        for (let i = 0; i < texts.length; i++) {
-          const hay = normText(texts[i]) + " " + normText(labelOf(i));
-          if (hay.includes(kn) || squash(labelOf(i)).includes(kq)) return i;
-        }
+        if (!kn) continue;
+        const idx = items.findIndex((it) => normText(it.label).includes(kn) || normText(it.text).includes(kn));
+        if (idx >= 0) return idx;
       }
     }
     if (wantedLabel) {
       const w = normText(wantedLabel);
-      return texts.findIndex((t, i) => normText(t).includes(w) || normText(labelOf(i)).includes(w));
+      return items.findIndex((it) => normText(it.label).includes(w) || normText(it.text).includes(w));
     }
     return -1;
   };
+
   let idx = findIdx();
   if (idx < 0) {
     // 옵션 텍스트를 아직 못 읽었으면 잠시 대기 후 재시도
     await sleep(T(500));
-    const texts2 = await readTexts(opts);
-    for (let i = 0; i < texts2.length; i++) texts.push(texts2[i]);
+    items = await collect();
     idx = findIdx();
   }
   if (idx < 0) {
     try {
       await page.keyboard.press("Escape");
     } catch (e) {}
-    return { ok: false, reason: "option-not-found", options: texts.slice(0, 30) };
+    return { ok: false, reason: "option-not-found", options: items.map((x) => x.text).slice(0, 30) };
   }
+  const chosen = items[idx];
   try {
-    await opts.nth(idx).click({ timeout: T(5000) });
+    await chosen.li.click({ timeout: T(5000) });
     await sleep(T(300));
-    return { ok: true, text: texts[idx] };
   } catch (e) {
-    return { ok: false, reason: "click-option:" + shortErr(e), options: texts.slice(0, 30) };
+    return { ok: false, reason: "click-option:" + shortErr(e), options: items.map((x) => x.text).slice(0, 30) };
   }
+
+  // 선택 반영 확인: 트리거 텍스트가 고른 라벨/키워드로 바뀌는지 잠시 기다린다.
+  let afterText = "";
+  const verifyUntil = Date.now() + T(2500);
+  while (Date.now() < verifyUntil) {
+    const st2 = await optionTriggerState(page, triggerSelector);
+    afterText = st2.text || "";
+    const an = normText(afterText);
+    if (
+      afterText &&
+      (an === normText(chosen.label) || an === normText(chosen.text) || (keywords || []).some((k) => normText(k) && an.includes(normText(k))))
+    ) {
+      return { ok: true, text: chosen.text, label: chosen.label, selectedText: afterText };
+    }
+    await sleep(T(250));
+  }
+  return { ok: true, text: chosen.text, label: chosen.label, selectedText: afterText, verified: false };
+}
+
+// 트리거가 활성화되고 옵션이 실제로 붙을 때까지 몇 번 다시 시도한다(소분류 목록 비동기 로딩 대비).
+async function selectComboboxWhenReady(page, triggerSelector, wantedLabel, keywords, waitMs) {
+  const deadline = Date.now() + waitMs;
+  let last = { ok: false, reason: "timeout" };
+  while (Date.now() < deadline) {
+    last = await selectComboboxOption(page, triggerSelector, wantedLabel, keywords, { waitMs: Math.max(0, deadline - Date.now()) });
+    if (last.ok) return last;
+    if (!/option-not-found|disabled|no-trigger|click-trigger|no-options/.test(String(last.reason || ""))) return last;
+    await sleep(T(400));
+  }
+  return last;
 }
 
 async function waitForMessage(page, selectors, okRe, badRe, timeoutMs) {
@@ -1033,13 +1274,22 @@ async function waitForMessage(page, selectors, okRe, badRe, timeoutMs) {
   return { status: "timeout", text: last };
 }
 
-export async function prefillCreateForm(page, data) {
+export async function prefillCreateForm(page, data, opts = {}) {
+  // 카페 주소가 영문 소문자·숫자가 아니면(밑줄·대문자·하이픈 등) 네이버가 "카페 주소는 영문 소문자와 숫자만 사용 가능합니다."로 거절한다.
+  // 폼을 건드리기 전에 막는다.
+  if (!isValidCafeSlug(data.slug)) {
+    throw new StageError(
+      "create",
+      `카페 주소(slug) 형식 오류: ${data.slug} — 영문 소문자·숫자만, 20바이트 이하여야 합니다 (/^[a-z0-9]{2,30}$/).`,
+      EXIT.ERROR
+    );
+  }
   const result = { name: false, url: false, themeParent: null, themeChild: null, openType: null, messages: {} };
 
-  const nameEl = await fillFirst(page, CREATE_SELECTORS.name, data.name);
+  const nameEl = await fillFirst(page, CREATE_SELECTORS.name, data.name, { keepExisting: !!opts.keepExisting });
   result.name = !!nameEl;
   await sleep(T(300));
-  const urlEl = await fillFirst(page, CREATE_SELECTORS.url, data.slug);
+  const urlEl = await fillFirst(page, CREATE_SELECTORS.url, data.slug, { keepExisting: !!opts.keepExisting });
   result.url = !!urlEl;
   await sleep(T(300));
 
@@ -1068,12 +1318,20 @@ export async function prefillCreateForm(page, data) {
   }
 
   // 카페 주제: 대분류 → 소분류 (실패해도 계속)
+  //  - 대분류를 고르면 소분류 목록을 API(/v1/directories/{id}/sub-directories)로 불러온다.
+  //    로딩이 끝날 때까지 소분류 콤보박스는 disabled + 옵션 0개 → 활성화·옵션이 붙을 때까지 기다렸다 고른다.
+  //  - 실제 테마 이름: 경제/금융 → 재테크(myungli) / 경제/금융 → 보험(savejeong).
   try {
-    const p = await selectComboboxOption(page, CREATE_SELECTORS.themeParent, null, data.theme.parentKeywords);
+    const p = await selectComboboxOption(page, CREATE_SELECTORS.themeParent, null, data.theme.parentKeywords, { waitMs: T(6000) });
     result.themeParent = p;
     if (p.ok) {
-      await sleep(T(800));
-      const c = await selectComboboxOption(page, CREATE_SELECTORS.themeChild, null, data.theme.childKeywords);
+      const c = await selectComboboxWhenReady(
+        page,
+        CREATE_SELECTORS.themeChild,
+        data.theme.childKeywords && data.theme.childKeywords.length === 1 ? data.theme.childKeywords[0] : null,
+        data.theme.childKeywords,
+        T(15000)
+      );
       result.themeChild = c;
     }
   } catch (e) {
@@ -1082,19 +1340,30 @@ export async function prefillCreateForm(page, data) {
 
   // 카페 타입: 기본값 일반 카페(NORMAL) 유지 (명시 선택은 하지 않는다)
 
-  // 카페 공개 설정: '공개(가입 승인)' (Launch pack: 전체 공개 + 가입 승인)
-  // 실제 옵션 li 텍스트는 listLabel '공개 카페(가입 승인)' + 설명이라 '공개(가입 승인)'와 글자가 다르다 → 키워드로 매칭.
+  // 카페 공개 설정: 자동승인 — '공개(바로 가입)' (IMMEDIATELY_JOIN).
+  // 실제 옵션 li 텍스트는 listLabel '공개 카페(바로 가입)' + 설명 '누구나 바로 가입할 수 있습니다.'이다.
+  //  - 기본값이 IMMEDIATELY_JOIN 이라 이미 '공개(바로 가입)'로 표시돼 있으면 클릭하지 않고 already 로 끝난다.
+  //  - '공개(가입 승인)' 등 다른 값이 선택돼 있으면 '바로 가입' 키워드로 바꾼다(키워드 순서 중요: '가입' 같은 넓은 키워드 금지).
   try {
     const o = await selectComboboxOption(page, CREATE_SELECTORS.openType, data.openTypeLabel, [
-      "가입 승인",
-      "공개 카페(가입 승인)",
+      "바로 가입",
+      "공개 카페(바로 가입)",
       data.openTypeLabel,
-    ]);
+    ], { waitMs: T(4000) });
     result.openType = o;
   } catch (e) {
     result.openType = { ok: false, reason: shortErr(e) };
   }
   return result;
+}
+
+function describePrefill(pf) {
+  const st = (r) => (r && r.ok ? (r.already ? "OK(이미 선택됨)" : "OK") : "미입력" + (r && r.reason ? "(" + r.reason + ")" : ""));
+  return (
+    `이름=${pf.name ? "OK" : "미입력"} 주소=${pf.url ? "OK" : "미입력"} ` +
+    `대분류=${st(pf.themeParent)} 소분류=${st(pf.themeChild)} 공개설정=${st(pf.openType)}` +
+    (pf.openType && (pf.openType.selectedText || pf.openType.text) ? ` [${pf.openType.selectedText || pf.openType.text}]` : "")
+  );
 }
 
 function banner(lines) {
@@ -1134,6 +1403,13 @@ async function waitForCreateComplete(page, data, opts = {}) {
       }
       // 개설 화면으로 복귀(최대 2회). 폼이 보이면 다시 채워준다.
       if (backToCreateAttempts < 2) {
+        // 재이동 직전 한 번 더 개설 여부 확인(이미 개설됐는데 UI 만 어긋난 경우를 대비)
+        const hp2 = await probeCafeViaHttp(data.slug);
+        if (hp2 && hp2.exists) {
+          httpCreated = hp2;
+          created = true;
+          break;
+        }
         backToCreateAttempts++;
         try {
           await page.goto(URLS.create, { waitUntil: "domcontentloaded", timeout: T(30000) });
@@ -1237,11 +1513,7 @@ async function runCreateFlow(context, page, cafe, data, state) {
   if (formReady) {
     await sleep(T(500));
     prefill = await prefillCreateForm(page, data);
-    info(
-      `[개설 보조] 자동 입력: 이름=${prefill.name ? "OK" : "미입력"} 주소=${prefill.url ? "OK" : "미입력"} ` +
-        `대분류=${prefill.themeParent && prefill.themeParent.ok ? "OK" : "미입력"} 소분류=${prefill.themeChild && prefill.themeChild.ok ? "OK" : "미입력"} ` +
-        `공개설정=${prefill.openType && prefill.openType.ok ? "OK" : "미입력"}`
-    );
+    info("[개설 보조] 자동 입력: " + describePrefill(prefill));
 
     const badName = prefill.messages.name && prefill.messages.name.status === "bad";
     const badUrl = prefill.messages.url && prefill.messages.url.status === "bad";
@@ -1284,13 +1556,10 @@ async function runCreateFlow(context, page, cafe, data, state) {
 
   const onPrefill = async (why) => {
     try {
-      const p2 = await prefillCreateForm(page, data);
+      // manualMode 에서는 사용자가 직접 입력 중일 수 있으니 빈 칸만 채운다.
+      const p2 = await prefillCreateForm(page, data, { keepExisting: why === "manual" });
       if (!prefill) prefill = p2;
-      info(
-        `[개설 보조] 입력값 다시 채움(${why}): 이름=${p2.name ? "OK" : "미입력"} 주소=${p2.url ? "OK" : "미입력"} ` +
-          `대분류=${p2.themeParent && p2.themeParent.ok ? "OK" : "미입력"} 소분류=${p2.themeChild && p2.themeChild.ok ? "OK" : "미입력"} ` +
-          `공개설정=${p2.openType && p2.openType.ok ? "OK" : "미입력"}`
-      );
+      info(`[개설 보조] 입력값 다시 채움(${why}): ` + describePrefill(p2));
     } catch (e) {}
   };
 
@@ -1413,7 +1682,10 @@ async function findEditor(page, timeoutMs) {
     // 제목
     const title = await findFirstVisible(page, EDITOR_TITLE_SELECTORS);
     // 본문: contenteditable 우선. iframe(about:blank) body 도 포함해 프레임 전체를 뒤진다.
-    const body = await findFirstVisible(page, EDITOR_BODY_SELECTORS);
+    //           제목 영역(.se-documentTitle 등) 안의 contenteditable 은 제외한다.
+    const body = await findFirstVisible(page, EDITOR_BODY_SELECTORS, {
+      exclude: ".se-documentTitle, .se-title-text, [data-a11y-title], .se-title",
+    });
     if (title && body) return { title, body };
     if (Date.now() >= deadline) return { title, body };
     await sleep(T(700));
@@ -1437,14 +1709,11 @@ function compact(s) {
   return String(s || "").replace(/\s+/g, "");
 }
 
-async function setEditorBody(page, body, text) {
-  // 포커스
+async function clearEditorBody(page, body) {
   try {
     await body.locator.click({ timeout: T(8000) });
   } catch (e) {}
-  await sleep(T(300));
-
-  // 기존 내용이 있으면 비운다
+  await sleep(T(200));
   const before = compact(await readEditorBody(body));
   if (before.length > 0) {
     try {
@@ -1453,16 +1722,27 @@ async function setEditorBody(page, body, text) {
       await sleep(T(200));
     } catch (e) {}
   }
+}
 
-  const targetLen = compact(text).length;
-  const head = compact(text).slice(0, 20);
+async function setEditorBody(page, body, text) {
+  const target = compact(text);
+  const targetLen = target.length;
   const verify = async () => {
     const cur = compact(await readEditorBody(body));
     if (!cur) return { ok: false, len: 0 };
-    const lenOk = cur.length >= Math.floor(targetLen * 0.85);
-    const headOk = !head || cur.slice(0, Math.min(40, head.length + 10)).includes(head.slice(0, Math.min(10, head.length))) || cur.includes(head.slice(0, 12));
-    return { ok: lenOk && headOk, len: cur.length };
+    if (cur === target) return { ok: true, len: cur.length, exact: true };
+    // 전체 일치가 아니면 길이(97~103%) + 앞 24자 + 뒤 16자가 모두 맞아야 통과(중간 누락·중복 차단)
+    const ratio = cur.length / Math.max(1, targetLen);
+    const nHead = Math.min(24, target.length);
+    const nTail = Math.min(16, target.length);
+    const headOk = cur.slice(0, nHead) === target.slice(0, nHead);
+    const tailOk = cur.slice(-nTail) === target.slice(-nTail);
+    const ok = ratio >= 0.97 && ratio <= 1.03 && headOk && tailOk;
+    return { ok, len: cur.length };
   };
+
+  // 포커스 + 기존 내용 비우기 (모든 시도 전에 매번 비운다 → 폴백이 겹쳐 본문이 중복되는 것 방지)
+  await clearEditorBody(page, body);
 
   // 1) 클립보드 붙여넣기 (SmartEditor 가 문단으로 인식)
   let pasteErr = null;
@@ -1471,25 +1751,24 @@ async function setEditorBody(page, body, text) {
     await sleep(T(200));
     await page.keyboard.press("Control+V");
     await sleep(T(700));
-    let v = await verify();
+    const v = await verify();
     if (v.ok) return { ok: true, method: "paste", len: v.len };
   } catch (e) {
     pasteErr = shortErr(e);
   }
 
-  // 2) insertText 폴백
+  // 2) insertText 폴백 (매번 비우고)
   try {
-    await body.locator.click({ timeout: T(8000) }).catch(() => {});
-    await sleep(T(200));
+    await clearEditorBody(page, body);
     await page.keyboard.insertText(text);
     await sleep(T(600));
-    let v = await verify();
+    const v = await verify();
     if (v.ok) return { ok: true, method: "insertText", len: v.len };
   } catch (e) {}
 
   // 3) 줄 단위 타이핑 폴백 (느리지만 확실)
   try {
-    await body.locator.click({ timeout: T(8000) }).catch(() => {});
+    await clearEditorBody(page, body);
     const lines = String(text).split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
       if (lines[i]) await page.keyboard.insertText(lines[i]);
@@ -1535,7 +1814,7 @@ async function clickPublish(page) {
   return { clicked: false };
 }
 
-async function waitForPublishResult(page, dialogLog, timeoutMs) {
+async function waitForPublishResult(page, dialogLog, dialogStart, timeoutMs) {
   const started = Date.now();
   let modalSeen = false;
   while (Date.now() - started < timeoutMs) {
@@ -1545,7 +1824,7 @@ async function waitForPublishResult(page, dialogLog, timeoutMs) {
     if (artUrl) return { status: "posted", articleUrl: artUrl, dialog: dialogLog[0] || null };
     const text = await pageText(page);
     if (/등록이\s*완료되었습니다/.test(text)) modalSeen = true;
-    const bad = dialogLog.find((d) => d && d.message && /입력하세요|입력해\s*주세요|실패|오류|선택하세요|권한|인증/.test(d.message));
+    const bad = dialogLog.slice(dialogStart).find((d) => d && d.message && /입력하세요|입력해\s*주세요|실패|오류|선택하세요|권한|인증/.test(d.message));
     if (bad) return { status: "error", message: bad.message, modalSeen };
     if (detectCaptchaText(text)) return { status: "captcha", message: "캡차/보안문자 감지", modalSeen };
     // 완료 모달이 뜬 뒤 URL 이 바뀌지 않고 일정 시간 지나면 성공으로 간주하되 URL 은 null
@@ -1703,7 +1982,10 @@ async function postOneArticle(context, page, cafe, data, post, cs, state) {
     throw new StageError("post", "CAPTCHA 감지: 창에서 직접 처리 후 다시 실행해 주세요. 진단: " + diag.diagPath, EXIT.CAPTCHA);
   }
 
-  // 7) 등록 클릭
+  // 7) 등록 클릭 — 클릭 직전에 publishing 을 저장한다(클릭 후 결과 기록 전에 끊겨도 재실행이 중복 게시하지 않도록)
+  rec.status = "publishing";
+  rec.publishingAt = nowIso();
+  saveState(state);
   const dialogStart = dialogLog.length;
   const clicked = await clickPublish(page);
   if (!clicked.clicked) {
@@ -1713,7 +1995,7 @@ async function postOneArticle(context, page, cafe, data, post, cs, state) {
   }
   info("등록 버튼 클릭 (" + clicked.how + ")");
 
-  const res = await waitForPublishResult(page, dialogLog.slice(dialogStart), T(45000));
+  const res = await waitForPublishResult(page, dialogLog, dialogStart, T(45000));
 
   if (res.status === "posted") {
     const articleUrl = res.articleUrl || safeUrl(page) || null;
@@ -1761,7 +2043,8 @@ async function runPostsFlow(context, page, cafe, data, state, opts) {
       continue;
     }
     if (decision === "skip-unverified") {
-      warn(`SKIP(unverified — 확인 필요): ${post.id} — 카페에서 직접 확인 후 안 올라갔을 때만 --retry-unverified 로 재실행`);
+      const stt = rec && rec.status === "publishing" ? "publishing(등록 클릭 직후 중단)" : "unverified";
+      warn(`SKIP(${stt} — 확인 필요): ${post.id} — 카페에서 직접 확인 후 안 올라갔을 때만 --retry-unverified 로 재실행`);
       results.push({ postId: post.id, status: "skipped-unverified" });
       continue;
     }
@@ -1791,9 +2074,12 @@ async function runCafe(cafe, opts, state) {
   const pages = context.pages();
   const page = pages && pages.length ? pages[0] : await context.newPage();
   page.on("dialog", async (d) => {
-    dialogLog.push({ type: d.type(), message: d.message() });
+    const msg = d.message();
+    dialogLog.push({ type: d.type(), message: msg });
     try {
-      await d.accept();
+      // 임시 저장 글을 불러오겠냐는 확인은 취소한다(빈 글에 임시글이 섞이는 것 방지)
+      if (/임시\s*저장/.test(msg) && /불러|이어/.test(msg)) await d.dismiss();
+      else await d.accept();
     } catch (e) {}
   });
   try {
@@ -1880,9 +2166,47 @@ export function runSelftest() {
       continue;
     }
     if (data.slug !== cafe.slug) fail(errors, `[${key}] slug 불일치: ${data.slug}`);
+    if (cafe.dataFile !== data.slug + ".json") fail(errors, `[${key}] dataFile 이 slug 와 다름: ${cafe.dataFile}`);
+    if (data.cafeUrl !== `https://cafe.naver.com/${data.slug}`) fail(errors, `[${key}] cafeUrl 불일치: ${data.cafeUrl}`);
+    // 카페 주소 정규식: 영문 소문자·숫자만(밑줄·대문자·하이픈 금지), 20바이트 이하(SectionCreateCafe maxByteCafeUrl=20)
+    if (!CAFE_SLUG_RE.test(data.slug)) fail(errors, `[${key}] 카페 주소 정규식 위반(/^[a-z0-9]{2,30}$/): ${data.slug}`);
+    if (!isValidCafeSlug(data.slug)) fail(errors, `[${key}] isValidCafeSlug 실패(${CAFE_SLUG_MAX_BYTES}바이트 이하): ${data.slug}`);
     if (!data.name || !data.summary) fail(errors, `[${key}] 카페명/한 줄 소개 누락`);
     if (!Array.isArray(data.tags) || data.tags.length < 8) fail(errors, `[${key}] 검색어 부족: ${data.tags ? data.tags.length : 0}`);
-    if (!Array.isArray(data.boards) || data.boards.length < 6) fail(errors, `[${key}] 게시판 목록 부족`);
+    if (!Array.isArray(data.boards) || data.boards.length < 7) fail(errors, `[${key}] 게시판 목록 부족`);
+
+    // 카페 주제: 실제 네이버 테마 API 목록에 있는 이름만 허용(없는 이름이면 소분류 옵션이 0개 → 미입력)
+    if (!data.theme || !Array.isArray(data.theme.parentKeywords) || !data.theme.parentKeywords.length || !Array.isArray(data.theme.childKeywords) || !data.theme.childKeywords.length) {
+      fail(errors, `[${key}] theme 누락`);
+    } else {
+      const parent = data.theme.parentKeywords[0];
+      const child = data.theme.childKeywords[0];
+      const childList = NAVER_THEMES_20261223[parent];
+      if (!childList) fail(errors, `[${key}] 대분류 '${parent}' 가 실제 네이버 테마 목록에 없음`);
+      else if (!childList.includes(child)) fail(errors, `[${key}] 소분류 '${child}' 가 '${parent}' 하위에 없음`);
+      if (data.theme.parentKeywords.slice(1).some((k) => k === "생활" || k === "건강")) fail(errors, `[${key}] theme.parentKeywords 에 옛 생활·건강 키워드 잔존`);
+    }
+
+    // 가입 설정: 자동승인 = 공개(바로 가입) / IMMEDIATELY_JOIN
+    if (data.openTypeLabel !== NAVER_OPEN_TYPES_20261223.IMMEDIATELY_JOIN.label) {
+      fail(errors, `[${key}] 가입 설정이 '공개(바로 가입)'이 아님: ${data.openTypeLabel}`);
+    }
+    if (!data.joinPolicy || !/자동승인|바로 가입/.test(data.joinPolicy)) fail(errors, `[${key}] joinPolicy 누락/불일치`);
+    if (!data.levelUpRule || !(/가입인사/.test(data.levelUpRule) && /출석체크/.test(data.levelUpRule) && /1회/.test(data.levelUpRule))) {
+      fail(errors, `[${key}] levelUpRule 누락/불일치: ${data.levelUpRule || ""}`);
+    }
+    if (!data.readPermission || !/일반회원/.test(data.readPermission) || !/새싹회원/.test(data.readPermission)) fail(errors, `[${key}] readPermission 누락/불일치`);
+    if (!data.boards.some((b) => b.name === "출석체크")) fail(errors, `[${key}] '출석체크' 게시판 누락`);
+    if (!data.boards.some((b) => /새싹회원 포함/.test(String(b.permission || "")))) fail(errors, `[${key}] 새싹회원 이용 가능 게시판 권한 설명 누락`);
+    if (!data.boards.some((b) => /일반회원 이상/.test(String(b.permission || "")))) fail(errors, `[${key}] 일반회원 이상 게시판 권한 설명 누락`);
+    for (const pid of ["notice", "welcome"]) {
+      const p = data.posts.find((x) => x.id === pid);
+      if (!p) continue;
+      if (!p.body.includes("출석체크")) fail(errors, `[${key}/${pid}] '출석체크' 등업 기준 누락`);
+      if (!p.body.includes("인사글 1회")) fail(errors, `[${key}/${pid}] '인사글 1회' 등업 기준 누락`);
+      if (!/자동승인|바로 가입/.test(p.body)) fail(errors, `[${key}/${pid}] 자동승인(바로 가입) 안내 누락`);
+      if (/24시간|세 줄|3줄|가입 승인/.test(p.body)) fail(errors, `[${key}/${pid}] 옛 가입·등업 문구 잔존`);
+    }
 
     const expectedIds = ["notice", "welcome", "seed1", "seed2", "seed3"];
     const ids = data.posts.map((p) => p.id);
@@ -1934,19 +2258,24 @@ export function runSelftest() {
     if (key === "savejeong") {
       const banned = [
         "삼성", "KB", "메리츠", "DB", "현대해상", "한화", "교보", "흥국", "DB손해",
+        "신한", "농협", "롯데", "라이나", "AIA", "메트라이프", "푸르덴셜", "미래에셋",
         "전화", "카톡", "카카오톡", "오픈채팅", "텔레그램", "이메일", "상담", "견적", "가입 문의",
         "맞춤", "추천해", "연락처", "DM", "쪽지", "무조건", "100%", "보장됩니다", "비교해 드릴게요",
       ];
-      const companyWords = ["삼성", "KB", "메리츠", "DB", "현대해상", "한화", "교보", "흥국", "DB손해"];
-      const phoneRe = /01[016789][-. ]?\d{3,4}[-. ]?\d{4}|\b\d{2,3}-\d{3,4}-\d{4}\b/;
+      const companyWords = ["삼성", "KB", "메리츠", "DB", "현대해상", "한화", "교보", "흥국", "DB손해", "신한", "농협", "롯데", "라이나", "AIA"];
+      const phoneRe = /01[016789][-. ]?\d{3,4}[-. ]?\d{4}|0\d{1,2}[-. ]\d{3,4}[-. ]\d{4}|\b\d{2,3}-\d{3,4}-\d{4}\b/;
+      // ChatGPT·Claude 지적 반영: 유니코드 정규화(NFC)·공백 제거 형태까지 검사해 "가입문의"·"삼 성" 같은 변형을 막는다.
+      const normKo = (x) => String(x || "").normalize("NFC");
+      const noSpace = (x) => normKo(x).replace(/\s+/g, "");
+      const hasWord = (fullN, w) => fullN.includes(w) || noSpace(fullN).includes(noSpace(w));
       let noticeHits = {};
       for (const p of data.posts) {
-        const full = p.title + "\n" + p.body;
+        const full = normKo(p.title) + "\n" + normKo(p.body);
         if (phoneRe.test(full)) fail(errors, `[savejeong/${p.id}] 전화번호 형식 검출`);
         if (p.id === "notice") {
           // 공지사항은 '금지 안내'를 위해 금지어를 나열하는 운영 규칙 글 → 회사명·전화번호만 엄격히 0건 확인
-          for (const w of companyWords) if (full.includes(w)) fail(errors, `[savejeong/notice] 회사명 '${w}' 검출`);
-          for (const w of banned) if (full.includes(w)) noticeHits[w] = (noticeHits[w] || 0) + 1;
+          for (const w of companyWords) if (hasWord(full, w)) fail(errors, `[savejeong/notice] 회사명 '${w}' 검출`);
+          for (const w of banned) if (hasWord(full, w)) noticeHits[w] = (noticeHits[w] || 0) + 1;
           if (!/금융소비자\s*보호에\s*관한\s*법률|금소법/.test(full)) fail(errors, "[savejeong/notice] 금소법 근거 문구 누락");
           continue;
         }
@@ -1956,7 +2285,7 @@ export function runSelftest() {
             if (/\bDB\b/.test(full)) fail(errors, `[savejeong/${p.id}] 금지어 'DB' 검출`);
             continue;
           }
-          if (full.includes(w)) fail(errors, `[savejeong/${p.id}] 금지어 '${w}' 검출`);
+          if (hasWord(full, w)) fail(errors, `[savejeong/${p.id}] 금지어 '${w}' 검출`);
         }
         if (p.kind === "seed") {
           if (!/이 글은 일반 정보이며/.test(p.body)) fail(errors, `[savejeong/${p.id}] '일반 정보' 안내 한 줄 누락`);
@@ -1978,6 +2307,9 @@ export function runSelftest() {
     cs.posts.welcome.status = "unverified";
     if (postDecision(cs.posts.welcome) !== "skip-unverified") fail(errors, `[${key}] unverified 자동 스킵 오류`);
     if (postDecision(cs.posts.welcome, { retryUnverified: true }) !== "attempt") fail(errors, `[${key}] unverified 수동 재시도 오류`);
+    cs.posts.seed1.status = "publishing";
+    if (postDecision(cs.posts.seed1) !== "skip-unverified") fail(errors, `[${key}] publishing(등록 클릭 직후 중단) 자동 스킵 오류`);
+    if (postDecision(cs.posts.seed1, { retryUnverified: true }) !== "attempt") fail(errors, `[${key}] publishing 수동 재시도 오류`);
 
     // 게시판 매칭 로직 검증(기본 게시판 폴백 포함)
     const menus = data.boards.map((b, i) => ({ menuId: String(1000 + i), text: b.name }));
@@ -1986,13 +2318,46 @@ export function runSelftest() {
     const fb = findMenuForBoard([{ menuId: "9", text: "자유게시판" }], "없는게시판", { keepDefaultBoardIfMissing: true });
     if (!fb.fallback || !fb.menu || fb.menu.text !== "자유게시판") fail(errors, `[${key}] 기본 게시판 폴백 실패`);
 
-    summaries.push(`${key}: posts=${data.posts.length} chars=${data.posts.map((p) => `${p.id}:${p.body.replace(/\s/g, "").length}`).join(",")} totalNonSpace=${totalNonSpace}`);
+    summaries.push(
+      `${key}: slug=${data.slug} theme=${data.theme.parentKeywords[0]}>${data.theme.childKeywords[0]} openType=${data.openTypeLabel} boards=${data.boards.length} ` +
+        `posts=${data.posts.length} chars=${data.posts.map((p) => `${p.id}:${p.body.replace(/\s/g, "").length}`).join(",")} totalNonSpace=${totalNonSpace}`
+    );
   }
 
   // 공통 파서 테스트
   const tMenus = extractMenusFromHtml('<a href="/ArticleList.nhn?search.clubid=1&search.menuid=96"> 자유게시판 </a>');
   if (tMenus.length !== 1 || tMenus[0].menuId !== "96" || tMenus[0].text !== "자유게시판") fail(errors, "extractMenusFromHtml 테스트 실패");
   if (extractCafeIdFromText("https://cafe.naver.com/f-e/cafes/12345678") !== "12345678") fail(errors, "extractCafeIdFromText 테스트 실패");
+
+  // 카페 주소 정규식: 영문 소문자·숫자만 (밑줄·대문자·하이픈 금지)
+  if (!CAFE_SLUG_RE.test("moneysidejobnote") || !CAFE_SLUG_RE.test("savejeongins")) fail(errors, "CAFE_SLUG_RE 양성 테스트 실패");
+  for (const badSlug of ["moneysidejob_note", "savejeong_ins", "SavejeongIns", "savejeong-ins", "save jeong", "", "a", "a".repeat(31)]) {
+    if (CAFE_SLUG_RE.test(badSlug)) fail(errors, `CAFE_SLUG_RE 오탐(허용되면 안됨): '${badSlug}'`);
+  }
+  if (!isValidCafeSlug("abcdefghijklmnopqrst")) fail(errors, "20바이트 slug 허용 실패");
+  if (isValidCafeSlug("abcdefghijklmnopqrstu")) fail(errors, "20바이트 초과 slug 허용 오류");
+  if (!isValidCafeSlug("moneysidejobnote") || !isValidCafeSlug("savejeongins")) fail(errors, "실제 slug isValidCafeSlug 실패");
+  if (NAVER_OPEN_TYPES_20261223.IMMEDIATELY_JOIN.label !== "공개(바로 가입)") fail(errors, "가입 설정 라벨 상수 오류");
+  if (!/바로 가입/.test(NAVER_OPEN_TYPES_20261223.IMMEDIATELY_JOIN.listLabel)) fail(errors, "가입 설정 listLabel 상수 오류");
+
+  // 옛 슬러그(_) state.json 마이그레이션
+  const legacy = { version: 1, cafes: { moneysidejob_note: { slug: "moneysidejob_note", posts: { notice: { status: "posted" } } }, savejeong_ins: { slug: "savejeong_ins", posts: {} } } };
+  migrateLegacySlugs(legacy);
+  if (!legacy.cafes.moneysidejobnote || legacy.cafes.moneysidejob_note) fail(errors, "legacy slug state 마이그레이션 실패(myungli)");
+  if (!legacy.cafes.savejeongins || legacy.cafes.savejeong_ins) fail(errors, "legacy slug state 마이그레이션 실패(savejeong)");
+  if (legacy.cafes.moneysidejobnote.posts.notice.status !== "posted") fail(errors, "legacy slug state 마이그레이션 시 진행 상태 유실");
+  const both = { version: 1, cafes: { moneysidejob_note: { slug: "moneysidejob_note", posts: { notice: { status: "posted" }, seed2: { status: "posted" } } }, moneysidejobnote: { slug: "moneysidejobnote", created: true, posts: { notice: { status: "pending" } } } } };
+  migrateLegacySlugs(both);
+  if (both.cafes.moneysidejobnote.posts.notice.status !== "pending") fail(errors, "legacy 병합 시 새 키 우선 원칙 위반");
+  if (both.cafes.moneysidejobnote.posts.seed2.status !== "posted") fail(errors, "legacy 병합 시 옛 키에만 있는 글 상태 유실");
+  if (!both.cafes.moneysidejobnote.created) fail(errors, "legacy 병합 시 created 유지 실패");
+
+  // euc-kr not-found 안내 페이지 판정 (없는 카페도 HTTP 200 + euc-kr HTML 로 온다)
+  const nfBuf = Buffer.from("b5eeb7cfb5c820b3d7c0ccb9f620c4abc6e4b0a120bec6b4d5b4cfb4d9", "hex"); // "등록된 네이버 카페가 아닙니다" (euc-kr)
+  const nfText = decodeCafeHtml(nfBuf, "text/html; charset=euc-kr");
+  if (!nfText.includes("등록된 네이버 카페가 아닙니다")) fail(errors, "decodeCafeHtml(euc-kr) 테스트 실패");
+  if (!isNotFoundText(nfText)) fail(errors, "isNotFoundText(euc-kr 안내문) 테스트 실패");
+  if (isNotFoundText("중고나라 : 네이버 카페 정상 페이지")) fail(errors, "isNotFoundText 오탐");
 
   // 카페 만들기 라우트 검사 (2026-12-23 실제 라우트 = /ca-fe/home/create — /ca-fe/create 는 빈 화면)
   if (!process.env.CAFE_SETUP_CREATE_URL && URLS.create !== "https://cafe.naver.com/ca-fe/home/create") fail(errors, `카페 만들기 URL 기본값 오류: ${URLS.create}`);
@@ -2001,7 +2366,7 @@ export function runSelftest() {
   if (!isCreateRouteUrl("https://cafe.naver.com/ca-fe/home/create?x=1")) fail(errors, "isCreateRouteUrl(query) 실패");
   if (!isCreateRouteUrl("https://section.cafe.naver.com/ca-fe/create")) fail(errors, "isCreateRouteUrl(section /ca-fe/create) 실패");
   if (isCreateRouteUrl("https://cafe.naver.com/ca-fe/home")) fail(errors, "isCreateRouteUrl(/ca-fe/home) 오탐");
-  if (isCreateRouteUrl("https://cafe.naver.com/moneysidejob_note")) fail(errors, "isCreateRouteUrl(카페 주소) 오탐");
+  if (isCreateRouteUrl("https://cafe.naver.com/moneysidejobnote")) fail(errors, "isCreateRouteUrl(카페 주소) 오탐");
 
   if (errors.length) {
     console.error("SELFTEST FAILED:");
@@ -2045,7 +2410,7 @@ function runPlan(keys) {
 // ------------------------------------------------------------------ main
 
 function printHelp() {
-  console.log(`네이버 카페 2종(moneysidejob_note / savejeong_ins) 개설 보조 + 초기 글 5편 등록 스크립트
+  console.log(`네이버 카페 2종(moneysidejobnote / savejeongins) 개설 보조 + 초기 글 5편 등록 스크립트
 
 사용법:
   node cafe_setup.mjs --cafe myungli            (프로필 C:\\myungli-profile)
@@ -2099,6 +2464,13 @@ async function main() {
     if (process.stdout && process.stdout.setDefaultEncoding) process.stdout.setDefaultEncoding("utf8");
   } catch (e) {}
 
+  try {
+    acquireRunLock();
+    process.on("exit", releaseRunLock);
+  } catch (e) {
+    err(shortErr(e));
+    return e && e.code ? e.code : EXIT.ERROR;
+  }
   const state = loadState();
   let worstCode = EXIT.OK;
   const overall = [];

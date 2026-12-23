@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 // tools/build_data.mjs
-// 런칭팩 .md (원본 정본) -> data/moneysidejob_note.json / data/savejeong_ins.json 변환기
+// 런칭팩 .md (원본 정본) -> data/moneysidejobnote.json / data/savejeongins.json 변환기
 //
 // 사용:
 //   node tools/build_data.mjs <moneysidejob-note-launch-pack.md> <savejeong-ins-launch-pack.md> [outDir]
 //
 // 출력 JSON 구조:
 //   { slug, name, cafeUrl, account, profile, operatorName, category, summary, description,
-//     joinQuestion, joinAnswer, levelRule, visibility, theme, openTypeLabel, tags[], boards[],
+//     joinPolicy, levelUpRule, readPermission, visibility, theme, openTypeLabel, tags[], boards[],
 //     posts[{ id, kind, board, pin, title, tags[], body, disclaimer? }] }
+//
+// 2026-12-23: 카페 주소는 영문 소문자+숫자만(밑줄·대문자·하이픈 불가), 최대 20바이트(SectionCreateCafe 번들 maxByteCafeUrl=20).
+//   가입 설정은 자동승인(공개 카페(바로 가입)) — openTypeLabel 은 "공개(바로 가입)".
+//   카페 주제는 실제 네이버 테마 API(v2/themecafes → v1/directories/{id}/sub-directories)에 있는 이름만 쓴다:
+//     경제/금융 > 재테크(myungli), 경제/금융 > 보험(savejeong).
 //
 // 규칙:
 //   - 본문은 원문 그대로(공백 정규화 외 편집 없음). ✔ 0건.
@@ -22,18 +27,24 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PACK_ROOT = path.resolve(__dirname, "..");
 
+export const CAFE_SLUG_RE = /^[a-z0-9]{2,30}$/;
+export const CAFE_SLUG_MAX_BYTES = 20;
+
 const CAFE_DEFS = {
-  moneysidejob_note: {
+  moneysidejobnote: {
     account: "myungli",
     profile: "C:\\myungli-profile",
-    theme: { parentKeywords: ["경제", "금융", "재테크"], childKeywords: ["재테크"] },
-    openTypeLabel: "공개(가입 승인)",
+    // 네이버 카페 만들기 실제 테마(2026-12-23 API 확인): 대분류 "경제/금융" → 소분류 "재테크"
+    theme: { parentKeywords: ["경제/금융", "경제", "금융"], childKeywords: ["재테크"] },
+    openTypeLabel: "공개(바로 가입)",
   },
-  savejeong_ins: {
+  savejeongins: {
     account: "savejeong",
     profile: "C:\\savejeong-profile",
-    theme: { parentKeywords: ["생활", "건강"], childKeywords: ["보험", "금융"] },
-    openTypeLabel: "공개(가입 승인)",
+    // 네이버 카페 만들기 실제 테마(2026-12-23 API 확인): 대분류 "경제/금융" → 소분류 "보험"
+    // (기존 "생활/건강" 은 소분류가 맛집·요리·인테리어 등뿐이라 "보험·금융" 이 없어 소분류가 비었다.)
+    theme: { parentKeywords: ["경제/금융", "경제", "금융"], childKeywords: ["보험"] },
+    openTypeLabel: "공개(바로 가입)",
   },
 };
 
@@ -115,6 +126,8 @@ export function parseLaunchPack(mdText, slug) {
     slugFromTable = m ? m[1] : "";
   }
   if (slugFromTable !== slug) throw new Error(`슬러그 불일치: table=${slugFromTable} expected=${slug}`);
+  if (!CAFE_SLUG_RE.test(slugFromTable)) throw new Error(`카페 주소 형식 오류(영문 소문자·숫자만): ${slugFromTable}`);
+  if (Buffer.byteLength(slugFromTable, "utf8") > CAFE_SLUG_MAX_BYTES) throw new Error(`카페 주소가 ${CAFE_SLUG_MAX_BYTES}바이트를 넘습니다: ${slugFromTable}`);
 
   // --- 2. 검색어
   const tagIdx = findHeading(lines, /^###\s+검색어/);
@@ -186,9 +199,9 @@ export function parseLaunchPack(mdText, slug) {
     category: pick(/카테고리/) || "",
     summary: pick(/한 줄 소개/) || "",
     description: pick(/카페 소개/) || "",
-    joinQuestion: pick(/가입 질문/) || "",
-    joinAnswer: pick(/가입 답변 처리/) || "",
-    levelRule: pick(/등업 기준/) || "",
+    joinPolicy: pick(/가입 방식|가입 정책/) || "",
+    levelUpRule: pick(/등업 기준/) || "",
+    readPermission: pick(/글 읽기 권한|읽기 권한/) || "",
     visibility: pick(/공개 설정/) || "",
     theme: def.theme,
     openTypeLabel: def.openTypeLabel,
@@ -228,8 +241,8 @@ function main() {
   fs.mkdirSync(outDir, { recursive: true });
 
   const outputs = [
-    ["moneysidejob_note", myPath],
-    ["savejeong_ins", sjPath],
+    ["moneysidejobnote", myPath],
+    ["savejeongins", sjPath],
   ];
   for (const [slug, mdPath] of outputs) {
     const md = fs.readFileSync(mdPath, "utf8");

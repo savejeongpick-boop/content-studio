@@ -77,15 +77,15 @@ function Download-PackFile {
 
 Write-Host "[2/8] Downloading pack (script + data + tools + README)..." -ForegroundColor Cyan
 Download-PackFile -RelPath "cafe_setup.mjs" -DestPath (Join-Path $baseDir "cafe_setup.mjs")
-Download-PackFile -RelPath "data/moneysidejob_note.json" -DestPath (Join-Path $dataDir "moneysidejob_note.json")
-Download-PackFile -RelPath "data/savejeong_ins.json" -DestPath (Join-Path $dataDir "savejeong_ins.json")
+Download-PackFile -RelPath "data/moneysidejobnote.json" -DestPath (Join-Path $dataDir "moneysidejobnote.json")
+Download-PackFile -RelPath "data/savejeongins.json" -DestPath (Join-Path $dataDir "savejeongins.json")
 Download-PackFile -RelPath "tools/build_data.mjs" -DestPath (Join-Path $toolsDir "build_data.mjs")
 Download-PackFile -RelPath "tools/mock_browser.mjs" -DestPath (Join-Path $toolsDir "mock_browser.mjs")
 Download-PackFile -RelPath "tools/mock_test.mjs" -DestPath (Join-Path $toolsDir "mock_test.mjs")
 Download-PackFile -RelPath "README.md" -DestPath (Join-Path $baseDir "README.md")
 
 # JSON sanity check
-foreach ($jf in @("moneysidejob_note.json", "savejeong_ins.json")) {
+foreach ($jf in @("moneysidejobnote.json", "savejeongins.json")) {
     $jp = Join-Path $dataDir $jf
     $raw = [System.IO.File]::ReadAllText($jp, [System.Text.Encoding]::UTF8)
     $obj = $raw | ConvertFrom-Json
