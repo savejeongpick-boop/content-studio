@@ -1723,12 +1723,14 @@ const SE_ONE_PLACEHOLDER_SEL = ".se-placeholder";
 const SE_ONE_PLACEHOLDER_TEXT = "내용을 입력해주세요";
 const SE_ONE_BLIND_TEXTS = [SE_ONE_PLACEHOLDER_TEXT, "본문 컴포넌트 빈 줄"];
 const SE_ONE_TITLE_EXCLUDE = ".se-documentTitle, .se-component.se-documentTitle, .se-title-text, [data-a11y-title], .se-title";
+const SE_ONE_BODY_EDITABLE_SEL = ".se-main-container [contenteditable='true']";
 const SE_ONE_BODY_PARAS_CANDIDATES = [SE_ONE_BODY_PARAS_SEL, SE_ONE_BODY_PARAS_LOOSE_SEL];
 
 export const SE_ONE_SELECTORS = {
   root: SE_ONE_ROOT_SEL,
   bodyParagraphs: SE_ONE_BODY_PARAS_SEL,
   bodyParagraphsLoose: SE_ONE_BODY_PARAS_LOOSE_SEL,
+  bodyEditableFallback: SE_ONE_BODY_EDITABLE_SEL,
   placeholder: SE_ONE_PLACEHOLDER_SEL,
   placeholderText: SE_ONE_PLACEHOLDER_TEXT,
   titleExclude: SE_ONE_TITLE_EXCLUDE,
@@ -1825,6 +1827,25 @@ async function findSeOneBody(page) {
       if (pickIdx < 0) pickIdx = lastIdx;
       if (pickIdx < 0) continue;
       return { frame, locator: all.nth(pickIdx), selector: sel, kind: "se-one", parasSel: sel, paraCount: n, pickIdx };
+    }
+
+    // 2-b) 문단 셀렉터가 안 맞으면 .se-main-container 안의 contenteditable 중 제목 영역만 제외하고 허용
+    {
+      let ce = null;
+      try {
+        ce = frame.locator(SE_ONE_BODY_EDITABLE_SEL);
+      } catch (e) {}
+      const cn = ce ? await countOf(ce) : 0;
+      for (let i = 0; i < cn; i++) {
+        const el = ce.nth(i);
+        let vis = false;
+        try {
+          vis = await el.isVisible();
+        } catch (e) {}
+        if (!vis) continue;
+        if (await isInsideSelector(el, SE_ONE_TITLE_EXCLUDE)) continue;
+        return { frame, locator: el, selector: SE_ONE_BODY_EDITABLE_SEL, kind: "se-one-editable", parasSel: null, paraCount: 0, pickIdx: i };
+      }
     }
 
     for (const phSel of [
@@ -1928,6 +1949,16 @@ async function readEditorBody(body) {
   if (body.kind === "se-one" || body.kind === "se-one-placeholder") {
     const t = await readSeOneBody(frame, body);
     return t === null ? "" : t;
+  }
+  if (body.kind === "se-one-editable") {
+    // 문단 셀렉터가 없는 변형 — .se-main-container 안 contenteditable 의 innerText 만(페이지 전체가 아니다)
+    const t = await readSeOneBody(frame, body);
+    if (t !== null) return t;
+    try {
+      return cleanSeOneParagraphText(String((await body.locator.innerText({ timeout: T(3000) })) || ""));
+    } catch (e) {
+      return "";
+    }
   }
   // 뒤늦게 SE ONE 문단이 생겼으면 그쪽만 읽는다.
   const seOne = await readSeOneBody(frame, body);
@@ -2756,6 +2787,8 @@ export function runSelftest() {
     fail(errors, `SmartEditor ONE 본문 셀렉터 1순위 오류: ${SE_ONE_SELECTORS.bodyParagraphs}`);
   }
   if (SE_ONE_SELECTORS.placeholderText !== "내용을 입력해주세요") fail(errors, "SmartEditor ONE placeholder 문구 상수 오류");
+  if (SE_ONE_SELECTORS.bodyEditableFallback !== ".se-main-container [contenteditable='true']") fail(errors, "SmartEditor ONE contenteditable 폴백 셀렉터 오류");
+  if (!/se-documentTitle/.test(SE_ONE_SELECTORS.titleExclude)) fail(errors, "SmartEditor ONE 제목 영역 제외 셀렉터 누락");
   const cleanedPara = cleanSeOneParagraphText("내용을 입력해주세요\n본문 컴포넌트 빈 줄\n첫 문단\n둘째 문단");
   if (compact(cleanedPara) !== "첫문단둘째문단") fail(errors, `cleanSeOneParagraphText 실패: ${JSON.stringify(cleanedPara)}`);
   if (compact(cleanSeOneParagraphText("내용을 입력해주세요\n본문 컴포넌트 빈 줄")) !== "") {
