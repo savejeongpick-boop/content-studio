@@ -1,0 +1,229 @@
+#!/usr/bin/env node
+// tools/mock_test.mjs
+// cafe_setup.mjs 를 mock Playwright(tools/mock_browser.mjs)로 검증한다.
+//   A. existing  : 카페가 이미 있음 → 초기 글 5편 등록 → 재실행 시 전부 skip
+//   B. notexists : 카페 없음 → 개설 폼 자동 입력(name/url/대분류/소분류/공개설정) → (mock 사람이 만들기 완료) → 글 5편
+//   C. seed-only : 카페 없음 + --seed-only → 개설하지 않고 오류 종료
+//   D. captcha   : 글쓰기 화면 캡차 → exit 6 + state failed(CAPTCHA) + 진단 파일
+//   E. savejeong : 두 번째 카페(existing) 흐름 확인
+//
+// 사용: node tools/mock_test.mjs
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PACK_ROOT = path.resolve(__dirname, "..");
+const SCRIPT = path.join(PACK_ROOT, "cafe_setup.mjs");
+const MOCK = path.join(PACK_ROOT, "tools", "mock_browser.mjs");
+
+let failures = 0;
+const results = [];
+
+function assert(cond, msg) {
+  if (cond) {
+    results.push("  PASS " + msg);
+  } else {
+    failures++;
+    results.push("  FAIL " + msg);
+  }
+}
+
+function freshHome(name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cafe-mock-" + name + "-"));
+  fs.mkdirSync(path.join(dir, "logs"), { recursive: true });
+  return dir;
+}
+
+function runCase(name, { scenario, slug, dataFile, args, home }) {
+  const logPath = path.join(home, "mock_events_" + name + ".jsonl");
+  const env = {
+    ...process.env,
+    CAFE_SETUP_HOME: home,
+    CAFE_SETUP_MOCK_BROWSER: MOCK,
+    CAFE_SETUP_MOCK_SCENARIO: scenario,
+    CAFE_SETUP_MOCK_SLUG: slug || "moneysidejob_note",
+    CAFE_SETUP_MOCK_DATA: path.join(PACK_ROOT, "data", dataFile || (slug === "savejeong_ins" ? "savejeong_ins.json" : "moneysidejob_note.json")),
+    CAFE_SETUP_MOCK_LOG: logPath,
+    CAFE_SETUP_TIMEOUT_SCALE: "0.003",
+    CAFE_SETUP_PROFILE_MYUNGLI: path.join(home, "myungli-profile"),
+    CAFE_SETUP_PROFILE_SAVEJEONG: path.join(home, "savejeong-profile"),
+    CAFE_SETUP_HEADLESS: "1",
+  };
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], { env, encoding: "utf8", timeout: 60000 });
+  let events = [];
+  try {
+    events = fs
+      .readFileSync(logPath, "utf8")
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+  } catch (e) {}
+  let state = null;
+  try {
+    state = JSON.parse(fs.readFileSync(path.join(home, "state.json"), "utf8"));
+  } catch (e) {}
+  return { status: r.status, stdout: r.stdout || "", stderr: r.stderr || "", events, state, home };
+}
+
+function countEvents(events, type) {
+  return events.filter((e) => e.type === type).length;
+}
+
+function dataOf(slug) {
+  return JSON.parse(fs.readFileSync(path.join(PACK_ROOT, "data", slug + ".json"), "utf8"));
+}
+
+// ---------------- A. existing → seed → rerun skip
+{
+  const home = freshHome("A");
+  const data = dataOf("moneysidejob_note");
+  const r1 = runCase("A1", { scenario: "existing", args: ["--cafe", "myungli"], home });
+  results.push("[A] existing → seed");
+  assert(r1.status === 0, `exit 0 (got ${r1.status}) ${r1.status !== 0 ? r1.stderr.slice(-300) : ""}`);
+  const pub1 = r1.events.filter((e) => e.type === "publish");
+  assert(pub1.length === 5, `publish 5건 (got ${pub1.length})`);
+  const titlesOk = data.posts.every((p, i) => pub1[i] && pub1[i].title === p.title);
+  assert(titlesOk, "등록된 제목 5편이 정본과 일치");
+  const bodiesOk = data.posts.every((p, i) => pub1[i] && pub1[i].bodyLen === p.body.replace(/\s/g, "").length + (p.body.match(/\n/g) || []).length * 0);
+  // mock editor text 는 공백 그대로 보관하므로 원문 길이와 같아야 한다(앞뒤 trim 제외)
+  const bodiesMatch = data.posts.every((p, i) => pub1[i] && pub1[i].bodyLen === p.body.length);
+  assert(bodiesMatch, "본문 5편 길이가 정본 원문과 일치");
+  const st = r1.state && r1.state.cafes && r1.state.cafes.moneysidejob_note;
+  assert(st && st.created === true, "state.created=true");
+  assert(st && ["notice", "welcome", "seed1", "seed2", "seed3"].every((id) => st.posts[id].status === "posted"), "state 5편 모두 posted");
+  assert(pub1.every((e) => /articleId/.test(e.articleId) || e.articleId > 7000), "articleId 기록");
+  assert(r1.stdout.includes("posted=5"), "요약에 posted=5");
+
+  const r2 = runCase("A2", { scenario: "existing", args: ["--cafe", "myungli"], home });
+  results.push("[A] rerun → skip posted");
+  assert(r2.status === 0, `재실행 exit 0 (got ${r2.status})`);
+  assert(countEvents(r2.events, "publish") === 0, "재실행 시 publish 0건(전부 skip)");
+  assert(!r2.events.some((e) => e.type === "goto" && /articles\/write/.test(e.url)), "재실행 시 글쓰기 화면 진입 없음");
+  assert(r2.stdout.includes("SKIP(이미 게시 완료)"), "SKIP 로그 출력");
+}
+
+// ---------------- B. not exists → create prefill → seed
+{
+  const home = freshHome("B");
+  const data = dataOf("moneysidejob_note");
+  const r1 = runCase("B1", { scenario: "notexists", args: ["--cafe", "myungli"], home });
+  results.push("[B] not exists → create prefill → seed");
+  assert(r1.status === 0, `exit 0 (got ${r1.status}) ${r1.status !== 0 ? r1.stdout.slice(-600) + r1.stderr.slice(-400) : ""}`);
+  const fills = r1.events.filter((e) => e.type === "fill");
+  assert(fills.some((f) => f.field === "name" && f.value === data.name), "카페 이름 자동 입력");
+  assert(fills.some((f) => f.field === "url" && f.value === "moneysidejob_note"), "카페 주소(slug) 자동 입력");
+  const opts = r1.events.filter((e) => e.type === "option");
+  assert(opts.some((o) => o.select === "parent" && o.value.includes("경제")), "대분류 선택(경제·금융)");
+  assert(opts.some((o) => o.select === "child" && o.value === "재테크"), "소분류 선택(재테크)");
+  assert(opts.some((o) => o.select === "openType" && o.value === "공개(가입 승인)"), "공개 설정 '공개(가입 승인)'");
+  assert(r1.events.some((e) => e.type === "human-create-complete"), "개설 완료 감지 후 자동 진행");
+  const pubs = r1.events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5, `개설 후 글 5편 등록 (got ${pubs.length})`);
+  // menuId 가 정본 게시판 순서와 맞는지(첫 글 공지사항·이용규칙 → 3000)
+  assert(pubs[0] && pubs[0].menuId === "3000", "첫 글(공지)이 '공지사항·이용규칙' 메뉴(3000)로 감");
+  const st = r1.state && r1.state.cafes && r1.state.cafes.moneysidejob_note;
+  assert(st && st.created === true && st.cafeId === "555000111", "state.created / cafeId 기록");
+  assert(st && st.posts.notice.boardFallback === false, "게시판 정확 매칭(boardFallback=false)");
+
+  const r2 = runCase("B2", { scenario: "existing", args: ["--cafe", "myungli"], home });
+  assert(r2.status === 0 && countEvents(r2.events, "publish") === 0, "재실행 시 개설·게시 모두 skip");
+}
+
+// ---------------- C. seed-only + not exists → error, no create
+{
+  const home = freshHome("C");
+  const r = runCase("C", { scenario: "notexists", args: ["--cafe", "myungli", "--seed-only"], home });
+  results.push("[C] seed-only + not exists → 개설 안 함");
+  assert(r.status === 1, `exit 1 (got ${r.status})`);
+  assert(countEvents(r.events, "fill") === 0, "개설 폼 자동 입력 없음");
+  assert(countEvents(r.events, "publish") === 0, "게시 시도 없음");
+  assert(!r.events.some((e) => e.type === "goto" && /ca-fe\/create/.test(e.url)), "개설 화면 진입 없음");
+}
+
+// ---------------- D. captcha → exit 6 + diagnostics
+{
+  const home = freshHome("D");
+  const r = runCase("D", { scenario: "captcha", args: ["--cafe", "myungli"], home });
+  results.push("[D] captcha → 즉시 중단");
+  assert(r.status === 6, `exit 6 (got ${r.status})`);
+  const st = r.state && r.state.cafes && r.state.cafes.moneysidejob_note;
+  assert(st && st.posts.notice.status === "failed" && st.posts.notice.lastError === "CAPTCHA", "state notice failed(CAPTCHA)");
+  assert(st && st.posts.welcome.status === "pending", "다음 글은 시도하지 않음(pending)");
+  const logs = fs.readdirSync(path.join(home, "logs"));
+  assert(logs.some((f) => /^err_captcha_.*\.png$/.test(f)), "err_captcha_*.png 저장");
+  assert(logs.some((f) => /^diag_captcha_.*\.json$/.test(f)), "diag_captcha_*.json 저장");
+  assert(countEvents(r.events, "publish") === 0, "등록 클릭 없음");
+}
+
+// ---------------- E. savejeong existing
+{
+  const home = freshHome("E");
+  const data = dataOf("savejeong_ins");
+  const r = runCase("E", { scenario: "existing", slug: "savejeong_ins", dataFile: "savejeong_ins.json", args: ["--cafe", "savejeong"], home });
+  results.push("[E] savejeong existing → seed");
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-600) + r.stderr.slice(-300) : ""}`);
+  const pubs = r.events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5, `publish 5건 (got ${pubs.length})`);
+  assert(pubs.every((p, i) => p.title === data.posts[i].title), "savejeong 제목 5편 일치");
+  const st = r.state && r.state.cafes && r.state.cafes.savejeong_ins;
+  assert(st && st.posts.seed3.status === "posted", "savejeong seed3 posted");
+}
+
+// ---------------- G. default-board fallback (keepDefaultBoardIfMissing)
+{
+  const home = freshHome("G");
+  const logPath = path.join(home, "mock_events_G.jsonl");
+  const env = {
+    ...process.env,
+    CAFE_SETUP_HOME: home,
+    CAFE_SETUP_MOCK_BROWSER: MOCK,
+    CAFE_SETUP_MOCK_SCENARIO: "existing",
+    CAFE_SETUP_MOCK_SLUG: "moneysidejob_note",
+    CAFE_SETUP_MOCK_DATA: path.join(PACK_ROOT, "data", "moneysidejob_note.json"),
+    CAFE_SETUP_MOCK_LOG: logPath,
+    CAFE_SETUP_MOCK_DEFAULT_BOARD_ONLY: "1",
+    CAFE_SETUP_TIMEOUT_SCALE: "0.003",
+    CAFE_SETUP_PROFILE_MYUNGLI: path.join(home, "myungli-profile"),
+    CAFE_SETUP_HEADLESS: "1",
+  };
+  const r = spawnSync(process.execPath, [SCRIPT, "--cafe", "myungli"], { env, encoding: "utf8", timeout: 60000 });
+  let events = [];
+  try {
+    events = fs.readFileSync(logPath, "utf8").split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
+  } catch (e) {}
+  let state = null;
+  try {
+    state = JSON.parse(fs.readFileSync(path.join(home, "state.json"), "utf8"));
+  } catch (e) {}
+  results.push("[G] default board fallback (keepDefaultBoardIfMissing)");
+  assert(r.status === 0, `exit 0 (got ${r.status})`);
+  const pubs = events.filter((e) => e.type === "publish");
+  assert(pubs.length === 5 && pubs.every((p) => p.menuId === "3000"), "기본 게시판(자유게시판) 5편 모두 등록");
+  const st = state && state.cafes && state.cafes.moneysidejob_note;
+  assert(st && st.posts.notice.boardFallback === true && st.posts.notice.boardUsed === "자유게시판", "state.boardFallback=true / boardUsed=자유게시판");
+  assert(/BOARD_FALLBACK/.test(r.stdout), "BOARD_FALLBACK 로그 안내");
+  assert(/임시 등록된 글/.test(r.stdout), "수동 안내(기본 게시판 임시 등록) 출력");
+}
+
+// ---------------- F. selftest / plan
+{
+  const r = spawnSync(process.execPath, [SCRIPT, "--selftest"], { encoding: "utf8", timeout: 30000 });
+  results.push("[F] --selftest / --plan");
+  assert(r.status === 0 && /SELFTEST OK/.test(r.stdout), "--selftest exit 0 + SELFTEST OK");
+  const home = freshHome("F");
+  const p = spawnSync(process.execPath, [SCRIPT, "--plan", "--cafe", "all"], {
+    encoding: "utf8",
+    timeout: 30000,
+    env: { ...process.env, CAFE_SETUP_HOME: home },
+  });
+  assert(p.status === 0 && p.stdout.includes("다음 실행") && p.stdout.includes("savejeong_ins"), "--plan 출력 정상");
+}
+
+console.log(results.join("\n"));
+console.log("");
+console.log(failures === 0 ? "MOCK TEST OK (A~G 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+process.exit(failures === 0 ? 0 : 1);
