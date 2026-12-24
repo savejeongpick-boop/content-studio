@@ -6,7 +6,7 @@
 //  바뀐 점: 제목/태그/원고/링크를 코드에 박지 않고 sc_queue.json 에서 읽는다.
 //    - 카드마다 "naver.me 한 줄 + Enter" → 공식 OG 카드(.se-oglink) 생성 (카드 2장 연속도 지원: #3 레깅스)
 //    - 매거진 서식: 앰버 대가성 고지 박스 · 딥네이비 소제목 인용구 · '한눈에 보는 스펙' 표(specRows)
-//                  · 핵심 숫자 컬러 강조 · 첫째/둘째/셋째 체크 포인트 · 출처 박스
+//                  · 핵심 숫자 컬러 강조 · 첫째/둘째/셋째 체크 포인트 · 출처 안내 문단(인용구 아님, <p>)
 //    - sc_state.json 에 발행 기록(id/url/logNo/publishedAt) → 재발행 방지 + state.json(10:00 정보글)과 minGapHours 6h 준수
 //
 // 사용:
@@ -576,6 +576,30 @@ function buildSpecTableHtml(post) {
   );
 }
 
+// '이 글의 기준과 출처' 안내 문단.
+// 인용구(<blockquote>)로 내보내면 Naver SmartEditor ONE 이 통째로 se-quotation 컴포넌트로 감싸버린다.
+// 그래서 차분한 회색 글씨의 일반 문단(<p>)으로 출력한다 — 첫 줄의 '■ ' 기호는 화면에서만 떼고
+// 큐 원문(sc_queue.json)의 문자열은 그대로 둔다.
+// 주의: 배경색·테두리(border/background)가 있는 <p> 는 SE ONE 이 한칸짜리 표(se-table) 박스로 바꿔버리므로
+//       border 를 넣지 않고 글자색·크기·행간만으로 차분하게 만든다.
+function sourceParagraphHtml(raw) {
+  const lines = String(raw == null ? "" : raw)
+    .split(/\r?\n/)
+    .map((ln) => ln.trim())
+    .filter((ln) => ln.length > 0);
+  if (!lines.length) return "";
+  const head = lines[0].replace(/^■\s*/, "");
+  const rest = lines.slice(1).map(escHtml);
+  return (
+    '<p style="margin:26px 0 8px 0;color:#6b7280;font-size:13px;line-height:1.65;">' +
+    '<strong style="color:#4b5563;">' +
+    escHtml(head) +
+    "</strong>" +
+    (rest.length ? "<br>" + rest.join("<br>") : "") +
+    "</p>"
+  );
+}
+
 function blocksToHtml(blocks, ctx) {
   const c = ctx || {};
   const ogUrls = c.ogUrls || [];
@@ -614,14 +638,9 @@ function blocksToHtml(blocks, ctx) {
       );
       continue;
     }
-    // 5) 기준과 출처 차분한 박스
+    // 5) 기준과 출처 안내 문단 — 인용구(<blockquote>) 아님, <p> 로만 출력
     if (type === "source" || raw.startsWith("■ 이 글의 기준과 출처")) {
-      const slines = raw.split("\n").map(escHtml);
-      out.push(
-        '<blockquote style="margin:24px 0 8px 0;padding:12px 14px;background:#f6f7f9;border-left:3px solid #9ca3af;color:#6b7280;font-size:13px;line-height:1.65;">' +
-          slines.join("<br>") +
-          "</blockquote>"
-      );
+      out.push(sourceParagraphHtml(raw));
       continue;
     }
     // 6) 체크 포인트 문단 (첫째/둘째/셋째)
@@ -2447,7 +2466,16 @@ function runSelftest() {
     if (p.no === 1 || p.no === 2 || p.no === 5 || p.no === 6) {
       ok(html.indexOf("border-left:3px solid #d97706") >= 0, id + ": check-point (첫째/둘째/셋째) box missing in HTML");
     }
-    ok(html.indexOf("background:#f6f7f9") >= 0, id + ": source box missing in HTML");
+    ok(
+      html.indexOf('<p style="margin:26px 0 8px 0;color:#6b7280;font-size:13px;line-height:1.65;">') >= 0,
+      id + ": source paragraph (<p>) missing in HTML"
+    );
+    ok(
+      (html.match(/<blockquote[^>]*>[^]*?<\/blockquote>/g) || []).every((seg) => !/기준과\s*출처/.test(seg)),
+      id + ": source must NOT be inside <blockquote>"
+    );
+    ok(html.indexOf("■") < 0, id + ": source heading must be stripped of ■ in HTML");
+    ok(html.indexOf('<strong style="color:#4b5563;">') >= 0, id + ": source heading <strong> missing in HTML");
     ok(html.indexOf('style="color:#1b365d;font-weight:700;"') >= 0, id + ": number highlight missing in HTML");
     const plain = blocksToPlain(blocks, { ogUrls: ogUrls });
     ok(plain.indexOf("→ https://naver.me/") >= 0, id + ": link line missing in plain text");
@@ -2473,7 +2501,7 @@ function runSelftest() {
   for (const b of bannedFragments) {
     if (lowerSrc.indexOf(b.toLowerCase()) >= 0) problems.push("banned token present in source: " + b);
   }
-  const required = [".se-oglink", "naver.me", "open_public", "tag-input", "layer_publish", "chromiumSandbox", "se-flayer", "specRows", "pending_draft", "#fff8e1", "#eef3f9", "#1b365d", "#b45309"];
+  const required = [".se-oglink", "naver.me", "open_public", "tag-input", "layer_publish", "chromiumSandbox", "se-flayer", "specRows", "pending_draft", "#fff8e1", "#eef3f9", "#1b365d", "#b45309", "#6b7280", "#4b5563"];
   for (const r of required) {
     if (lowerSrc.indexOf(r.toLowerCase()) < 0) problems.push("required token missing in source: " + r);
   }

@@ -497,10 +497,22 @@ async function selftest() {
       const st = blocksStatsLocal(post.blocks);
       if (st.charsNoSpace < 300) problems.push(tag + ": text too short (" + st.charsNoSpace + ")");
       if (st.quotes < 1) problems.push(tag + ": no quote blocks");
+      // '기준과 출처' 블록은 인용구(se-quotation)가 아니라 일반 문단(<p>)으로 나가야 한다
+      const htmlOut = blocksToHtml(post.blocks);
+      if (!/<p style="[^"]*color:#6b7280;font-size:13px;line-height:1.65;">/.test(htmlOut)) {
+        problems.push(tag + ": source paragraph (<p>) missing in HTML");
+      }
+      if ((htmlOut.match(/<blockquote[^>]*>[^]*?<\/blockquote>/g) || []).some((seg) => /기준과\s*출처/.test(seg))) problems.push(tag + ": source must NOT be inside <blockquote>");
+      if (htmlOut.indexOf("■") >= 0) problems.push(tag + ": source heading must be stripped of ■ in HTML");
+      if (htmlOut.indexOf('<strong style="color:#4b5563;">') < 0) problems.push(tag + ": source heading <strong> missing in HTML");
     } catch (e) {
       problems.push(tag + ": " + shortErr(e));
     }
   }
+  // 템플릿 단위 검사: '■ 기준과 출처 (날짜)' 형식도 ■ 를 떼고 <p> 로만 나가야 한다
+  const sampleSourceHtml = blocksToHtml([{ type: "paragraph", text: "■ 기준과 출처 (2026.12.23)\nMicrosoft Excel 지원 문서" }]);
+  if (sampleSourceHtml.indexOf("<blockquote") >= 0) problems.push("sample source rendered as <blockquote>");
+  if (sampleSourceHtml.indexOf('<strong style="color:#4b5563;">기준과 출처 (2026.12.23)</strong>') < 0) problems.push("sample source heading mismatch");
   if (problems.length) {
     console.log("SELFTEST FAIL: " + problems.join(" | "));
     return EXIT.ERROR;
@@ -1093,11 +1105,35 @@ function escHtml(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// '이 글의 기준과 출처' 안내 문단.
+// 인용구(<blockquote>)로 내보내면 Naver SmartEditor ONE 이 통째로 se-quotation 컴포넌트로 감싸버린다.
+// 그래서 차분한 회색 글씨의 일반 문단(<p>)으로 출력한다 — 첫 줄의 '■ ' 기호는 화면에서만 떼고
+// posts/*/post.json 원문은 그대로 둔다.
+// 주의: 배경색·테두리(border/background)가 있는 <p> 는 SE ONE 이 한칸짜리 표(se-table) 박스로 바꿔버리므로
+//       border 를 넣지 않고 글자색·크기·행간만으로 차분하게 만든다.
+function sourceParagraphHtml(raw) {
+  const lines = String(raw == null ? "" : raw)
+    .split(/\r?\n/)
+    .map((ln) => ln.trim())
+    .filter((ln) => ln.length > 0);
+  if (!lines.length) return "";
+  const head = lines[0].replace(/^■\s*/, "");
+  const rest = lines.slice(1).map(escHtml);
+  return (
+    '<p style="margin:26px 0 8px 0;color:#6b7280;font-size:13px;line-height:1.65;">' +
+    '<strong style="color:#4b5563;">' +
+    escHtml(head) +
+    "</strong>" +
+    (rest.length ? "<br>" + rest.join("<br>") : "") +
+    "</p>"
+  );
+}
+
 // ------------------------------------------------------------------ 매거진 서식 HTML 템플릿
 // 2026-12-21 확정 톤 (publish_sc1_final.mjs 1736ee0 / publish_sc_queue.mjs 4242901 와 동일 계열)
 //   1) notice  : 대가성 고지 전용 앰버 박스 (#fff8e1 / #e6b450 / #9a4d00) — 기존 스타일 그대로 유지
 //   2) quote   : 소제목 인용구 — 딥네이비 좌측 바(#1b365d) + 연한 배경(#eef3f9) + 18px 굵게
-//   3) source  : '■ 기준과 출처 (YYYY.MM.DD)' / '■ 이 글의 기준과 출처' — 차분한 회색 카드(#f6f7f9 / #6b7280 / 13px)
+//   3) source  : '■ 기준과 출처 (YYYY.MM.DD)' / '■ 이 글의 기준과 출처' — 차분한 회색 안내 문단(<p> · #6b7280 / 13px · 인용구 아님)
 //   4) 체크 포인트(첫째,·둘째,·셋째,) — 연한 카드(#fafbfc) + 앰버 좌측 바(#d97706)
 //   5) 본문    : 16px · line-height 1.85 · 아래 여백 15px + 핵심 숫자 딥네이비 굵게
 const HL_NUM = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?";
@@ -1140,14 +1176,9 @@ function blocksToHtml(blocks) {
           "</blockquote>"
         );
       }
-      // 3) 기준과 출처: 차분한 회색 카드 (숫자 강조 없음)
+      // 3) 기준과 출처: 차분한 회색 안내 문단 (숫자 강조 없음, 인용구 아님 — <p> 로만 출력)
       if (/^■\s*(이 글의\s*)?기준과 출처/.test(raw)) {
-        const slines = raw.split("\n").map(escHtml);
-        return (
-          '<blockquote style="margin:24px 0 8px 0;padding:12px 14px;background:#f6f7f9;border-left:3px solid #9ca3af;color:#6b7280;font-size:13px;line-height:1.65;">' +
-          slines.join("<br>") +
-          "</blockquote>"
-        );
+        return sourceParagraphHtml(raw);
       }
       // 4) 체크 포인트 문단 (첫째, / 둘째, / 셋째,)
       if (/^(첫째|둘째|셋째),/.test(raw)) {
