@@ -24,6 +24,16 @@
 //    - 저장 후에는 모바일 공개 페이지(m.blog.naver.com/{blog}/{logNo})에서 '기준과 출처'가
 //      se-quotation 밖으로 나왔는지 확인한다.
 //
+//  교체 경로 (2026-12-24 실제 SE ONE 실측 반영)
+//    0) 대상 인용구 표식 → 실제 클릭으로 활성화 (실제 SE ONE 은 클릭해야 편집 커서가 들어간다)
+//    1) contenteditable 편집 호스트가 있으면 기존 경로: A) 전체 선택 위 붙여넣기, B) 비우기→블록 제거→재입력
+//    2) 실제 PostUpdateForm.naver 의 SE ONE 은 인용구 안팎에 contenteditable="true" 가 없다 →
+//       C) 컴포넌트 삭제 컨텍스트 툴바 '삭제' 클릭 → (안 되면) 컴포넌트 선택 후 Delete → (안 되면)
+//          안쪽 글자 Backspace 소거 후 빈 인용구 Backspace → 빈 문단 슬롯에 새 <p> 붙여넣기(또는 키보드 입력)
+//       각 단계는 직후 스냅샷으로 확인하고, 어긋나면 Ctrl+Z 복원을 확인한 뒤 저장 없이 exit 7 +
+//       진단 덤프(대상 outerHTML·조상 contenteditable 사슬·보이는 툴바 버튼)를 logs/ 에 남긴다.
+//    - 컴포넌트 툴바 글자(위치이동·삭제 등)는 스냅샷 텍스트에서 제외한다 (UI_SEL).
+//
 //  사용 (C:\myungli-publisher 에서):
 //    node tools\fix_source_quotation.mjs --selftest            브라우저 없이 정적 점검 (기본 myungli 7편)
 //    node tools\fix_source_quotation.mjs --selftest --blog=savejeong   savejeong 2편 점검
@@ -530,62 +540,117 @@ async function layerOpen(frame) {
   return false;
 }
 
-async function openPublishPanel(page, frame) {
-  if (await layerOpen(frame)) return true;
-  let opener = await firstVisible(frame, S.publishOpen, T(8000));
-  if (!opener) {
-    for (const scope of [frame, page.mainFrame()]) {
-      try {
-        const tagged = await scope.evaluate(() => {
-          document.querySelectorAll("[data-fsq-pubopen]").forEach((e) => e.removeAttribute("data-fsq-pubopen"));
-          const btns = Array.from(document.querySelectorAll("button, [role='button']"));
-          const hits = [];
-          for (const b of btns) {
-            const r = b.getBoundingClientRect();
-            const cs = getComputedStyle(b);
-            if (r.width < 10 || r.height < 10 || cs.display === "none" || cs.visibility === "hidden") continue;
-            const t = String(b.innerText || "").replace(/\s+/g, " ").trim();
-            if (/^(발행|발행하기|수정|수정하기|수정\s*완료)$/.test(t) && !b.disabled) hits.push({ b, top: r.top });
-          }
-          if (!hits.length) return false;
-          hits.sort((a, b) => a.top - b.top);
-          hits[0].b.setAttribute("data-fsq-pubopen", "1");
-          return true;
-        });
-        if (tagged) {
-          const loc = scope.locator("[data-fsq-pubopen='1']").first();
-          await clickLoc(loc, T(6000));
-          await sleep(1200);
-          if (await layerOpen(frame)) return true;
-        }
-      } catch (e) {}
-    }
-    opener = await firstVisible(frame, S.publishOpen, 0);
+// 발행/수정 패널은 에디터 프레임 안에 열릴 수도, 같은 페이지의 최상위 문서에 열릴 수도 있다
+// (PostUpdateForm.naver 는 최상위 문서가 에디터, 폴백 경로는 iframe#mainFrame).
+// 저장 단계 전체를 '패널이 실제로 열린 프레임' 기준으로 처리하도록 후보를 순서대로 본다.
+function scopeFrames(page, frame) {
+  const out = [];
+  try {
+    if (frame) out.push(frame);
+  } catch (e) {}
+  try {
+    const mf = page.mainFrame();
+    if (mf && out.indexOf(mf) < 0) out.push(mf);
+  } catch (e) {}
+  try {
+    for (const f of page.frames()) if (out.indexOf(f) < 0) out.push(f);
+  } catch (e) {}
+  return out;
+}
+
+async function panelOpenIn(page, frame) {
+  for (const f of scopeFrames(page, frame)) {
+    try {
+      if (await layerOpen(f)) return f;
+    } catch (e) {}
   }
-  if (opener && !(await layerOpen(frame))) {
-    await clickLoc(opener.loc, T(6000));
-    await sleep(900);
-    if (!(await layerOpen(frame))) {
-      const c = await clickByLabel(frame, "^(발행|발행하기|수정|수정하기)$", "i", { maxLen: 10, excludeSrc: "예약|임시\\s*저장|취소|삭제|닫기|발행\\s*설정" });
+  return null;
+}
+
+async function panelReadyIn(page, frame) {
+  for (const f of scopeFrames(page, frame)) {
+    try {
+      if (await layerOpen(f)) return f;
+    } catch (e) {}
+    try {
+      const cat = await firstVisible(f, S.categoryOpen, 0);
+      if (cat) return f;
+    } catch (e) {}
+  }
+  return null;
+}
+
+async function openPublishPanel(page, frame) {
+  let pf0 = await panelOpenIn(page, frame);
+  if (pf0) return pf0;
+  const scopes = scopeFrames(page, frame);
+  // 1) 실측 셀렉터(tpb.publish / publish_btn) 우선
+  for (const scope of scopes) {
+    let opener = null;
+    try {
+      opener = await firstVisible(scope, S.publishOpen, 0);
+    } catch (e) {
+      opener = null;
+    }
+    if (opener) {
+      await clickLoc(opener.loc, T(6000));
+      await sleep(1000);
+      const pf = await panelOpenIn(page, frame);
+      if (pf) return pf;
+    }
+  }
+  // 2) 화면 글자가 '발행/수정' 인 보이는 버튼 클릭 (여러 프레임·여러 후보 순서대로)
+  for (const scope of scopes) {
+    try {
+      const tagged = await scope.evaluate(() => {
+        document.querySelectorAll("[data-fsq-pubopen]").forEach((e) => e.removeAttribute("data-fsq-pubopen"));
+        const btns = Array.from(document.querySelectorAll("button, [role='button']"));
+        const hits = [];
+        for (const b of btns) {
+          const r = b.getBoundingClientRect();
+          const cs = getComputedStyle(b);
+          if (r.width < 10 || r.height < 10 || cs.display === "none" || cs.visibility === "hidden") continue;
+          const t = String(b.innerText || "").replace(/\s+/g, " ").trim();
+          if (/^(발행|발행하기|수정|수정하기|수정\s*완료)$/.test(t) && !b.disabled) hits.push({ b, top: r.top });
+        }
+        if (!hits.length) return false;
+        hits.sort((a, b) => a.top - b.top);
+        hits[0].b.setAttribute("data-fsq-pubopen", "1");
+        return true;
+      });
+      if (tagged) {
+        const loc = scope.locator("[data-fsq-pubopen='1']").first();
+        await clickLoc(loc, T(6000));
+        await sleep(1200);
+        const pf = await panelOpenIn(page, frame);
+        if (pf) return pf;
+      }
+    } catch (e) {}
+  }
+  // 3) 라벨 폴백
+  for (const scope of scopes) {
+    try {
+      const c = await clickByLabel(scope, "^(발행|발행하기|수정|수정하기)$", "i", { maxLen: 10, excludeSrc: "예약|임시\\s*저장|취소|삭제|닫기|발행\\s*설정" });
       if (c) {
         event("PANEL", "opened via label fallback: " + c.label);
         await sleep(900);
+        const pf = await panelOpenIn(page, frame);
+        if (pf) return pf;
       }
-    }
+    } catch (e) {}
   }
   const deadline = Date.now() + T(15000);
   while (Date.now() < deadline) {
-    if (await layerOpen(frame)) {
+    const pf = await panelReadyIn(page, frame);
+    if (pf) {
       await sleep(600);
-      return true;
-    }
-    const cat = await firstVisible(frame, S.categoryOpen, 0);
-    if (cat) {
-      await sleep(300);
-      return true;
+      return pf;
     }
     await sleep(250);
   }
+  try {
+    await shot(page, "fix_source_quotation_panel_not_opened");
+  } catch (e) {}
   throw new StageError("publish-panel", "발행/수정 설정 패널(layer_publish)이 열리지 않았습니다.", EXIT.SAFE_STOP);
 }
 
@@ -771,10 +836,16 @@ async function editorSnapshot(frame) {
       const CITE_SEL = ".se-cite, .se-quotation-cite";
       const PH_LINE_RE = /^출처를?\s*입력(?:하세요|해\s*주세요|해주세요)?[.…]?$/;
       const BLOCK_TAG = /^(P|DIV|BLOCKQUOTE|LI|UL|OL|H[1-6]|TR|TD|TH|TABLE|SECTION|ARTICLE|FIGURE|FIGCAPTION|CITE|PRE)$/;
-      // 플레이스홀더(.se-placeholder 등)와, 내용이 플레이스홀더뿐이라 비어 버린 출처 칸(.se-cite)을 뺀 복제본.
+      // 실제 SE ONE 편집 화면에는 컴포넌트마다 컨텍스트 툴바(위치이동·삭제 등 버튼 글자)가 DOM 안에 함께 들어 있다.
+      // (2026-12-24 실측 [EDITOR] 로그: 제목 텍스트에 '위치이동제목 배경 사진 삭제 취소확인' 이 섞여 들어옴)
+      // 툴바는 본문 내용이 아니므로 스냅샷 텍스트에서 통째로 뺀다 — 편집 전후 비교·줄 추출이 툴바 글자에 흔들리지 않게.
+      const UI_SEL =
+        ".se-component-toolbar, [class*='context-toolbar'], [class*='component-toolbar'], .__se-toolbar-slot, [class*='toolbar-slot'], [class*='se-toolbar']";
+      // 플레이스홀더(.se-placeholder 등)와, 내용이 플레이스홀더뿐이라 비어 버린 출처 칸(.se-cite), 컴포넌트 툴바를 뺀 복제본.
       const cleanClone = (el) => {
         const clone = el.cloneNode(true);
         clone.querySelectorAll(PH_SEL).forEach((n) => n.remove());
+        clone.querySelectorAll(UI_SEL).forEach((n) => n.remove());
         clone.querySelectorAll(CITE_SEL).forEach((n) => {
           const t = String(n.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
           if (t.length === 0 || PH_LINE_RE.test(t)) n.remove();
@@ -1244,6 +1315,743 @@ async function selectQuoteText(frame) {
   }
 }
 
+// ------------------------------------------------------------------ 실제 SE ONE(무-contenteditable) 컴포넌트 교체 경로
+//
+// 2026-12-24 실 PC 로그: dry-run 9/9 통과, live 9/9 가 [select] no-contenteditable 로 중단.
+//   → 실제 PostUpdateForm.naver 의 SmartEditor ONE 은 인용구 컴포넌트 안팎 어디에도
+//     contenteditable="true" 속성을 두지 않는다(편집기는 클릭·키보드 이벤트를 자체 커서 모델로 처리).
+//   → 그래서 contenteditable 이 없으면: 컴포넌트 클릭 → 컨텍스트 툴바 '삭제' (또는 선택 후 Delete,
+//     또는 안쪽 글자 Backspace 소거 후 빈 인용구 Backspace) → 빈 문단 슬롯에 새 <p> 붙여넣기/입력.
+//     모든 단계는 직후 스냅샷으로 확인하고, 어긋나면 Ctrl+Z 로 원복을 확인한 뒤 저장 없이 exit 7 + 진단 덤프.
+
+// 대상 인용구(기준과 출처를 담은 se-quotation 정확히 1개)에 data-fsq='1' 표식을 붙인다.
+async function markTargetQuote(frame) {
+  try {
+    return await frame.evaluate(() => {
+      const ZW = /[\u200b-\u200d\ufeff]/g;
+      const PH_SEL = ".se-placeholder, .__se_placeholder, .se-blind, [aria-hidden=\"true\"]";
+      const CITE_SEL = ".se-cite, .se-quotation-cite";
+      const PH_LINE_RE = /^출처를?\s*입력(?:하세요|해\s*주세요|해주세요)?[.…]?$/;
+      const cleanClone = (el) => {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll(PH_SEL).forEach((n) => n.remove());
+        clone.querySelectorAll(CITE_SEL).forEach((n) => {
+          const t = String(n.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+          if (t.length === 0 || PH_LINE_RE.test(t)) n.remove();
+        });
+        return clone;
+      };
+      const cleanFlat = (el) => String(cleanClone(el).textContent || "").replace(ZW, "").replace(/\s+/g, "");
+      document.querySelectorAll("[data-fsq='1']").forEach((e) => e.removeAttribute("data-fsq"));
+      const inTitle = (el) => !!(el && el.closest && (el.closest(".se-documentTitle") || el.closest("[data-a11y-title='제목']")));
+      const comps = Array.from(document.querySelectorAll(".se-component")).filter((c) => !inTitle(c));
+      const hits = comps.filter(
+        (c) => (c.classList.contains("se-quotation") || !!c.querySelector(".se-quotation-container")) && cleanFlat(c).indexOf("기준과출처") >= 0
+      );
+      if (hits.length !== 1) return { ok: false, reason: "quotation-count=" + hits.length };
+      hits[0].setAttribute("data-fsq", "1");
+      return { ok: true };
+    });
+  } catch (e) {
+    return { ok: false, reason: shortErr(e) };
+  }
+}
+
+// data-fsq 대상 인용구 주변의 편집 가능 상태를 읽는다 (로그·덤프용 + 경로 선택용).
+async function quoteProbe(frame) {
+  try {
+    return await frame.evaluate(() => {
+      const c = document.querySelector("[data-fsq='1']");
+      const desc = (el) =>
+        el
+          ? {
+              tag: el.tagName,
+              cls: String(el.className || "").slice(0, 140),
+              id: el.id || "",
+              ce: el.getAttribute ? el.getAttribute("contenteditable") : null,
+            }
+          : null;
+      const label = (el) =>
+        String(el.getAttribute("aria-label") || el.getAttribute("title") || el.innerText || "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 24);
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 4 && r.height > 4 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0" && el.getClientRects().length > 0;
+      };
+      if (!c) return { ok: false, reason: "no-target" };
+      const ceIn = c.querySelectorAll("[contenteditable]").length;
+      const ceTrueIn = c.querySelectorAll("[contenteditable='true']").length;
+      let anc = null;
+      for (let a = c.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+        if (a.getAttribute && a.getAttribute("contenteditable") != null) {
+          anc = desc(a);
+          break;
+        }
+      }
+      const btns = Array.from(c.querySelectorAll("button, a, [role='button'], [class*='delete']"))
+        .filter(vis)
+        .slice(0, 12)
+        .map((b) => ({ t: label(b), cls: String(b.className || "").slice(0, 60) }));
+      const active = document.activeElement;
+      return {
+        ok: true,
+        compCls: String(c.className || "").slice(0, 140),
+        compSelected: c.classList.contains("se-is-selected"),
+        sectionSelected: !!c.querySelector(".se-is-selected"),
+        isCE: !!c.isContentEditable,
+        ceIn: ceIn,
+        ceTrueIn: ceTrueIn,
+        ancCE: anc,
+        docCE: document.querySelectorAll("[contenteditable]").length,
+        docCETrue: document.querySelectorAll("[contenteditable='true']").length,
+        active: desc(active || document.body),
+        activeInComp: !!(active && c.contains(active)),
+        buttons: btns,
+      };
+    });
+  } catch (e) {
+    return { ok: false, reason: shortErr(e) };
+  }
+}
+
+// 대상 인용구의 본문 문단(인용구 글자) 로케이터 — 출처 칸(.se-cite) 안의 문단(플레이스홀더 '출처 입력')은 제외.
+async function quoteParagraphLocator(frame, which) {
+  try {
+    const l = frame.locator("[data-fsq='1'] .se-quote .se-text-paragraph, [data-fsq='1'] .se-module.se-module-text.se-quote .se-text-paragraph");
+    if ((await l.count()) > 0) return which === "last" ? l.last() : l.first();
+  } catch (e) {}
+  const fb = frame.locator("[data-fsq='1'] .se-text-paragraph");
+  return which === "last" ? fb.last() : fb.first();
+}
+
+// 대상 인용구 본문을 실제 마우스 클릭으로 눌러 편집 커서를 넣고, 컴포넌트에 hover 해 컨텍스트 툴바를 띄운다.
+// (문서 내용은 바꾸지 않는다.)
+async function activateQuote(page, frame) {
+  try {
+    const pLoc = await quoteParagraphLocator(frame, "first");
+    let box = null;
+    try {
+      box = await pLoc.boundingBox({ timeout: T(2500) });
+    } catch (e) {
+      box = null;
+    }
+    let clicked = false;
+    if (box && box.width > 4 && box.height > 2) {
+      try {
+        await pLoc.scrollIntoViewIfNeeded({ timeout: T(2000) });
+      } catch (e) {}
+      try {
+        await pLoc.click({ position: { x: Math.max(2, Math.min(30, box.width / 2)), y: Math.max(2, Math.min(10, box.height / 2)) }, timeout: T(4000) });
+        clicked = true;
+      } catch (e) {}
+    }
+    if (!clicked) {
+      try {
+        await frame.locator("[data-fsq='1']").first().click({ timeout: T(4000) });
+        clicked = true;
+      } catch (e) {}
+    }
+    await sleep(T(350));
+    try {
+      await frame.locator("[data-fsq='1']").first().hover({ timeout: T(2000) });
+    } catch (e) {}
+    await sleep(T(250));
+    const probe = await quoteProbe(frame);
+    return { ok: clicked, probe: probe };
+  } catch (e) {
+    return { ok: false, reason: shortErr(e), probe: { ok: false, reason: shortErr(e) } };
+  }
+}
+
+// 대상 인용구를 지운 직후 상태 분류 (다른 컴포넌트·OG·다른 인용구가 그대로인지 포함).
+function classifyRemoval(before, snap) {
+  if (!snap || !snap.ok) return "snapshot-error";
+  const i0 = before.sourceQuotIdxs[0];
+  if (snap.sourceQuotIdxs.length > 0) return "text-remains";
+  if (snap.compCount === before.compCount - 1) {
+    if (snap.quotationCount !== before.quotationCount - 1) return "other-quote-lost";
+    if (snap.sourceIdxs.length > 0) return "text-moved";
+    return listSig(before, i0) === listSig(snap, -1) ? "removed" : "others-changed";
+  }
+  if (snap.compCount === before.compCount) {
+    const c = snap.comps[i0];
+    if (
+      c &&
+      c.type === "text" &&
+      c.flat.length === 0 &&
+      snap.quotationCount === before.quotationCount - 1 &&
+      snap.sourceIdxs.length === 0 &&
+      listSig(before, i0) === listSig(snap, i0)
+    ) {
+      return "converted";
+    }
+  }
+  return "unexpected";
+}
+
+// i0 자리 컴포넌트가 아직 인용구일 때 남은 글자 수(스냅샷 flat 기준). 인용구가 아니면 -1.
+function remainingOfQuote(snap, i0) {
+  if (!snap || !snap.ok) return -2;
+  const c = snap.comps[i0];
+  if (!c) return -1;
+  if (c.type !== "quotation" && !(c.flat && c.flat.length && snap.sourceQuotIdxs.length)) return -1;
+  return c.type === "quotation" ? c.flat.length : -1;
+}
+
+// i0 자리만 빼고 모든 컴포넌트가 그대로인가 (인용구 글자를 지우는 중간 단계 확인용)
+function othersUntouched(before, snap, i0) {
+  return !!(snap && snap.ok && snap.compCount === before.compCount && snap.quotationCount === before.quotationCount && listSig(before, i0) === listSig(snap, i0));
+}
+
+// C1-a) 컴포넌트 컨텍스트 툴바의 '삭제' 버튼 클릭 (실제 SE ONE 1순위)
+async function tryToolbarDelete(page, frame, before) {
+  const i0 = before.sourceQuotIdxs[0];
+  let found = null;
+  try {
+    found = await frame.evaluate(() => {
+      const c = document.querySelector("[data-fsq='1']");
+      if (!c) return { ok: false, reason: "no-target" };
+      document.querySelectorAll("[data-fsq-del='1']").forEach((e) => e.removeAttribute("data-fsq-del"));
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 4 && r.height > 4 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0" && el.getClientRects().length > 0;
+      };
+      const lab = (el) => String(el.getAttribute("aria-label") || el.getAttribute("title") || el.innerText || "").replace(/\s+/g, " ").trim();
+      const good = (t) => {
+        if (!t || t.length > 14) return false;
+        if (/전체|예약|임시|태그|댓글|신고|복사|이동|취소/.test(t)) return false;
+        return /^(삭제|삭제하기|지우기|블록\s*삭제|컴포넌트\s*삭제)$/.test(t) || /(^|\s)삭제$/.test(t);
+      };
+      const collect = (root) => {
+        const out = [];
+        const els = Array.from(root.querySelectorAll("button, a, [role='button'], [class*='delete'], [class*='remove']"));
+        for (const el of els) {
+          if (!vis(el)) continue;
+          const cls = String(el.className || "");
+          const t = lab(el);
+          const clsHit = /(se-[a-z-]*delete|delete[-_]?button|btn[-_]?delete|icon[-_]?delete|toolbar-item-delete)/i.test(cls);
+          if (good(t) || (clsHit && (!t || t.length <= 14))) out.push({ el: el, t: t || "(class)" + cls.slice(0, 40), cls: cls });
+        }
+        return out;
+      };
+      let hits = collect(c);
+      let where = "comp";
+      if (!hits.length) {
+        const cr = c.getBoundingClientRect();
+        const cy = cr.top + cr.height / 2;
+        const roots = Array.from(
+          document.querySelectorAll("[class*='context-toolbar'], [class*='component-toolbar'], [class*='se-toolbar'], [role='toolbar'], .__se-toolbar-slot")
+        );
+        const near = [];
+        for (const root of roots) {
+          if (c.contains(root)) continue;
+          for (const h of collect(root)) {
+            const r = h.el.getBoundingClientRect();
+            near.push({ el: h.el, t: h.t, cls: h.cls, dist: Math.abs(r.top + r.height / 2 - cy) });
+          }
+        }
+        near.sort((a, b) => a.dist - b.dist);
+        hits = near.filter((x) => x.dist <= 500).slice(0, 6);
+        where = "doc-toolbar";
+      }
+      if (!hits.length) return { ok: false, reason: "no-delete-button" };
+      const pick = hits[0];
+      pick.el.setAttribute("data-fsq-del", "1");
+      return { ok: true, where: where, label: pick.t, cls: String(pick.cls || "").slice(0, 80), count: hits.length, dist: pick.dist };
+    });
+  } catch (e) {
+    return { ok: false, reason: shortErr(e), summary: { ok: false, reason: shortErr(e) } };
+  }
+  if (!found || !found.ok) return { ok: false, reason: found ? found.reason : "probe-failed", summary: found };
+  const okClick = await clickLoc(frame.locator("[data-fsq-del='1']").first(), T(4000));
+  if (!okClick) return { ok: false, reason: "delete-click-failed", summary: found };
+  await sleep(T(700));
+  const snap = await editorSnapshot(frame);
+  const state = classifyRemoval(before, snap);
+  if (state === "removed" || state === "converted") return { ok: true, state: state, snap: snap, via: found.where, summary: found };
+  if (sameSnapshot(before, snap)) return { ok: false, reason: "delete-click-no-effect", summary: found };
+  return { ok: false, fatal: true, reason: "unexpected-after-delete-click: state=" + state, summary: found };
+}
+
+// C1-b) 컴포넌트 선택(.se-is-selected) 후 Delete/Backspace 키로 삭제
+async function tryKeyboardComponentDelete(page, frame, before) {
+  const sel = await frame.evaluate(() => {
+    const c = document.querySelector("[data-fsq='1']");
+    if (!c) return { ok: false, reason: "no-target" };
+    const isSel = () => c.classList.contains("se-is-selected") || !!c.querySelector(".se-is-selected");
+    if (isSel()) return { ok: true, already: true };
+    const r = c.getBoundingClientRect();
+    return { ok: true, already: false, x: r.left, y: r.top, w: r.width, h: r.height };
+  });
+  if (!sel.ok) return { ok: false, reason: sel.reason };
+  if (!sel.already) {
+    // 컴포넌트 가장자리(글자 바깥 여백) 클릭 = 컴포넌트 선택
+    try {
+      await frame.locator("[data-fsq='1']").first().click({ position: { x: 4, y: 4 }, timeout: T(2500), force: true });
+    } catch (e) {
+      try {
+        await page.mouse.click(sel.x + 6, sel.y + 6);
+      } catch (e2) {}
+    }
+    await sleep(T(350));
+    const st = await frame.evaluate(() => {
+      const c = document.querySelector("[data-fsq='1']");
+      return !!c && (c.classList.contains("se-is-selected") || !!c.querySelector(".se-is-selected"));
+    });
+    if (!st) return { ok: false, reason: "not-selected" };
+  }
+  for (const key of ["Delete", "Backspace"]) {
+    await page.keyboard.press(key).catch(() => {});
+    await sleep(T(550));
+    const snap = await editorSnapshot(frame);
+    const state = classifyRemoval(before, snap);
+    if (state === "removed" || state === "converted") return { ok: true, state: state, snap: snap, via: "key-" + key };
+    if (!sameSnapshot(before, snap)) return { ok: false, fatal: true, reason: "unexpected-after-" + key + ": state=" + state };
+  }
+  return { ok: false, reason: "key-delete-no-effect" };
+}
+
+// C1-c) 인용구 안쪽에서 Backspace 로 글자를 전부 지운 뒤 한 번 더 Backspace 로 블록을 없앤다.
+//   글자를 한 번에 지우지 못하는 편집기도 있어 12글자씩 나눠 지우고 매번 스냅샷으로 남은 글자를 확인한다.
+async function tryEraseInsideQuote(page, frame, before) {
+  const i0 = before.sourceQuotIdxs[0];
+  // 커서를 대상 인용구의 마지막 문단 안에 둔다 (출처 칸 .se-cite 문단은 제외)
+  let clicked = false;
+  try {
+    const loc = await quoteParagraphLocator(frame, "last");
+    const box = await loc.boundingBox({ timeout: T(2000) });
+    if (box) {
+      await loc.click({ position: { x: Math.max(2, Math.min(12, box.width / 3)), y: Math.max(2, Math.min(8, box.height / 2)) }, timeout: T(3000) });
+      clicked = true;
+    }
+  } catch (e) {}
+  if (!clicked) {
+    try {
+      await frame.locator("[data-fsq='1']").first().click({ timeout: T(2500) });
+      clicked = true;
+    } catch (e) {}
+  }
+  if (!clicked) return { ok: false, reason: "click-failed" };
+  await sleep(T(300));
+  // 커서가 이 인용구 안에 있는지 확인한다.
+  // 실제 SE ONE 은 숨은 입력칸(textarea)으로 포커스를 옮기기 때문에 window.getSelection 이 컴포넌트를 가리키지 않을 수 있다.
+  //   → 그래서 선택 정보는 참고만 하고, 확실하지 않으면 Backspace 한 번을 '탐침'으로 눌러
+  //     대상 인용구 글자 수가 정확히 1 줄고 다른 컴포넌트가 그대로인지로 검증한다. 어긋나면 즉시 Ctrl+Z 후 중단.
+  const ci = await caretInfo(frame);
+  await page.keyboard.press("End").catch(() => {});
+  await sleep(T(150));
+  let snap = await editorSnapshot(frame);
+  let state = classifyRemoval(before, snap);
+  if (state === "removed" || state === "converted") return { ok: true, state: state, snap: snap, via: "click-collapse" };
+  if (!sameSnapshot(before, snap)) return { ok: false, fatal: true, reason: "unexpected-after-click: state=" + state };
+  let remaining = remainingOfQuote(snap, i0);
+  if (remaining < 0) return { ok: false, fatal: true, reason: "quote-missing-after-click" };
+  let presses = 0;
+  let stall = 0;
+  const maxPresses = 2500;
+  const undoProbe = async () => {
+    for (let k = 0; k < 3; k++) {
+      await page.keyboard.press("Control+Z").catch(() => {});
+      await sleep(T(420));
+      if (sameSnapshot(before, await editorSnapshot(frame))) return true;
+    }
+    return false;
+  };
+  if (ci.compIdx !== i0) {
+    await page.keyboard.press("Backspace").catch(() => {});
+    presses += 1;
+    await sleep(T(200));
+    const probeSnap = await editorSnapshot(frame);
+    const pState = classifyRemoval(before, probeSnap);
+    if (pState === "removed" || pState === "converted") return { ok: true, state: pState, snap: probeSnap, via: "erase-probe-collapse", presses: presses };
+    const pRem = remainingOfQuote(probeSnap, i0);
+    const probeInQuote = othersUntouched(before, probeSnap, i0) && probeSnap.comps[i0] && probeSnap.comps[i0].type === "quotation";
+    if (!probeInQuote || pRem !== remaining - 1) {
+      const restored = await undoProbe();
+      return {
+        ok: false,
+        fatal: !restored,
+        reason: "backspace-probe-outside-target (caretCompIdx=" + ci.compIdx + ", state=" + pState + ", rem=" + pRem + "/" + remaining + ", restored=" + restored + ")",
+      };
+    }
+    remaining = pRem;
+  }
+  while (presses < maxPresses) {
+    const chunk = remaining > 0 ? Math.min(12, remaining) : 1;
+    for (let k = 0; k < chunk; k++) {
+      await page.keyboard.press("Backspace").catch(() => {});
+      presses += 1;
+    }
+    await sleep(T(120));
+    snap = await editorSnapshot(frame);
+    state = classifyRemoval(before, snap);
+    if (state === "removed" || state === "converted") return { ok: true, state: state, snap: snap, via: "erase-backspace", presses: presses };
+    const rem = remainingOfQuote(snap, i0);
+    if (rem === 0) {
+      if (remaining === 0) return { ok: false, fatal: false, reason: "collapse-no-effect (state=" + state + ")" };
+      remaining = 0;
+      continue;
+    }
+    if (rem < 0) return { ok: false, fatal: false, reason: "quote-lost-during-erase (state=" + state + ")" };
+    const stillQuote = othersUntouched(before, snap, i0) && snap.comps[i0] && snap.comps[i0].type === "quotation";
+    if (state !== "text-remains" && !stillQuote) return { ok: false, fatal: true, reason: "unexpected-during-erase: state=" + state };
+    if (rem >= remaining) {
+      stall += 1;
+      if (stall >= 2) return { ok: false, fatal: false, reason: "erase-no-progress (remaining=" + rem + ")" };
+    } else {
+      stall = 0;
+    }
+    remaining = rem;
+  }
+  return { ok: false, fatal: false, reason: "too-many-presses" };
+}
+
+// 삭제 후 빈 텍스트 슬롯이 없을 때: 이웃 문단에 커서 → Enter 로 새 문단을 만들어 i0 자리에 둔다.
+async function createSlotByEnter(page, frame, i0, snapAfterDelete) {
+  const log = (code, msg) => event(code, msg);
+  const verify = async () => {
+    const s = await editorSnapshot(frame);
+    if (!s.ok) return { ok: false };
+    if (s.compCount === snapAfterDelete.compCount + 1 && s.comps[i0] && s.comps[i0].type === "text" && s.comps[i0].flat.length === 0) {
+      // 새 빈 문단을 뺀 나머지가 그대로인지 확인
+      const arr = [];
+      for (let k = 0; k < s.compCount; k++) if (k !== i0) arr.push(sigOf(s.comps[k]));
+      const arrBefore = [];
+      for (let k = 0; k < snapAfterDelete.compCount; k++) arrBefore.push(sigOf(snapAfterDelete.comps[k]));
+      if (arr.join("\u0001") === arrBefore.join("\u0001")) return { ok: true, snap: s };
+    }
+    return { ok: false, snap: s };
+  };
+  const tryUndo = async () => {
+    for (let k = 0; k < 2; k++) {
+      await page.keyboard.press("Control+Z").catch(() => {});
+      await sleep(T(400));
+      const s = await editorSnapshot(frame);
+      if (sameSnapshot(snapAfterDelete, s)) return true;
+    }
+    return false;
+  };
+  const attempt = async (side) => {
+    const idx = side === "prev" ? i0 - 1 : i0;
+    const info = await frame.evaluate(
+      (arg) => {
+        const idx = arg[0];
+        const side = arg[1];
+        document.querySelectorAll("[data-fsq-neighbor='1']").forEach((e) => e.removeAttribute("data-fsq-neighbor"));
+        const inTitle = (el) => !!(el && el.closest && (el.closest(".se-documentTitle") || el.closest("[data-a11y-title='제목']")));
+        const comps = Array.from(document.querySelectorAll(".se-component")).filter((c) => !inTitle(c));
+        const c = comps[idx];
+        if (!c) return { ok: false, reason: "no-comp@" + idx };
+        if (!c.classList.contains("se-text")) return { ok: false, reason: "neighbor-type=" + String(c.className || "").slice(0, 60) };
+        const ps = Array.from(c.querySelectorAll(".se-text-paragraph"));
+        const p = side === "prev" ? ps[ps.length - 1] : ps[0];
+        if (!p) return { ok: false, reason: "no-paragraph" };
+        p.setAttribute("data-fsq-neighbor", "1");
+        return { ok: true };
+      },
+      [idx, side]
+    );
+    if (!info.ok) {
+      log("SLOT", "C2) " + side + " 이웃 문단 없음: " + info.reason);
+      return { ok: false };
+    }
+    const pLoc = frame.locator("[data-fsq-neighbor='1']").first();
+    let box = null;
+    try {
+      box = await pLoc.boundingBox({ timeout: T(2000) });
+    } catch (e) {}
+    try {
+      if (box) {
+        const px = side === "prev" ? Math.max(2, box.width - 6) : 3;
+        await pLoc.click({ position: { x: px, y: Math.max(2, Math.min(10, box.height / 2)) }, timeout: T(3000) });
+      } else {
+        await pLoc.click({ timeout: T(3000) });
+      }
+    } catch (e) {
+      log("SLOT", "C2) " + side + " 문단 클릭 실패: " + shortErr(e));
+      return { ok: false };
+    }
+    await sleep(T(250));
+    await page.keyboard.press(side === "prev" ? "End" : "Home").catch(() => {});
+    await sleep(T(120));
+    await page.keyboard.press("Enter").catch(() => {});
+    await sleep(T(600));
+    const v = await verify();
+    if (v.ok) {
+      log("SLOT", "C2) " + side + " 문단에서 Enter 로 새 빈 문단 idx=" + i0 + " 생성");
+      return { ok: true, snap: v.snap };
+    }
+    const restored = await tryUndo();
+    log("SLOT", "C2) " + side + " Enter 결과 불일치(compCount=" + (v.snap && v.snap.ok ? v.snap.compCount : "?") + ") → Ctrl+Z 복원=" + restored);
+    return { ok: false, restored: restored };
+  };
+  for (const side of ["prev", "next"]) {
+    const r = await attempt(side);
+    if (r.ok) return { ok: true, snap: r.snap, via: side + "-enter" };
+    if (r.restored === false) return { ok: false, reason: "enter-undo-failed" };
+  }
+  return { ok: false, reason: "no-enter-slot" };
+}
+
+// C2/C3) 빈 텍스트 슬롯(slot)에 '기준과 출처' 문단을 넣는다.
+//   1순위 paste 이벤트(HTML) → 2순위 OS 클립보드 Ctrl+V → 3순위 키보드 입력(서식 없는 평문 폴백).
+async function insertSourceParagraph(page, frame, slot, expected, before, snapAfterDelete) {
+  const log = (code, msg) => event(code, msg);
+  const markSlot = async () => {
+    const m = await frame.evaluate((idx) => {
+      document.querySelectorAll("[data-fsq-slot='1']").forEach((e) => e.removeAttribute("data-fsq-slot"));
+      const inTitle = (el) => !!(el && el.closest && (el.closest(".se-documentTitle") || el.closest("[data-a11y-title='제목']")));
+      const comps = Array.from(document.querySelectorAll(".se-component")).filter((c) => !inTitle(c));
+      const c = comps[idx];
+      if (!c) return { ok: false, reason: "no-comp@" + idx };
+      c.setAttribute("data-fsq-slot", "1");
+      const p = c.querySelector(".se-text-paragraph") || c;
+      try {
+        p.scrollIntoView({ block: "center" });
+      } catch (e) {}
+      return { ok: true };
+    }, slot);
+    if (!m.ok) return m;
+    const pLoc = frame.locator("[data-fsq-slot='1'] .se-text-paragraph").first();
+    const n = await pLoc.count().catch(() => 0);
+    const target = n ? pLoc : frame.locator("[data-fsq-slot='1']").first();
+    try {
+      await target.click({ timeout: T(4000) });
+      return { ok: true };
+    } catch (e) {
+      try {
+        await target.click({ position: { x: 4, y: 4 }, timeout: T(3000), force: true });
+        return { ok: true };
+      } catch (e2) {
+        return { ok: false, reason: "slot-click-failed: " + shortErr(e2) };
+      }
+    }
+  };
+  const checkInserted = (s) => s && s.ok && s.sourceIdxs.length === 1 && s.comps[s.sourceIdxs[0]] && s.comps[s.sourceIdxs[0]].type === "text";
+  const undoToSlotState = async () => {
+    for (let k = 0; k < 4; k++) {
+      await page.keyboard.press("Control+Z").catch(() => {});
+      await sleep(T(450));
+      const s = await editorSnapshot(frame);
+      if (sameSnapshot(snapAfterDelete, s)) return true;
+    }
+    return false;
+  };
+  const methods = [
+    {
+      name: "paste-event",
+      run: async () => {
+        const handled = await pasteViaEvent(frame, expected.html, expected.plain);
+        log("PASTE", "C3) paste-event handled=" + handled);
+      },
+    },
+    {
+      name: "clipboard",
+      run: async () => {
+        const ok = await pasteViaClipboard(page, expected.html, expected.plain);
+        log("PASTE", "C3) clipboard Ctrl+V=" + ok);
+      },
+    },
+    {
+      name: "keyboard-type",
+      run: async () => {
+        // 서식을 유지하지 못하는 최후 폴백: 헤더 + 줄들을 평문으로 입력 (줄 사이 Shift+Enter)
+        const lines = (expected.lines || []).slice();
+        for (let k = 0; k < lines.length; k++) {
+          if (k > 0) {
+            await page.keyboard.press("Shift+Enter").catch(() => {});
+            await sleep(T(120));
+          }
+          if (typeof page.keyboard.insertText === "function") {
+            await page.keyboard.insertText(lines[k]);
+          } else {
+            await page.keyboard.type(lines[k], { delay: 2 });
+          }
+          await sleep(T(150));
+        }
+      },
+    },
+  ];
+  for (const m of methods) {
+    const mk = await markSlot();
+    if (!mk.ok) {
+      log("PASTE", "C3) " + m.name + " 슬롯 표시 실패: " + mk.reason);
+      continue;
+    }
+    await sleep(T(250));
+    const pre = await editorSnapshot(frame);
+    if (!sameSnapshot(snapAfterDelete, pre)) {
+      // 슬롯 클릭만으로 문서가 바뀌었으면(예: 다른 곳에 글자 입력) 즉시 중단
+      log("PASTE", "C3) " + m.name + " 슬롯 클릭 후 문서가 달라짐 (comps=" + (pre.ok ? pre.compCount : "?") + ") → 수정 시도 중단");
+      const restored = await undoToSlotState();
+      if (!restored) return { ok: false, fatal: true, reason: "slot-click-changed-document" };
+      continue;
+    }
+    try {
+      await m.run();
+    } catch (e) {
+      log("PASTE", "C3) " + m.name + " 오류: " + shortErr(e));
+    }
+    await sleep(T(800));
+    let s = await editorSnapshot(frame);
+    let probs = null;
+    if (checkInserted(s)) {
+      probs = verifyConverted(before, s, expected);
+      if (!probs.length) {
+        if (m.name === "keyboard-type") log("WARN", "C3) keyboard-type 폴백으로 교체됨 — 서식(작은 회색 글씨)이 빠졌을 수 있습니다. 발행 화면에서 확인 필요");
+        return { ok: true, how: m.name, snap: s };
+      }
+      log("PASTE", "C3) " + m.name + " 결과 검증 실패: " + probs.join(" / ") + " → Ctrl+Z 후 다음 방법");
+    } else {
+      log("PASTE", "C3) " + m.name + " 결과 없음 (sourceIdxs=" + (s.ok ? s.sourceIdxs.join(",") : "?") + " comps=" + (s.ok ? s.compCount : "?") + ")");
+    }
+    if (sameSnapshot(snapAfterDelete, s)) continue;
+    const restored = await undoToSlotState();
+    if (!restored) return { ok: false, fatal: true, reason: "insert-undo-failed-after-" + m.name };
+  }
+  return { ok: false, reason: "all-insert-methods-failed" };
+}
+
+// 실패 시 단서를 로그·파일에 남긴다 (대상 컴포넌트 outerHTML 요약·조상 contenteditable 사슬·보이는 툴바 버튼·활성 요소).
+async function dumpQuoteDiagnostics(page, frame, reason) {
+  try {
+    const d = await frame.evaluate((why) => {
+      const c = document.querySelector("[data-fsq='1']") || document.querySelector("[data-fsq-slot='1']");
+      const desc = (el) =>
+        el
+          ? {
+              tag: el.tagName,
+              cls: String(el.className || "").slice(0, 120),
+              id: el.id || "",
+              ce: el.getAttribute ? el.getAttribute("contenteditable") : null,
+              role: (el.getAttribute && el.getAttribute("role")) || "",
+            }
+          : null;
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 4 && r.height > 4 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+      };
+      const lab = (el) => String(el.getAttribute("aria-label") || el.getAttribute("title") || el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 30);
+      const chain = [];
+      let a = c;
+      for (let i = 0; a && i < 14; i++, a = a.parentElement) chain.push(desc(a));
+      const comps = Array.from(document.querySelectorAll(".se-component"));
+      const visibleButtons = Array.from(document.querySelectorAll("button, a, [role='button']"))
+        .filter(vis)
+        .slice(0, 90)
+        .map((b) => ({ t: lab(b), cls: String(b.className || "").slice(0, 60), top: Math.round(b.getBoundingClientRect().top), inComp: !!(c && c.contains(b)) }));
+      const outer = c ? String(c.outerHTML || "") : "";
+      return {
+        reason: why,
+        url: location.href,
+        compCount: comps.length,
+        ceAll: document.querySelectorAll("[contenteditable]").length,
+        ceTrue: document.querySelectorAll("[contenteditable='true']").length,
+        bodyCls: String((document.body && document.body.className) || "").slice(0, 100),
+        active: desc(document.activeElement || document.body),
+        chain: chain,
+        outerLen: outer.length,
+        outer: outer.slice(0, 1800),
+        visibleButtons: visibleButtons,
+      };
+    }, reason);
+    event("DUMP", "reason=" + reason + " :: " + JSON.stringify(d).slice(0, 6000));
+    try {
+      ensureLogDir();
+      fs.writeFileSync(path.join(LOG_DIR, "fix_source_quotation_dump_" + Date.now() + ".json"), JSON.stringify(d, null, 1), "utf8");
+    } catch (e) {}
+    try {
+      await shot(page, "fix_source_quotation_dump_" + (d && d.reason ? String(d.reason).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30) : "x"));
+    } catch (e) {}
+    return d;
+  } catch (e) {
+    event("DUMP", "reason=" + reason + " :: dump failed: " + shortErr(e));
+    return null;
+  }
+}
+
+// 실제 SE ONE(무-contenteditable) 교체 경로 전체: 삭제(3가지) → 슬롯 확보 → 새 문단 삽입 → 검증
+async function replaceViaComponentDelete(page, frame, before, expected) {
+  const i0 = before.sourceQuotIdxs[0];
+  const log = (code, msg) => event(code, msg);
+  let snap = null;
+  let state = null;
+  let how = "";
+  const stages = [
+    { name: "toolbar-delete", fn: tryToolbarDelete },
+    { name: "keyboard-delete", fn: tryKeyboardComponentDelete },
+    { name: "erase-inside", fn: tryEraseInsideQuote },
+  ];
+  for (const st of stages) {
+    // 직전 단계의 Ctrl+Z 원복은 컴포넌트 노드를 다시 그릴 수 있어 data-fsq 표식이 사라질 수 있다 → 매 단계 전에 다시 표시
+    const mk = await markTargetQuote(frame);
+    if (!mk.ok) {
+      await dumpQuoteDiagnostics(page, frame, "remark-" + mk.reason);
+      throw new StageError("select", "삭제 단계 전에 대상 인용구를 다시 찾지 못했습니다: " + mk.reason + " — 저장하지 않았습니다.", EXIT.SAFE_STOP);
+    }
+    const r = await st.fn(page, frame, before);
+    log("DELETE", "C1) " + st.name + " → " + JSON.stringify(Object.assign({}, r.summary || r, { snap: undefined })).slice(0, 400));
+    if (r.ok) {
+      snap = r.snap;
+      state = r.state;
+      how = st.name + (r.via ? ":" + r.via : "");
+      break;
+    }
+    if (r.fatal) {
+      await dumpQuoteDiagnostics(page, frame, "fatal-" + st.name + "-" + String(r.reason || ""));
+      throw new StageError("delete", "인용구 삭제 중 예상치 못한 상태가 되어 중단합니다: " + r.reason + " — 저장하지 않았습니다.", EXIT.SAFE_STOP);
+    }
+    // 실패해도 문서가 바뀌었을 수 있다 → 원래 스냅샷으로 복원됐는지 확인
+    const now = await editorSnapshot(frame);
+    if (!sameSnapshot(before, now)) {
+      const restored = await undoToBefore(page, frame, before, 5);
+      log("DELETE", "C1) " + st.name + " 실패 후 문서 변경 감지 → Ctrl+Z 복원=" + restored);
+      if (!restored) {
+        await dumpQuoteDiagnostics(page, frame, "unrestored-" + st.name);
+        throw new StageError("delete", "인용구 삭제 시도 후 원래 상태로 되돌리지 못했습니다 (" + st.name + ": " + r.reason + "). 저장하지 않고 중단합니다.", EXIT.SAFE_STOP);
+      }
+    }
+  }
+  if (!state) {
+    await dumpQuoteDiagnostics(page, frame, "no-delete-path");
+    throw new StageError("select", "대상 인용구를 삭제하지 못했습니다(툴바 삭제·선택 후 Delete·안쪽 Backspace 모두 실패). 진단 덤프를 로그에 남겼습니다 — 저장하지 않았습니다.", EXIT.SAFE_STOP);
+  }
+  log("DELETE", "C1) 대상 인용구 삭제 확인 how=" + how + " state=" + state + " comps=" + snap.compCount + "/" + before.compCount + " quotes=" + snap.quotationCount);
+
+  // C2) 새 문단을 넣을 빈 텍스트 슬롯
+  let slot = state === "converted" ? i0 : findEmptyTextSlot(snap, i0);
+  if (slot < 0) {
+    const e = await createSlotByEnter(page, frame, i0, snap);
+    if (!e.ok) {
+      await dumpQuoteDiagnostics(page, frame, "no-slot-" + String(e.reason || ""));
+      throw new StageError("slot", "새 문단을 넣을 빈 텍스트 컴포넌트를 확보하지 못했습니다: " + (e.reason || "?") + " — 저장하지 않았습니다.", EXIT.SAFE_STOP);
+    }
+    snap = e.snap;
+    slot = i0;
+  }
+  if (slot !== i0) log("SLOT", "C2) 빈 텍스트 슬롯 idx=" + slot + " (대상 자리 i0=" + i0 + " · comps=" + snap.compCount + ")");
+  else log("SLOT", "C2) 빈 텍스트 슬롯 idx=" + slot + " (대상 자리)");
+
+  // C3) 새 '기준과 출처' 문단 삽입
+  const ins = await insertSourceParagraph(page, frame, slot, expected, before, snap);
+  if (!ins.ok) {
+    await dumpQuoteDiagnostics(page, frame, "insert-failed-" + String(ins.reason || ""));
+    throw new StageError("paste", "새 문단 삽입에 실패했습니다: " + (ins.reason || "?") + " — 저장하지 않았습니다.", EXIT.SAFE_STOP);
+  }
+  const vp = verifyConverted(before, ins.snap, expected);
+  if (vp.length) {
+    await dumpQuoteDiagnostics(page, frame, "verify-" + vp.join("_").slice(0, 60));
+    throw new StageError("verify", "삽입 후 검증 실패: " + vp.join(" / ") + " — 저장하지 않았습니다.", EXIT.SAFE_STOP);
+  }
+  log("STEP", "C) 컴포넌트 삭제·삽입 방식으로 교체 확인 (how=" + how + " · insert=" + ins.how + ")");
+  return { how: how + "+" + ins.how, snap: ins.snap };
+}
+
 // 빈 인용구 안에 커서를 둔다 (data-fsq 표식 → 없으면 빈 인용구 1개).
 // 출처 칸(.se-cite)에 플레이스홀더("출처 입력")가 남아 있어도 "빈 인용구"로 본다.
 async function placeCaretInEmptyQuote(frame) {
@@ -1398,8 +2206,9 @@ async function focusEmptySlot(frame, slotIdx) {
   }
 }
 
-async function undoToBefore(page, frame, before) {
-  for (let i = 0; i < 3; i++) {
+async function undoToBefore(page, frame, before, attempts) {
+  const max = attempts == null ? 3 : attempts;
+  for (let i = 0; i < max; i++) {
     await page.keyboard.press("Control+Z").catch(() => {});
     await sleep(550);
     const s = await editorSnapshot(frame);
@@ -1408,15 +2217,14 @@ async function undoToBefore(page, frame, before) {
   return false;
 }
 
-// 인용구 → 일반 문단 교체 (여러 단계를 상태 확인하며 진행, 실패 시 저장하지 않고 SAFE_STOP)
-async function convertSourceQuotation(page, frame, before, expected) {
+// 기존 contenteditable 호스트 경로: A) 인용구 텍스트 전체 선택 → 위 붙여넣기, B) 비우기 → 블록 제거 → 빈 슬롯 재입력
+async function convertViaEditableHost(page, frame, before, expected, sel0) {
   const i0 = before.sourceQuotIdxs[0];
   const log = (code, msg) => event(code, msg);
 
   // A) 한 번에 갈아끼우기: 인용구 텍스트 전체 선택 → 새 <p> HTML 붙여넣기
   {
-    const sel = await selectQuoteText(frame);
-    if (!sel.ok) throw new StageError("select", "대상 인용구 선택 실패: " + sel.reason, EXIT.SAFE_STOP);
+    const sel = sel0;
     log("SELECT", "인용구 텍스트 선택 chars=" + sel.chars + " inOneHost=" + sel.inOneHost + (sel.skipped ? " (플레이스홀더 " + sel.skipped + "개 제외)" : ""));
     const handled = await pasteViaEvent(frame, expected.html, expected.plain);
     await sleep(700);
@@ -1531,6 +2339,56 @@ async function convertSourceQuotation(page, frame, before, expected) {
   return { how: "delete-and-insert", snap: after };
 }
 
+// 인용구 → 일반 문단 교체 (여러 단계를 상태 확인하며 진행, 실패 시 저장하지 않고 SAFE_STOP)
+//   0) 대상 인용구 표식 + 실제 클릭으로 활성화 (실제 SE ONE 은 클릭해야 편집 커서가 들어간다)
+//   1) contenteditable 편집 호스트가 잡히면 기존 경로 A/B (실패 시 원복 확인 후 C로 폴백)
+//   2) 없으면(실제 SE ONE) C) 컴포넌트 삭제 → 빈 문단 슬롯 → 새 문단 삽입
+async function convertSourceQuotation(page, frame, before, expected) {
+  const log = (code, msg) => event(code, msg);
+
+  const marked = await markTargetQuote(frame);
+  if (!marked.ok) {
+    await dumpQuoteDiagnostics(page, frame, "mark-" + marked.reason);
+    throw new StageError("select", "대상 인용구를 찾지 못했습니다: " + marked.reason + " — 저장하지 않고 중단합니다.", EXIT.SAFE_STOP);
+  }
+  const act = await activateQuote(page, frame);
+  const pr = act.probe && act.probe.ok ? act.probe : {};
+  log(
+    "ACTIVATE",
+    "인용구 클릭 ok=" + act.ok +
+      " · selected=" + !!pr.compSelected + "/" + !!pr.sectionSelected +
+      " · contenteditable(대상 안/조상/문서)=" + (pr.ceIn || 0) + "/" + (pr.ancCE ? "있음" : "없음") + "/" + (pr.docCETrue || 0) +
+      " · 보이는 버튼=" + JSON.stringify((pr.buttons || []).map((b) => b.t)) +
+      " · active=" + (pr.active ? String(pr.active.tag || "") + "." + String(pr.active.cls || "").slice(0, 40) : "-")
+  );
+  const afterAct = await editorSnapshot(frame);
+  if (afterAct.ok && !sameSnapshot(before, afterAct)) {
+    const restoredAct = await undoToBefore(page, frame, before, 3);
+    log("ACTIVATE", "인용구 클릭만으로 문서 스냅샷이 달라짐 → Ctrl+Z 복원=" + restoredAct);
+    await dumpQuoteDiagnostics(page, frame, "activate-changed-doc");
+    throw new StageError("select", "인용구를 클릭했을 뿐인데 문서 내용이 달라졌습니다 — 저장하지 않고 중단합니다.", EXIT.SAFE_STOP);
+  }
+
+  const sel = await selectQuoteText(frame);
+  if (sel.ok) {
+    try {
+      return await convertViaEditableHost(page, frame, before, expected, sel);
+    } catch (e) {
+      if (e instanceof StageError && (e.exitCode === EXIT.LOGIN_REQUIRED || e.exitCode === EXIT.CAPTCHA || e.exitCode === EXIT.BROWSER)) throw e;
+      // 편집 호스트가 잡혔지만 A/B 가 실패 → 원래 상태로 되돌릴 수 있으면 실제 SE ONE 경로 C 시도
+      const restored = await undoToBefore(page, frame, before, 6);
+      log("SELECT", "A/B 경로 실패(" + shortErr(e) + ") → Ctrl+Z 원복=" + restored + (restored ? " → 컴포넌트 삭제·삽입(C)로 전환" : ""));
+      if (!restored) {
+        await dumpQuoteDiagnostics(page, frame, "ab-restore-failed");
+        throw e;
+      }
+    }
+  } else {
+    log("SELECT", "contenteditable 편집 호스트 없음(" + sel.reason + ") → 실제 SE ONE 컴포넌트 삭제·삽입(C) 경로로 진행");
+  }
+  return await replaceViaComponentDelete(page, frame, before, expected);
+}
+
 // ------------------------------------------------------------------ 저장(수정) 흐름
 
 function looksPublished(u) {
@@ -1563,26 +2421,51 @@ function isEditFormUrl(u) {
   return /PostUpdateForm|PostWriteForm|Redirect=Write|nidlogin/i.test(String(u || ""));
 }
 
+// 최종 저장(수정/발행) 버튼 클릭 + 완료 대기.
+//   · 패널이 열린 프레임뿐 아니라 같은 페이지의 다른 프레임(최상위/iframe)도 함께 본다.
+//   · 클릭 후 패널이 그대로 열려 있고 확인 대화상자도 안 떴으면 선택자를 바꿔가며 한 번 더 누른다
+//     (React 곳 이벤트 바인딩 때문에 JS click 이 씹히는 경우가 알려져 있음).
+//   · 완료 신호(공개 URL 이동·완료 문구·완료 링크)가 안 보이면 assumed-after-click 으로 돌려주고
+//     뒤의 모바일 공개 페이지 검증(tryVerifyLiveFixed)으로 실제 반영을 가린다.
 async function clickUpdateAndWait(page, frame, logNo) {
-  const btn = await firstVisible(frame, S.publishConfirm, T(10000));
+  const scopes = scopeFrames(page, frame);
   let label = "";
-  if (btn) {
-    label = btn.selector;
-    await clickLoc(btn.loc, T(6000));
-  } else {
-    const c = await clickByLabel(frame, "^(발행|발행하기|수정|수정하기|수정\\s*완료)$", "i", {
-      maxLen: 12,
-      preferBottom: true,
-      excludeSrc: "예약|임시\\s*저장|취소|삭제|닫기|발행\\s*설정",
-    });
-    if (!c) throw new StageError("update", "최종 발행/수정 버튼을 찾지 못했습니다.", EXIT.SAFE_STOP);
-    label = c.label;
+  let clicked = false;
+  for (const scope of scopes) {
+    let btn = null;
+    try {
+      btn = await firstVisible(scope, S.publishConfirm, T(6000));
+    } catch (e) {
+      btn = null;
+    }
+    if (btn) {
+      label = btn.selector;
+      clicked = await clickLoc(btn.loc, T(6000));
+      if (clicked) break;
+    }
   }
+  if (!clicked) {
+    for (const scope of scopes) {
+      const c = await clickByLabel(scope, "^(발행|발행하기|수정|수정하기|수정\\s*완료|발행\\s*하기)$", "i", {
+        maxLen: 12,
+        preferBottom: true,
+        excludeSrc: "예약|임시\\s*저장|취소|삭제|닫기|발행\\s*설정",
+      });
+      if (c) {
+        label = "label:" + c.label;
+        clicked = true;
+        break;
+      }
+    }
+  }
+  if (!clicked) throw new StageError("update", "최종 발행/수정 버튼을 찾지 못했습니다.", EXIT.SAFE_STOP);
   event("UPDATE", "final update button clicked: " + label);
   const startUrl = page.url();
-  const deadline = Date.now() + T(120000);
+  const clickAt = Date.now();
+  const deadline = clickAt + T(120000);
   let confirmClicks = 0;
   let completionSeen = false;
+  let retryDone = 0;
 
   while (Date.now() < deadline) {
     await sleep(1000);
@@ -1605,11 +2488,36 @@ async function clickUpdateAndWait(page, frame, logNo) {
       return { url: hit, logNo: extractLogNo(hit) || logNo, via: "url" };
     }
     const scan = [];
-    scan.push(frame);
+    if (frame) scan.push(frame);
     try {
-      scan.push(page.mainFrame());
+      const mf = page.mainFrame();
+      if (mf && !scan.includes(mf)) scan.push(mf);
     } catch (e) {}
     for (const f of frames) if (!scan.includes(f)) scan.push(f);
+
+    // 저장 클릭이 씹힌 경우(패널이 그대로 열려 있고 확인 대화상자도 없음) → 한 번 더 누른다
+    if (retryDone < 2 && Date.now() - clickAt > T(4000) && confirmClicks === 0 && !completionSeen) {
+      const stillOpen = await panelOpenIn(page, frame);
+      if (stillOpen) {
+        let retry = false;
+        for (const scope of scopes) {
+          const c = await clickByLabel(scope, "^(발행|발행하기|수정|수정하기|수정\\s*완료|발행\\s*하기)$", "i", {
+            maxLen: 12,
+            preferBottom: true,
+            excludeSrc: "예약|임시\\s*저장|취소|삭제|닫기|발행\\s*설정",
+          });
+          if (c) {
+            retry = true;
+            retryDone += 1;
+            event("UPDATE", "panel still open after click → confirm retry#" + retryDone + " via: " + c.label);
+            break;
+          }
+        }
+        if (!retry) retryDone += 1;
+        await sleep(900);
+        continue;
+      }
+    }
 
     for (const f of scan) {
       let txt = "";
@@ -1650,21 +2558,24 @@ async function clickUpdateAndWait(page, frame, logNo) {
     }
     if (completionSeen) break;
   }
+  if (!completionSeen) event("WARN", "UPDATE 완료 신호(URL·완료 문구)를 보지 못한 채 대기를 끝냈습니다 — 모바일 공개 페이지로 반영 여부를 확인합니다");
   return { url: postUrlFor(logNo), logNo: logNo, via: "assumed-after-click" };
 }
 
 async function saveEditedPost(page, frame, logNo) {
-  await openPublishPanel(page, frame);
+  // 패널이 실제로 열린 프레임을 받는다 (에디터 프레임 또는 최상위 문서)
+  let panelFrame = await openPublishPanel(page, frame);
+  if (!panelFrame || typeof panelFrame.evaluate !== "function") panelFrame = frame;
   await sleep(400);
-  const vis = await readPublicVisibility(frame);
+  const vis = await readPublicVisibility(panelFrame);
   event("VISIBILITY", JSON.stringify(vis));
   if (vis.found && vis.checked === false) {
     throw new StageError("visibility", "전체공개 설정이 해제된 상태로 보여 저장을 중단했습니다 (비공개 전환 방지).", EXIT.SAFE_STOP);
   }
   if (!vis.found) event("WARN", "전체공개(open_public) 표시를 찾지 못했습니다 — 기존 공개 설정 그대로 저장을 시도합니다.");
-  const cat = await readSelectedCategory(frame);
+  const cat = await readSelectedCategory(panelFrame);
   event("CATEGORY", "panel shows: " + cat + " (변경하지 않음)");
-  const res = await clickUpdateAndWait(page, frame, logNo);
+  const res = await clickUpdateAndWait(page, panelFrame, logNo);
   event("UPDATE", "clicked; result=" + JSON.stringify(res));
   await sleep(1200);
   return res;
@@ -2094,6 +3005,22 @@ function runSelftest() {
   ok(classifyAfterQuoteClear(bSnap, makeSnapshot("테스트 제목 쿠쿠 음식물처리기", emptyQuoteComps)) === "empty-quote", "classify empty-quote");
   ok(classifyAfterQuoteClear(bSnap, makeSnapshot("테스트 제목 쿠쿠 음식물처리기", beforeComps.slice(0, 6))) === "removed", "classify removed");
 
+  // 4-b) 실제 SE ONE(무-contenteditable) 경로의 삭제 후 상태 분류
+  //   before: 컴포넌트 8개(기준과 출처 인용구 idx=6 + 끝 빈 문단 idx=7)
+  const remBefore = makeSnapshot("테스트 제목 쿠쿠 음식물처리기", beforeComps.concat([{ type: "text", flat: "" }]));
+  const removedArr = beforeComps.slice(0, 6).concat([{ type: "text", flat: "" }]);
+  ok(classifyRemoval(remBefore, makeSnapshot("테스트 제목 쿠쿠 음식물처리기", removedArr)) === "removed", "classifyRemoval removed");
+  const convertedArr = beforeComps.slice(0, 6).concat([{ type: "text", flat: "" }, { type: "text", flat: "" }]);
+  ok(classifyRemoval(remBefore, makeSnapshot("테스트 제목 쿠쿠 음식물처리기", convertedArr)) === "converted", "classifyRemoval converted");
+  const changedArr = removedArr.map((c, i) => (i === 1 ? { type: "text", flat: "도입문단이바뀜" } : c));
+  ok(classifyRemoval(remBefore, makeSnapshot("테스트 제목 쿠쿠 음식물처리기", changedArr)) === "others-changed", "classifyRemoval others-changed");
+  const lostQuoteArr = removedArr.map((c, i) => (i === 3 ? { type: "text", flat: c.flat } : c));
+  ok(classifyRemoval(remBefore, makeSnapshot("테스트 제목 쿠쿠 음식물처리기", lostQuoteArr)) === "other-quote-lost", "classifyRemoval other-quote-lost");
+  ok(classifyRemoval(remBefore, remBefore) === "text-remains", "classifyRemoval text-remains");
+  ok(remainingOfQuote(remBefore, 6) === ("■" + exp1.flat).length, "remainingOfQuote counts quote text");
+  ok(remainingOfQuote(makeSnapshot("T", emptyQuoteComps), 6) === 0, "remainingOfQuote empty quote = 0");
+  ok(remainingOfQuote(makeSnapshot("T", removedArr), 6) === -1, "remainingOfQuote not a quote = -1");
+
   // 5) 소스 자체 점검
   let src = "";
   try {
@@ -2130,11 +3057,31 @@ function runSelftest() {
     "se-cite",
     "cloneNode",
     "isPlaceholderLine",
+    "classifyRemoval",
+    "remainingOfQuote",
+    "markTargetQuote",
+    "quoteProbe",
+    "activateQuote",
+    "tryToolbarDelete",
+    "tryKeyboardComponentDelete",
+    "tryEraseInsideQuote",
+    "createSlotByEnter",
+    "insertSourceParagraph",
+    "dumpQuoteDiagnostics",
+    "replaceViaComponentDelete",
+    "se-is-selected",
+    "data-fsq-del",
+    "keyboard-type",
+    "panelOpenIn",
+    "assumed-after-click",
+    "UI_SEL",
   ];
   for (const r of required) {
     if (src.toLowerCase().indexOf(r.toLowerCase()) < 0) problems.push("required token missing in source: " + r);
   }
   ok(src.indexOf("chromiumSandbox: CHROMIUM_SANDBOX") >= 0, "chromiumSandbox: CHROMIUM_SANDBOX missing");
+  ok(src.indexOf("clone.querySelectorAll(UI_SEL).forEach") >= 0, "editorSnapshot must strip component toolbar UI (UI_SEL)");
+  ok(src.indexOf("--rehearse") >= 0 && src.indexOf("dumpQuoteDiagnostics(page, frame") >= 0, "diagnostic dump wiring missing");
   ok(src.indexOf("sourceParagraphHtmlFromLines") >= 0 && src.indexOf("<p style=\"margin:26px 0 8px 0;color:#6b7280") >= 0, "source paragraph builder missing");
   const bannedFragments = [["se-flayer-unified", "search-input"].join("-"), ["shopping", "connect"].join("-")];
   for (const b of bannedFragments) {
