@@ -24,15 +24,23 @@
 //    - 저장 후에는 모바일 공개 페이지(m.blog.naver.com/{blog}/{logNo})에서 '기준과 출처'가
 //      se-quotation 밖으로 나왔는지 확인한다.
 //
-//  교체 경로 (2026-12-24 실제 SE ONE 실측 반영)
+//  교체 경로 (2026-12-24 실제 SE ONE 실측 덤프 반영)
 //    0) 대상 인용구 표식 → 실제 클릭으로 활성화 (실제 SE ONE 은 클릭해야 편집 커서가 들어간다)
+//       포커스는 <iframe id="input_buffer…"> 로 가고 .se-section-quotation 에 se-is-selected 가 붙는다.
+//       클릭 직후 비교는 "구조적 내용"(제목·컴포넌트 수/종류/글자·인용구 수·OG)만 한다 — 제목 편집 버튼·툴바·
+//       플레이스홀더·공백 같은 UI 변화는 무시한다. 실제 글자가 바뀌었으면 정확한 diff 를 로그로 남기고 exit 7.
 //    1) contenteditable 편집 호스트가 있으면 기존 경로: A) 전체 선택 위 붙여넣기, B) 비우기→블록 제거→재입력
-//    2) 실제 PostUpdateForm.naver 의 SE ONE 은 인용구 안팎에 contenteditable="true" 가 없다 →
-//       C) 컴포넌트 삭제 컨텍스트 툴바 '삭제' 클릭 → (안 되면) 컴포넌트 선택 후 Delete → (안 되면)
-//          안쪽 글자 Backspace 소거 후 빈 인용구 Backspace → 빈 문단 슬롯에 새 <p> 붙여넣기(또는 키보드 입력)
+//    2) 실제 PostUpdateForm.naver 의 SE ONE 은 인용구 안팎에 contenteditable="true" 가 없다 → C) 경로:
+//       C0) 상단 문단 서식 툴바 "인용구 문단 서식 변경" → 드롭다운 "본문" 으로 인용구 → 일반 문단 변환
+//           (첫 줄에 '■' 가 남으면 그 한 글자만 Home→Delete 로 제거) — 실패하면 Ctrl+Z 후 다음 단계
+//       C1) 컴포넌트 툴바 '삭제' 클릭 → 컴포넌트 선택 후 Delete/Backspace(noop이면 fatal 아님) →
+//           .se-component-edge-button 클릭 후 Delete/Backspace →
+//           안쪽 글자(마지막 줄 span/i 클릭 → End → Backspace 탐침) 소거 후 빈 인용구 Backspace 붕괴
+//           → 빈 문단 슬롯에 새 <p> 붙여넣기(또는 키보드 입력)
 //       각 단계는 직후 스냅샷으로 확인하고, 어긋나면 Ctrl+Z 복원을 확인한 뒤 저장 없이 exit 7 +
 //       진단 덤프(대상 outerHTML·조상 contenteditable 사슬·보이는 툴바 버튼)를 logs/ 에 남긴다.
-//    - 컴포넌트 툴바 글자(위치이동·삭제 등)는 스냅샷 텍스트에서 제외한다 (UI_SEL).
+//    - 컴포넌트 툴바 글자(위치이동·삭제 등)와 문서 제목 편집 버튼(위치이동·제목 배경·사진 삭제·취소·확인)은
+//      스냅샷 텍스트에서 제외한다 (UI_SEL · TITLE_UI_SEL).
 //
 //  사용 (C:\myungli-publisher 에서):
 //    node tools\fix_source_quotation.mjs --selftest            브라우저 없이 정적 점검 (기본 myungli 7편)
@@ -836,11 +844,16 @@ async function editorSnapshot(frame) {
       const CITE_SEL = ".se-cite, .se-quotation-cite";
       const PH_LINE_RE = /^출처를?\s*입력(?:하세요|해\s*주세요|해주세요)?[.…]?$/;
       const BLOCK_TAG = /^(P|DIV|BLOCKQUOTE|LI|UL|OL|H[1-6]|TR|TD|TH|TABLE|SECTION|ARTICLE|FIGURE|FIGCAPTION|CITE|PRE)$/;
-      // 실제 SE ONE 편집 화면에는 컴포넌트마다 컨텍스트 툴바(위치이동·삭제 등 버튼 글자)가 DOM 안에 함께 들어 있다.
-      // (2026-12-24 실측 [EDITOR] 로그: 제목 텍스트에 '위치이동제목 배경 사진 삭제 취소확인' 이 섞여 들어옴)
-      // 툴바는 본문 내용이 아니므로 스냅샷 텍스트에서 통째로 뺀다 — 편집 전후 비교·줄 추출이 툴바 글자에 흔들리지 않게.
+      // 실제 SE ONE 편집 화면에는 컴포넌트마다 컨텍스트 툴바(위치이동·삭제 등 버튼 글자)와
+      // 문서 제목 편집 컨트롤(위치이동·제목 배경·사진 삭제·취소·확인)이 DOM 안에 함께 들어 있다.
+      // (2026-12-24 실측 [EDITOR] 로그: 제목 텍스트에 '위치이동제목 배경 사진 삭제 취소확인' 이 섞여 들어옴 · 실제 덤프의
+      //  title 도구 버튼은 .se-documentTitle 바깥/안의 여러 래퍼(se-title-toolbar 등)에 흩어져 있어 class 에 toolbar 가 없는 것도 있다)
+      // 툴바·제목 UI 컨트롤은 본문 내용이 아니므로 스냅샷 텍스트에서 통째로 뺀다 — 편집 전후 비교·줄 추출이 UI 글자에 흔들리지 않게.
       const UI_SEL =
-        ".se-component-toolbar, [class*='context-toolbar'], [class*='component-toolbar'], .__se-toolbar-slot, [class*='toolbar-slot'], [class*='se-toolbar']";
+        ".se-component-toolbar, [class*='context-toolbar'], [class*='component-toolbar'], .__se-toolbar-slot, [class*='toolbar-slot'], [class*='se-toolbar'], [class*='toolbar'], [class*='property-toolbar']";
+      // 문서 제목(.se-documentTitle / .se-title-text) 안의 편집 UI 컨트롤 — 버튼·툴바·알려진 라벨
+      const TITLE_UI_SEL = "button, [role='button'], [class*='button'], [class*='toolbar'], [class*='control'], .__edge-area";
+      const TITLE_UI_LABEL_RE = /^(위치이동|제목\s*배경|사진\s*삭제|취소|확인|삭제)$/;
       // 플레이스홀더(.se-placeholder 등)와, 내용이 플레이스홀더뿐이라 비어 버린 출처 칸(.se-cite), 컴포넌트 툴바를 뺀 복제본.
       const cleanClone = (el) => {
         const clone = el.cloneNode(true);
@@ -849,6 +862,18 @@ async function editorSnapshot(frame) {
         clone.querySelectorAll(CITE_SEL).forEach((n) => {
           const t = String(n.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
           if (t.length === 0 || PH_LINE_RE.test(t)) n.remove();
+        });
+        return clone;
+      };
+      // 문서 제목 전용 정리: 제목 편집 UI 컨트롤(버튼·툴바·'취소/확인' 같은 라벨 잎 노드)을 제거한 복제본.
+      // 실제 덤프에서 제목 텍스트가 "...제목\n위치이동제목 배경 사진 삭제\n취소확인" 으로 오염돼 클릭 직후 비교가 거짓 양성으로 실패했다.
+      const cleanTitleClone = (el) => {
+        const clone = cleanClone(el);
+        clone.querySelectorAll(TITLE_UI_SEL).forEach((n) => n.remove());
+        Array.from(clone.querySelectorAll("*")).forEach((n) => {
+          if (n.children && n.children.length > 0) return;
+          const t = String(n.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+          if (t.length > 0 && TITLE_UI_LABEL_RE.test(t)) n.remove();
         });
         return clone;
       };
@@ -921,7 +946,7 @@ async function editorSnapshot(frame) {
         };
       });
       const titleEl = document.querySelector(".se-documentTitle, [data-a11y-title='제목']");
-      const titleText = titleEl ? String(cleanText(titleEl)).trim() : "";
+      const titleText = titleEl ? String(nodeText(cleanTitleClone(titleEl)) || "").replace(ZW, "").trim() : "";
       return { titleText: titleText, comps: list };
     });
     return makeSnapshot(raw.titleText, raw.comps);
@@ -957,7 +982,7 @@ function coreSeq(snap, skipStart, skipLen) {
   return arr.map(sigOf).join("\u0001");
 }
 
-function verifyConverted(before, after, expected) {
+function verifyConverted(before, after, expected, opts) {
   const probs = [];
   if (!before || !before.ok || !after || !after.ok) return ["스냅샷 실패"];
   if (normTitle(before.titleText) !== normTitle(after.titleText)) probs.push("제목이 바뀜");
@@ -967,12 +992,32 @@ function verifyConverted(before, after, expected) {
   if (ogSig(after) !== ogSig(before)) probs.push("OG 카드 링크가 바뀜");
   if (after.sourceQuotIdxs.length) probs.push("아직 인용구 안에 기준과 출처가 남음 x" + after.sourceQuotIdxs.length);
   const i0 = before.sourceQuotIdxs[0];
-  const g = describeLandedGroup(after, i0, expected.flat);
+  // 형식 변환(인용구 → 본문)은 원문 첫 줄의 '■ ' 를 그대로 남길 수 있다 → 허용 변형에 추가한다.
+  const variants = [expected.flat];
+  if (opts && opts.allowConvertedMark) variants.push("■" + expected.flat);
+  const g = describeLandedGroupAny(after, i0, variants);
   if (!g.ok) return probs.concat([g.why]);
   const seqBefore = coreSeq(before, i0, 1);
   const seqAfter = coreSeq(after, i0, g.len);
   if (seqBefore !== seqAfter) probs.push("다른 컴포넌트 내용이 바뀜");
   return probs;
+}
+
+// i0 자리부터 연속된 text 컴포넌트의 flat 합이 허용 변형 중 하나와 같은지 (인용구→본문 변환 결과 검증용)
+function describeLandedGroupAny(after, i0, variants) {
+  const wanted = (variants || []).filter((s) => typeof s === "string" && s.length > 0);
+  if (!wanted.length) return { ok: false, why: "허용 텍스트 없음" };
+  if (i0 == null || i0 < 0 || i0 >= after.compCount) return { ok: false, why: "대상 위치에 컴포넌트 없음" };
+  const maxLen = Math.max.apply(null, wanted.map((s) => s.length));
+  let acc = "";
+  for (let k = 0; k < 6 && i0 + k < after.compCount; k++) {
+    const c = after.comps[i0 + k];
+    if (c.type !== "text") break;
+    acc += c.flat;
+    if (wanted.indexOf(acc) >= 0) return { ok: true, len: k + 1, flat: acc };
+    if (acc.length > maxLen) break;
+  }
+  return { ok: false, why: "대상 위치(i0=" + i0 + ")에 기준과 출처 문단이 확인되지 않음 (type=" + (after.comps[i0] ? after.comps[i0].type : "?") + ")" };
 }
 
 function sameSnapshot(a, b) {
@@ -983,6 +1028,68 @@ function sameSnapshot(a, b) {
     if (a.comps[i].type !== b.comps[i].type) return false;
     if (a.comps[i].flat !== b.comps[i].flat) return false;
     if (String(a.comps[i].hrefs.slice().sort().join(",")) !== String(b.comps[i].hrefs.slice().sort().join(","))) return false;
+  }
+  return true;
+}
+
+// 제로폭 문자·공백만 다른 평문을 "같은 글"로 보기 위한 정규화
+function normFlatText(s) {
+  return String(s == null ? "" : s)
+    .replace(/[\u200b-\u200d\ufeff\u00a0]/g, "")
+    .replace(/\s+/g, "");
+}
+
+// 두 스냅샷의 "구조적 내용" 차이 (제목 · 컴포넌트 수/종류/글자/링크 · 인용구 수 · OG 카드).
+// 클릭·키 입력 직후에는 SE ONE 이 선택 표시·툴바·제목 편집 컨트롤 같은 UI만 바꾸는 일이 잦다.
+// 그런 UI/공백/제로폭 문자 변화는 여기서 걸리지 않으므로 "실제 내용이 바뀐 경우"만 잡아낸다.
+function structuralDiff(a, b) {
+  const out = [];
+  if (!a || !b || !a.ok || !b.ok) return ["스냅샷 실패"];
+  if (normTitle(a.titleText) !== normTitle(b.titleText)) {
+    out.push(
+      "제목 변화: \"" + String(a.titleText || "").replace(/\s+/g, " ").slice(0, 40) + "\" → \"" + String(b.titleText || "").replace(/\s+/g, " ").slice(0, 40) + "\""
+    );
+  }
+  if (a.compCount !== b.compCount) out.push("컴포넌트 수 " + a.compCount + "→" + b.compCount);
+  const n = Math.min(a.compCount || 0, b.compCount || 0);
+  for (let i = 0; i < n; i++) {
+    const x = a.comps[i];
+    const y = b.comps[i];
+    if (x.type !== y.type) out.push("idx " + i + " 종류 " + x.type + "→" + y.type);
+    const fx = normFlatText(x.flat);
+    const fy = normFlatText(y.flat);
+    if (fx !== fy) {
+      let d = 0;
+      const m = Math.min(fx.length, fy.length);
+      while (d < m && fx[d] === fy[d]) d += 1;
+      out.push(
+        "idx " + i + " 텍스트 변화 (" + fx.length + "→" + fy.length + "자, 위치 " + d + "): \"" +
+          fx.slice(Math.max(0, d - 10), d + 24) + "\" → \"" + fy.slice(Math.max(0, d - 10), d + 24) + "\""
+      );
+    }
+    if ((x.hrefs || []).slice().sort().join(",") !== (y.hrefs || []).slice().sort().join(",")) out.push("idx " + i + " 링크 변화");
+  }
+  if (a.quotationCount !== b.quotationCount) out.push("인용구 수 " + a.quotationCount + "→" + b.quotationCount);
+  const ogSig = (s) => (s.ogHrefs || []).map((h) => h.slice().sort().join(",")).join("||");
+  if (ogSig(a) !== ogSig(b)) out.push("OG 카드 링크 변화");
+  return out;
+}
+
+// 제목·다른 컴포넌트·인용구 수·OG 가 모두 그대로이고 i0 컴포넌트의 글자만 다른가
+function diffIsOnlyCompTextChange(a, b, i0) {
+  if (!a || !b || !a.ok || !b.ok) return false;
+  if (normTitle(a.titleText) !== normTitle(b.titleText)) return false;
+  if (a.compCount !== b.compCount) return false;
+  if (a.quotationCount !== b.quotationCount) return false;
+  const ogSig = (s) => (s.ogHrefs || []).map((h) => h.slice().sort().join(",")).join("||");
+  if (ogSig(a) !== ogSig(b)) return false;
+  for (let k = 0; k < a.compCount; k++) {
+    if (k === i0) continue;
+    const x = a.comps[k];
+    const y = b.comps[k];
+    if (x.type !== y.type) return false;
+    if (normFlatText(x.flat) !== normFlatText(y.flat)) return false;
+    if ((x.hrefs || []).slice().sort().join(",") !== (y.hrefs || []).slice().sort().join(",")) return false;
   }
   return true;
 }
@@ -1578,7 +1685,12 @@ async function tryToolbarDelete(page, frame, before) {
 }
 
 // C1-b) 컴포넌트 선택(.se-is-selected) 후 Delete/Backspace 키로 삭제
+//   실제 PC 실측(2026-12-24 11:22): 인용구가 선택된 상태에서 Delete 를 눌러도 글자는 그대로 남고
+//   스냅샷은 "UI(제목 편집 버튼 등)만 바뀌어" 달라졌다 → 이를 fatal 로 처리해 C2(안쪽 소거)를 시도조차 못 했다.
+//   이제: 구조적 내용이 그대로이고 인용구 글자 수가 줄지 않았으면(=0자 손실) fatal:false "noop-text-remains" 로
+//   다음 단계(C2)로 넘긴다. 다른 컴포넌트가 바뀌거나 다른 인용구가 사라진 경우에만 fatal:true.
 async function tryKeyboardComponentDelete(page, frame, before) {
+  const i0 = before.sourceQuotIdxs[0];
   const sel = await frame.evaluate(() => {
     const c = document.querySelector("[data-fsq='1']");
     if (!c) return { ok: false, reason: "no-target" };
@@ -1604,110 +1716,435 @@ async function tryKeyboardComponentDelete(page, frame, before) {
     });
     if (!st) return { ok: false, reason: "not-selected" };
   }
+  const qBefore = remainingOfQuote(before, i0);
   for (const key of ["Delete", "Backspace"]) {
     await page.keyboard.press(key).catch(() => {});
     await sleep(T(550));
     const snap = await editorSnapshot(frame);
     const state = classifyRemoval(before, snap);
     if (state === "removed" || state === "converted") return { ok: true, state: state, snap: snap, via: "key-" + key };
-    if (!sameSnapshot(before, snap)) return { ok: false, fatal: true, reason: "unexpected-after-" + key + ": state=" + state };
+    const diffs = structuralDiff(before, snap);
+    // UI·공백·제로폭 문자 변화만 있으면(=구조적으로 그대로) 키가 먹히지 않은 noop → 다음 키/다음 단계로.
+    if (!diffs.length) {
+      event("DELETE", "C1) keyboard-delete " + key + " → 구조 변화 없음(noop-text-remains) → 다음 키/단계로");
+      continue;
+    }
+    const othersSame = diffIsOnlyCompTextChange(before, snap, i0);
+    const qNow = remainingOfQuote(snap, i0);
+    const onlyQuoteText = state === "text-remains" && othersSame && snap.comps[i0] && snap.comps[i0].type === "quotation" && qNow >= 0;
+    if (onlyQuoteText) {
+      if (qNow === qBefore) {
+        // 인용구 글자 수도 그대로인데 다른 UI 글자만 달라진 경우 → noop 로 간주하고 계속
+        event("DELETE", "C1) keyboard-delete " + key + " → 글자 변화 0 (noop-text-remains; " + diffs.slice(0, 2).join(" | ") + ") → 다음 키/단계로");
+        continue;
+      }
+      if (qNow < qBefore) {
+        // 키가 인용구 안 글자를 일부 지웠다 → 원래대로 되돌린 뒤 다음 단계(C2)로 넘긴다 (다른 컴포넌트·인용구는 무사).
+        const restored = await undoToBefore(page, frame, before, 4);
+        event("DELETE", "C1) keyboard-delete " + key + " → 인용구 글자 " + qBefore + "→" + qNow + "자 일부 삭제됨 · Ctrl+Z 복원=" + restored + " → C2로 넘김");
+        if (!restored) {
+          await dumpQuoteDiagnostics(page, frame, "key-delete-partial-undo-failed");
+          return { ok: false, fatal: true, reason: "key-delete-partial-undo-failed (" + qBefore + "→" + qNow + "자)" };
+        }
+        return { ok: false, fatal: false, reason: "noop-text-remains (partly deleted, undone)" };
+      }
+    }
+    await dumpQuoteDiagnostics(page, frame, "keyboard-delete-unexpected-" + key + "-" + state);
+    return { ok: false, fatal: true, reason: "unexpected-after-" + key + ": state=" + state + " · " + diffs.slice(0, 2).join(" | ") };
   }
-  return { ok: false, reason: "key-delete-no-effect" };
+  return { ok: false, fatal: false, reason: "noop-text-remains" };
 }
 
-// C1-c) 인용구 안쪽에서 Backspace 로 글자를 전부 지운 뒤 한 번 더 Backspace 로 블록을 없앤다.
-//   글자를 한 번에 지우지 못하는 편집기도 있어 12글자씩 나눠 지우고 매번 스냅샷으로 남은 글자를 확인한다.
-async function tryEraseInsideQuote(page, frame, before) {
+// C1-c) 컴포넌트 가장자리 버튼(.se-component-edge-button / __edge-area) 클릭 → Delete / Backspace
+//   실제 SE ONE 덤프에 컴포넌트 상단에 <button class="se-component-edge-button ... __edge-area" data-direction="top"> 가 있다.
+//   클릭으로 컴포넌트를 선택한 뒤 Delete/Backspace 를 보낸다 (안 먹히면 non-fatal 로 다음 단계).
+async function tryClickEdgeAndDelete(page, frame, before) {
+  let found = null;
+  try {
+    found = await frame.evaluate(() => {
+      const c = document.querySelector("[data-fsq='1']");
+      if (!c) return { ok: false, reason: "no-target" };
+      document.querySelectorAll("[data-fsq-edge='1']").forEach((e) => e.removeAttribute("data-fsq-edge"));
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 2 && r.height > 2 && cs.display !== "none" && cs.visibility !== "hidden";
+      };
+      const edges = Array.from(c.querySelectorAll(".se-component-edge-button, .__edge-area, [class*='edge-button']")).filter(vis);
+      if (!edges.length) return { ok: false, reason: "no-edge-button" };
+      const top = edges.find((e) => String(e.getAttribute("data-direction") || "") === "top") || edges[0];
+      top.setAttribute("data-fsq-edge", "1");
+      return { ok: true, count: edges.length, cls: String(top.className || "").slice(0, 80) };
+    });
+  } catch (e) {
+    return { ok: false, reason: shortErr(e) };
+  }
+  if (!found || !found.ok) return { ok: false, reason: found ? found.reason : "probe-failed" };
+  const okClick = await clickLoc(frame.locator("[data-fsq-edge='1']").first(), T(3000));
+  if (!okClick) {
+    try {
+      await frame.locator("[data-fsq-edge='1']").first().evaluate((el) => el.click());
+    } catch (e) {}
+  }
+  await sleep(T(400));
+  for (const key of ["Delete", "Backspace"]) {
+    await page.keyboard.press(key).catch(() => {});
+    await sleep(T(500));
+    const snap = await editorSnapshot(frame);
+    const state = classifyRemoval(before, snap);
+    if (state === "removed" || state === "converted") return { ok: true, state: state, snap: snap, via: "edge-" + key, summary: found };
+    const diffs = structuralDiff(before, snap);
+    if (!diffs.length) continue; // UI 변화만 → 다음 키
+    const othersSame = diffIsOnlyCompTextChange(before, snap, before.sourceQuotIdxs[0]);
+    const qBefore = remainingOfQuote(before, before.sourceQuotIdxs[0]);
+    const qNow = remainingOfQuote(snap, before.sourceQuotIdxs[0]);
+    if (state === "text-remains" && othersSame && qNow >= 0 && qNow < qBefore) {
+      const restored = await undoToBefore(page, frame, before, 4);
+      event("DELETE", "C1) edge-delete " + key + " → 인용구 글자 " + qBefore + "→" + qNow + "자 · Ctrl+Z 복원=" + restored);
+      if (!restored) return { ok: false, fatal: true, reason: "edge-delete-partial-undo-failed" };
+      return { ok: false, reason: "edge-delete-partly-erased-undone" };
+    }
+    const restored = await undoToBefore(page, frame, before, 4);
+    return restored ? { ok: false, reason: "edge-delete-unexpected-after-" + key + ": state=" + state + " · " + diffs.slice(0, 2).join(" | ") } : { ok: false, fatal: true, reason: "edge-delete-undo-failed" };
+  }
+  return { ok: false, reason: "edge-delete-noop" };
+}
+
+// C0) 인용구 → 본문 서식 변환 (실제 SE ONE 1순위 · 가장 빠르고 안전)
+//   실제 덤프(2026-12-24 11:22): 인용구를 클릭하면 .se-section-quotation 에 se-is-selected 가 붙고
+//   포커스는 <iframe id="input_buffer..."> 로 가며, 상단 툴바에
+//     <button class="se-text-format-toolbar-button ..."> "인용구 문단 서식 변경"
+//   버튼이 보인다. 이 버튼 → 드롭다운 "본문" 을 고르면 인용구 래퍼가 벗겨져 일반 문단이 된다.
+//   성공 여부는 스냅샷(인용구 수 −1 · 다른 컴포넌트/OG 그대로 · 기준과 출처 글자가 인용구 밖)으로만 판정하고,
+//   어긋나면 Ctrl+Z 로 되돌린 뒤 다음 경로(삭제·재입력)로 넘긴다.
+async function tryConvertQuoteToBody(page, frame, before, expected) {
+  const log = (code, msg) => event(code, msg);
+  let probe = await quoteProbe(frame);
+  if (!probe.ok) return { ok: false, reason: probe.reason || "probe-failed" };
+  const selOk = (p) => !!(p && (p.compSelected || p.sectionSelected));
+  if (!selOk(probe)) {
+    await activateQuote(page, frame);
+    await sleep(T(250));
+    probe = await quoteProbe(frame);
+  }
+  if (!selOk(probe)) return { ok: false, reason: "not-selected" };
+  const active = probe.active || {};
+  const activeIframe = String(active.tag || "").toUpperCase() === "IFRAME" && /^input_buffer/i.test(String(active.id || ""));
+  log(
+    "FORMAT",
+    "C0) 인용구 활성화 확인: selected=" + !!probe.compSelected + "/" + !!probe.sectionSelected +
+      " · active=" + String(active.tag || "-") + "." + String(active.id || "").slice(0, 30) +
+      (activeIframe ? " (input_buffer)" : " (input_buffer iframe 아님)")
+  );
+  // 상단 문단 서식 툴바 버튼 찾기 (보이는 것만)
+  let btn = null;
+  for (let attempt = 0; attempt < 3 && !(btn && btn.ok); attempt++) {
+    try {
+      btn = await frame.evaluate(() => {
+        document.querySelectorAll("[data-fsq-fmt='1']").forEach((e) => e.removeAttribute("data-fsq-fmt"));
+        const vis = (el) => {
+          const r = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          return r.width > 4 && r.height > 4 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0" && el.getClientRects().length > 0;
+        };
+        const lab = (el) => String(el.getAttribute("aria-label") || el.getAttribute("title") || el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        const els = Array.from(
+          document.querySelectorAll(".se-text-format-toolbar-button, [class*='text-format-toolbar-button'], [class*='format-toolbar-button']")
+        ).filter(vis);
+        if (!els.length) return { ok: false, reason: "no-format-button" };
+        const pick = els.find((el) => /인용구|문단\s*서식/.test(lab(el)) || /se-text-format-toolbar-button/.test(String(el.className || ""))) || els[0];
+        pick.setAttribute("data-fsq-fmt", "1");
+        return { ok: true, label: lab(pick).slice(0, 40), cls: String(pick.className || "").slice(0, 90), count: els.length };
+      });
+    } catch (e) {
+      btn = { ok: false, reason: shortErr(e) };
+    }
+    if (!btn || !btn.ok) await sleep(T(350));
+  }
+  if (!btn || !btn.ok) {
+    log("FORMAT", "C0) 문단 서식 툴바 버튼 없음 (" + (btn ? btn.reason : "probe-failed") + ") → 다음 경로");
+    return { ok: false, reason: "no-format-button" };
+  }
+  log("FORMAT", "C0) 문단 서식 버튼 발견: \"" + btn.label + "\" cls=" + String(btn.cls || "").slice(0, 70) + (btn.count > 1 ? " (x" + btn.count + ")" : ""));
+  const clickedBtn = await clickLoc(frame.locator("[data-fsq-fmt='1']").first(), T(4000));
+  if (!clickedBtn) return { ok: false, reason: "format-button-click-failed" };
+  await sleep(T(450));
+  // 드롭다운에서 "본문" 옵션 찾기 + 항목 전체 로그
+  let opt = null;
+  try {
+    opt = await frame.evaluate(() => {
+      document.querySelectorAll("[data-fsq-opt='1']").forEach((e) => e.removeAttribute("data-fsq-opt"));
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 4 && r.height > 4 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0" && el.getClientRects().length > 0;
+      };
+      const txt = (el) => String(el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+      const itemSel = "li, [role='option'], [role='menuitem'], [role='menuitemradio'], button, a, [class*='option'], [class*='item']";
+      const all = Array.from(document.querySelectorAll(itemSel)).filter(vis);
+      const leafItems = all.filter((el) => txt(el).length > 0 && txt(el).length <= 16 && !el.querySelector(itemSel));
+      let hit = leafItems.find((el) => /^본문$/.test(txt(el)));
+      if (!hit) {
+        const leaves = Array.from(document.querySelectorAll("*")).filter(vis).filter((el) => (!el.children || el.children.length === 0) && /^본문$/.test(txt(el)));
+        hit = leaves[0] || null;
+      }
+      if (!hit) return { ok: false, reason: "no-body-option", seen: leafItems.map(txt).slice(0, 24) };
+      const container =
+        hit.closest("ul, ol, [role='listbox'], [role='menu'], [class*='dropdown'], [class*='layer'], [class*='list'], [class*='menu']") || hit.parentElement;
+      let items = [];
+      if (container) items = Array.from(container.querySelectorAll(itemSel)).filter(vis).map(txt).filter((t) => t && t.length <= 24);
+      hit.setAttribute("data-fsq-opt", "1");
+      return { ok: true, label: txt(hit), seen: Array.from(new Set(items)).slice(0, 24) };
+    });
+  } catch (e) {
+    opt = { ok: false, reason: shortErr(e), seen: [] };
+  }
+  log("FORMAT", "C0) 문단 서식 드롭다운 항목=" + JSON.stringify((opt && opt.seen) || []) + " · 본문=" + (opt && opt.ok ? "발견" : (opt && opt.reason) || "없음"));
+  if (!opt || !opt.ok) {
+    await page.keyboard.press("Escape").catch(() => {});
+    await sleep(T(250));
+    const s0 = await editorSnapshot(frame);
+    if (s0.ok && !structuralDiff(before, s0).length) return { ok: false, reason: "no-body-option" };
+    const restored0 = await undoToBefore(page, frame, before, 4);
+    return restored0 ? { ok: false, reason: "no-body-option" } : { ok: false, fatal: true, reason: "no-body-option-undo-failed" };
+  }
+  const clickedOpt = await clickLoc(frame.locator("[data-fsq-opt='1']").first(), T(4000));
+  if (!clickedOpt) return { ok: false, reason: "body-option-click-failed" };
+  await sleep(T(750));
+  const snap = await editorSnapshot(frame);
+  if (!snap.ok) return { ok: false, fatal: true, reason: "snapshot-after-format-failed" };
+  const state = classifyRemoval(before, snap);
+  if (state === "removed" || state === "converted") {
+    // 인용구가 완전히 사라지거나 빈 텍스트 슬롯으로 바뀜 → 기존 슬롯·삽입 단계로 계속
+    log("FORMAT", "C0) 본문 변환 후 state=" + state + " → 빈 슬롯에 새 문단 삽입 단계로 계속");
+    return { ok: true, state: state, snap: snap, via: "format-body" };
+  }
+  const probs = verifyConverted(before, snap, expected, { allowConvertedMark: true });
+  if (!probs.length) {
+    const gNow = describeLandedGroupAny(snap, before.sourceQuotIdxs[0], [expected.flat, "■" + expected.flat]);
+    if (gNow.ok && gNow.flat === expected.flat) {
+      log("FORMAT", "C0) 인용구 → 본문 서식 변환 확인 (인용구 " + before.quotationCount + "→" + snap.quotationCount + " · 다른 컴포넌트·OG 그대로)");
+      return { ok: true, state: "converted", snap: snap, final: true, via: "format-body", summary: { label: btn.label, option: opt.label } };
+    }
+    // 본문 변환이 첫 줄 '■ ' 를 그대로 남겼다면(공개 검증 liveFixedProblems 가 ■ 를 거부) 그 한 글자만 Home→Delete 로 지운다.
+    log("FORMAT", "C0) 본문 변환됨 · 첫 줄 '■' 가 남아 있어 1자 제거 시도 (Home→Delete)");
+    const stripped = await stripConvertedSourceMark(page, frame, before, expected, snap);
+    if (stripped.ok) {
+      log("FORMAT", "C0) '■' 제거 후 인용구 → 본문 변환 확인 (인용구 " + before.quotationCount + "→" + stripped.snap.quotationCount + " · 다른 컴포넌트·OG 그대로)");
+      return { ok: true, state: "converted", snap: stripped.snap, final: true, via: "format-body-strip-mark", summary: { label: btn.label, option: opt.label } };
+    }
+    log("FORMAT", "C0) '■' 제거 실패(" + stripped.reason + ") → Ctrl+Z 로 변환까지 되돌리고 다음 경로");
+    const restoredS = await undoToBefore(page, frame, before, 6);
+    log("FORMAT", "C0) Ctrl+Z 복원=" + restoredS);
+    if (!restoredS) {
+      await dumpQuoteDiagnostics(page, frame, "convert-body-strip-undo-failed");
+      return { ok: false, fatal: true, reason: "convert-body-strip-failed: " + stripped.reason };
+    }
+    return { ok: false, reason: "convert-body-strip-failed: " + stripped.reason };
+  }
+  log("FORMAT", "C0) 본문 변환 결과 검증 실패: " + probs.join(" / ") + " → Ctrl+Z 로 되돌리고 다음 경로");
+  const restored = await undoToBefore(page, frame, before, 5);
+  log("FORMAT", "C0) Ctrl+Z 복원=" + restored);
+  if (!restored) {
+    await dumpQuoteDiagnostics(page, frame, "convert-body-verify-failed");
+    return { ok: false, fatal: true, reason: "convert-body-verify-failed: " + probs.slice(0, 2).join(" / ") };
+  }
+  return { ok: false, reason: "convert-body-verify-failed: " + probs.slice(0, 2).join(" / ") };
+}
+
+// 본문(본문 서식)으로 바뀐 기준과 출처 블록의 첫 줄 앞 '■' 한 글자만 제거한다.
+// 첫 줄 글자(span/i)를 클릭 → Home → Delete 1회 → 스냅샷으로 정확히 그 자리 글자만 바뀌고
+// 다른 컴포넌트·OG·제목이 그대로인지 확인한다. 하나라도 어긋나면 ok:false (호출부가 Ctrl+Z 로 되돌림).
+async function stripConvertedSourceMark(page, frame, before, expected, snapBefore) {
   const i0 = before.sourceQuotIdxs[0];
-  // 커서를 대상 인용구의 마지막 문단 안에 둔다 (출처 칸 .se-cite 문단은 제외)
+  let marked = null;
+  try {
+    marked = await frame.evaluate((idx) => {
+      document.querySelectorAll("[data-fsq-conv='1']").forEach((e) => e.removeAttribute("data-fsq-conv"));
+      const inTitle = (el) => !!(el && el.closest && (el.closest(".se-documentTitle") || el.closest("[data-a11y-title='제목']")));
+      const comps = Array.from(document.querySelectorAll(".se-component")).filter((c) => !inTitle(c));
+      const c = comps[idx];
+      if (!c) return { ok: false, reason: "no-comp@" + idx };
+      c.setAttribute("data-fsq-conv", "1");
+      return { ok: true };
+    }, i0);
+  } catch (e) {
+    return { ok: false, reason: shortErr(e) };
+  }
+  if (!marked || !marked.ok) return { ok: false, reason: marked ? marked.reason : "mark-failed" };
   let clicked = false;
   try {
-    const loc = await quoteParagraphLocator(frame, "last");
-    const box = await loc.boundingBox({ timeout: T(2000) });
-    if (box) {
-      await loc.click({ position: { x: Math.max(2, Math.min(12, box.width / 3)), y: Math.max(2, Math.min(8, box.height / 2)) }, timeout: T(3000) });
+    const tLoc = frame.locator("[data-fsq-conv='1'] .se-text-paragraph i, [data-fsq-conv='1'] .se-text-paragraph span").first();
+    if ((await tLoc.count().catch(() => 0)) > 0) {
+      try {
+        await tLoc.scrollIntoViewIfNeeded({ timeout: T(1500) });
+      } catch (e) {}
+      await tLoc.click({ timeout: T(3000) });
       clicked = true;
     }
   } catch (e) {}
   if (!clicked) {
     try {
-      await frame.locator("[data-fsq='1']").first().click({ timeout: T(2500) });
+      await frame.locator("[data-fsq-conv='1'] .se-text-paragraph").first().click({ timeout: T(3000) });
       clicked = true;
-    } catch (e) {}
+    } catch (e) {
+      return { ok: false, reason: "click-failed" };
+    }
   }
-  if (!clicked) return { ok: false, reason: "click-failed" };
-  await sleep(T(300));
-  // 커서가 이 인용구 안에 있는지 확인한다.
-  // 실제 SE ONE 은 숨은 입력칸(textarea)으로 포커스를 옮기기 때문에 window.getSelection 이 컴포넌트를 가리키지 않을 수 있다.
-  //   → 그래서 선택 정보는 참고만 하고, 확실하지 않으면 Backspace 한 번을 '탐침'으로 눌러
-  //     대상 인용구 글자 수가 정확히 1 줄고 다른 컴포넌트가 그대로인지로 검증한다. 어긋나면 즉시 Ctrl+Z 후 중단.
-  const ci = await caretInfo(frame);
-  await page.keyboard.press("End").catch(() => {});
-  await sleep(T(150));
-  let snap = await editorSnapshot(frame);
-  let state = classifyRemoval(before, snap);
-  if (state === "removed" || state === "converted") return { ok: true, state: state, snap: snap, via: "click-collapse" };
-  if (!sameSnapshot(before, snap)) return { ok: false, fatal: true, reason: "unexpected-after-click: state=" + state };
-  let remaining = remainingOfQuote(snap, i0);
-  if (remaining < 0) return { ok: false, fatal: true, reason: "quote-missing-after-click" };
-  let presses = 0;
-  let stall = 0;
-  const maxPresses = 2500;
-  const undoProbe = async () => {
-    for (let k = 0; k < 3; k++) {
+  await sleep(T(200));
+  await page.keyboard.press("Home").catch(() => {});
+  await sleep(T(130));
+  await page.keyboard.press("Delete").catch(() => {});
+  await sleep(T(420));
+  const after = await editorSnapshot(frame);
+  if (!after.ok) return { ok: false, reason: "snapshot-failed" };
+  const diffs = structuralDiff(snapBefore, after);
+  const onlyTargetText = diffs.length === 1 && diffs[0].indexOf("idx " + i0 + " 텍스트 변화") === 0;
+  if (diffs.length && !onlyTargetText) return { ok: false, reason: "unexpected-diff: " + diffs.slice(0, 2).join(" | ") };
+  const probs = verifyConverted(before, after, expected);
+  if (!probs.length) return { ok: true, snap: after };
+  return { ok: false, reason: "verify-failed: " + probs.slice(0, 2).join(" / ") + (diffs.length ? " · " + diffs[0] : "") };
+}
+
+// C1-d) 인용구 안쪽에서 Backspace 로 글자를 전부 지운 뒤 한 번 더 Backspace 로 블록을 없앤다.
+//   실제 SE ONE은 포커스를 <iframe id="input_buffer..."> 로 옮기므로, 문단 상자 왼쪽(글자 바깥) 클릭이 아니라
+//   마지막 줄의 실제 글자(span/i)를 클릭해 텍스트 커서를 넣고 End→Backspace "탐침"으로 1자 감소를 확인한다.
+//   탐침이 어긋나면 Ctrl+Z 로 되돌린 뒤 다른 클릭 위치(오른쪽 끝·첫 줄)로 재시도한다.
+async function tryEraseInsideQuote(page, frame, before) {
+  const i0 = before.sourceQuotIdxs[0];
+  const restoredBefore = async (attempts) => {
+    for (let k = 0; k < attempts; k++) {
       await page.keyboard.press("Control+Z").catch(() => {});
       await sleep(T(420));
       if (sameSnapshot(before, await editorSnapshot(frame))) return true;
     }
     return false;
   };
-  if (ci.compIdx !== i0) {
+  const snap0 = await editorSnapshot(frame);
+  const remaining0 = remainingOfQuote(snap0, i0);
+  if (remaining0 < 0) return { ok: false, fatal: true, reason: "quote-missing-before-erase" };
+  // 시도 순서: 마지막 줄 글자(span/i) 클릭 → 마지막 문단 오른쪽 끝 → 마지막 문단 왼쪽(기존) → 첫 줄 글자
+  const attempts = [
+    { name: "last-text", which: "last", mode: "text" },
+    { name: "last-right", which: "last", mode: "right" },
+    { name: "last-left", which: "last", mode: "left" },
+    { name: "first-text", which: "first", mode: "text" },
+  ];
+  for (const at of attempts) {
+    let clicked = false;
+    try {
+      const pLoc = await quoteParagraphLocator(frame, at.which);
+      if (at.mode === "text") {
+        const tLoc = pLoc.locator("i, span").last();
+        if ((await tLoc.count().catch(() => 0)) > 0) {
+          try {
+            await tLoc.scrollIntoViewIfNeeded({ timeout: T(1500) });
+          } catch (e) {}
+          try {
+            await tLoc.click({ timeout: T(3000) });
+            clicked = true;
+          } catch (e) {}
+        }
+      }
+      if (!clicked) {
+        const box = await pLoc.boundingBox({ timeout: T(2000) });
+        if (box && box.width > 4) {
+          const px = at.mode === "right" ? Math.max(2, box.width - 8) : Math.max(2, Math.min(12, box.width / 3));
+          await pLoc.click({ position: { x: px, y: Math.max(2, Math.min(8, box.height / 2)) }, timeout: T(3000) });
+          clicked = true;
+        }
+      }
+    } catch (e) {}
+    if (!clicked) continue;
+    await sleep(T(250));
+    await page.keyboard.press("End").catch(() => {});
+    await sleep(T(150));
+    let snap = await editorSnapshot(frame);
+    let state = classifyRemoval(before, snap);
+    if (state === "removed" || state === "converted") return { ok: true, state: state, snap: snap, via: "click-collapse" };
+    if (structuralDiff(before, snap).length) {
+      const restored = await restoredBefore(4);
+      event("DELETE", "C2) erase-inside 클릭(" + at.name + ") 직후 구조 변화 감지 → Ctrl+Z 복원=" + restored);
+      if (!restored) return { ok: false, fatal: true, reason: "unexpected-after-click: state=" + state };
+      continue;
+    }
+    const remaining = remainingOfQuote(snap, i0);
+    if (remaining < 0) return { ok: false, fatal: true, reason: "quote-missing-after-click" };
+    // Backspace 한 번을 '탐침'으로 눌러 대상 인용구 글자 수가 정확히 1 줄고 다른 컴포넌트가 그대로인지 확인
     await page.keyboard.press("Backspace").catch(() => {});
-    presses += 1;
-    await sleep(T(200));
+    await sleep(T(220));
     const probeSnap = await editorSnapshot(frame);
     const pState = classifyRemoval(before, probeSnap);
-    if (pState === "removed" || pState === "converted") return { ok: true, state: pState, snap: probeSnap, via: "erase-probe-collapse", presses: presses };
+    if (pState === "removed" || pState === "converted") return { ok: true, state: pState, snap: probeSnap, via: "erase-probe-collapse", presses: 1 };
     const pRem = remainingOfQuote(probeSnap, i0);
-    const probeInQuote = othersUntouched(before, probeSnap, i0) && probeSnap.comps[i0] && probeSnap.comps[i0].type === "quotation";
-    if (!probeInQuote || pRem !== remaining - 1) {
-      const restored = await undoProbe();
-      return {
-        ok: false,
-        fatal: !restored,
-        reason: "backspace-probe-outside-target (caretCompIdx=" + ci.compIdx + ", state=" + pState + ", rem=" + pRem + "/" + remaining + ", restored=" + restored + ")",
-      };
+    const othersOk = diffIsOnlyCompTextChange(before, probeSnap, i0) && probeSnap.comps[i0] && probeSnap.comps[i0].type === "quotation";
+    if (othersOk && pRem === remaining - 1) {
+      event("DELETE", "C2) erase-inside 탐침(" + at.name + ") OK: 남은 글자 " + remaining + "→" + pRem);
+      return await eraseQuoteCharsLoop(page, frame, before, i0, pRem, 1, probeSnap);
     }
-    remaining = pRem;
+    const restored = await restoredBefore(4);
+    event(
+      "DELETE",
+      "C2) erase-inside 탐침(" + at.name + ") 불일치: state=" + pState + " · 남은 글자 " + pRem + "/" + remaining + " · Ctrl+Z 복원=" + restored + " → 다른 위치로 재시도"
+    );
+    if (!restored) return { ok: false, fatal: true, reason: "backspace-probe-undo-failed" };
   }
+  return { ok: false, fatal: false, reason: "erase-probe-failed" };
+}
+
+// 인용구 안 글자를 12자씩 나눠 Backspace 로 지우고, 0자가 되면 한 번 더 Backspace 로 빈 인용구 블록을 없앤다.
+async function eraseQuoteCharsLoop(page, frame, before, i0, remainingStart, pressesStart, snapStart) {
+  let remaining = remainingStart;
+  let presses = pressesStart;
+  let stall = 0;
+  const maxPresses = 2500;
+  let collapseTries = 0;
   while (presses < maxPresses) {
-    const chunk = remaining > 0 ? Math.min(12, remaining) : 1;
+    if (remaining === 0) {
+      await page.keyboard.press("Backspace").catch(() => {});
+      presses += 1;
+      await sleep(T(300));
+      const s = await editorSnapshot(frame);
+      const st = classifyRemoval(before, s);
+      if (st === "removed" || st === "converted") return { ok: true, state: st, snap: s, via: "erase-backspace-collapse", presses: presses };
+      const again = remainingOfQuote(s, i0);
+      const onlyQuote = diffIsOnlyCompTextChange(before, s, i0);
+      if (again === 0) {
+        // 인용구 안에 공백만 남았을 수 있다 → 다른 컴포넌트가 그대로면 한 번 더 Backspace 로 붕괴
+        if (onlyQuote && collapseTries < 3) {
+          collapseTries += 1;
+          continue;
+        }
+        return { ok: false, fatal: false, reason: "collapse-no-effect (state=" + st + ")", presses: presses };
+      }
+      if (again < 0) return { ok: false, fatal: false, reason: "quote-lost-during-collapse (state=" + st + ")", presses: presses };
+      if (!onlyQuote) return { ok: false, fatal: true, reason: "unexpected-during-collapse: state=" + st, presses: presses };
+      remaining = again;
+      collapseTries = 0;
+      continue;
+    }
+    const chunk = Math.min(12, remaining);
     for (let k = 0; k < chunk; k++) {
       await page.keyboard.press("Backspace").catch(() => {});
       presses += 1;
     }
-    await sleep(T(120));
-    snap = await editorSnapshot(frame);
-    state = classifyRemoval(before, snap);
+    await sleep(T(140));
+    const snap = await editorSnapshot(frame);
+    const state = classifyRemoval(before, snap);
     if (state === "removed" || state === "converted") return { ok: true, state: state, snap: snap, via: "erase-backspace", presses: presses };
     const rem = remainingOfQuote(snap, i0);
-    if (rem === 0) {
-      if (remaining === 0) return { ok: false, fatal: false, reason: "collapse-no-effect (state=" + state + ")" };
-      remaining = 0;
-      continue;
-    }
-    if (rem < 0) return { ok: false, fatal: false, reason: "quote-lost-during-erase (state=" + state + ")" };
-    const stillQuote = othersUntouched(before, snap, i0) && snap.comps[i0] && snap.comps[i0].type === "quotation";
-    if (state !== "text-remains" && !stillQuote) return { ok: false, fatal: true, reason: "unexpected-during-erase: state=" + state };
+    if (rem < 0) return { ok: false, fatal: false, reason: "quote-lost-during-erase (state=" + state + ")", presses: presses };
+    const stillQuote = diffIsOnlyCompTextChange(before, snap, i0) && snap.comps[i0] && snap.comps[i0].type === "quotation";
+    if (state !== "text-remains" && !stillQuote) return { ok: false, fatal: true, reason: "unexpected-during-erase: state=" + state, presses: presses };
     if (rem >= remaining) {
       stall += 1;
-      if (stall >= 2) return { ok: false, fatal: false, reason: "erase-no-progress (remaining=" + rem + ")" };
+      if (stall >= 2) return { ok: false, fatal: false, reason: "erase-no-progress (remaining=" + rem + ")", presses: presses };
     } else {
       stall = 0;
     }
     remaining = rem;
   }
-  return { ok: false, fatal: false, reason: "too-many-presses" };
+  return { ok: false, fatal: false, reason: "too-many-presses", presses: presses };
 }
 
 // 삭제 후 빈 텍스트 슬롯이 없을 때: 이웃 문단에 커서 → Enter 로 새 문단을 만들어 i0 자리에 둔다.
@@ -1975,7 +2412,12 @@ async function dumpQuoteDiagnostics(page, frame, reason) {
   }
 }
 
-// 실제 SE ONE(무-contenteditable) 교체 경로 전체: 삭제(3가지) → 슬롯 확보 → 새 문단 삽입 → 검증
+// 실제 SE ONE(무-contenteditable) 교체 경로 전체: 본문 서식 변환(C0) → 삭제(4가지) → 슬롯 확보 → 새 문단 삽입 → 검증
+//   C0) convert-body   — 상단 문단 서식 툴바 "인용구" → "본문" (실제 덤프에서 확인된 가장 빠르고 안전한 방법)
+//   C1) toolbar-delete — 컴포넌트 컨텍스트 툴바 휴지통(호버/edge 후 나타나는 경우)
+//       keyboard-delete — 컴포넌트 선택 후 Delete/Backspace (noop이면 fatal 아님으로 다음 단계)
+//       edge-delete     — .se-component-edge-button 클릭 후 Delete/Backspace
+//       erase-inside    — 인용구 안쪽 글자 Backspace 소거 후 빈 인용구 붕괴
 async function replaceViaComponentDelete(page, frame, before, expected) {
   const i0 = before.sourceQuotIdxs[0];
   const log = (code, msg) => event(code, msg);
@@ -1983,8 +2425,10 @@ async function replaceViaComponentDelete(page, frame, before, expected) {
   let state = null;
   let how = "";
   const stages = [
+    { name: "convert-body", fn: tryConvertQuoteToBody },
     { name: "toolbar-delete", fn: tryToolbarDelete },
     { name: "keyboard-delete", fn: tryKeyboardComponentDelete },
+    { name: "edge-delete", fn: tryClickEdgeAndDelete },
     { name: "erase-inside", fn: tryEraseInsideQuote },
   ];
   for (const st of stages) {
@@ -1994,12 +2438,16 @@ async function replaceViaComponentDelete(page, frame, before, expected) {
       await dumpQuoteDiagnostics(page, frame, "remark-" + mk.reason);
       throw new StageError("select", "삭제 단계 전에 대상 인용구를 다시 찾지 못했습니다: " + mk.reason + " — 저장하지 않았습니다.", EXIT.SAFE_STOP);
     }
-    const r = await st.fn(page, frame, before);
-    log("DELETE", "C1) " + st.name + " → " + JSON.stringify(Object.assign({}, r.summary || r, { snap: undefined })).slice(0, 400));
+    const r = await st.fn(page, frame, before, expected);
+    log("DELETE", (st.name === "convert-body" ? "C0" : "C1") + ") " + st.name + " → " + JSON.stringify(Object.assign({}, r.summary || r, { snap: undefined })).slice(0, 400));
     if (r.ok) {
       snap = r.snap;
       state = r.state;
       how = st.name + (r.via ? ":" + r.via : "");
+      if (r.final) {
+        log("STEP", "C0) 인용구 → 본문 서식 변환으로 교체 확인 (how=" + how + " · 인용구 " + before.quotationCount + "→" + snap.quotationCount + ")");
+        return { how: how, snap: snap };
+      }
       break;
     }
     if (r.fatal) {
@@ -2359,14 +2807,27 @@ async function convertSourceQuotation(page, frame, before, expected) {
       " · selected=" + !!pr.compSelected + "/" + !!pr.sectionSelected +
       " · contenteditable(대상 안/조상/문서)=" + (pr.ceIn || 0) + "/" + (pr.ancCE ? "있음" : "없음") + "/" + (pr.docCETrue || 0) +
       " · 보이는 버튼=" + JSON.stringify((pr.buttons || []).map((b) => b.t)) +
-      " · active=" + (pr.active ? String(pr.active.tag || "") + "." + String(pr.active.cls || "").slice(0, 40) : "-")
+      " · active=" + (pr.active ? String(pr.active.tag || "") + (pr.active.id ? "#" + String(pr.active.id).slice(0, 28) : "") + "." + String(pr.active.cls || "").slice(0, 40) : "-")
   );
   const afterAct = await editorSnapshot(frame);
-  if (afterAct.ok && !sameSnapshot(before, afterAct)) {
-    const restoredAct = await undoToBefore(page, frame, before, 3);
-    log("ACTIVATE", "인용구 클릭만으로 문서 스냅샷이 달라짐 → Ctrl+Z 복원=" + restoredAct);
-    await dumpQuoteDiagnostics(page, frame, "activate-changed-doc");
-    throw new StageError("select", "인용구를 클릭했을 뿐인데 문서 내용이 달라졌습니다 — 저장하지 않고 중단합니다.", EXIT.SAFE_STOP);
+  if (afterAct.ok) {
+    // 클릭 직후 달라지는 것은 대개 "UI 상태"(선택 클래스·제목 편집 버튼·문단 서식 툴바·플레이스홀더)다.
+    // 구조적 내용(제목·컴포넌트 수/종류/글자·인용구 수·OG)만 비교해서, UI·공백·제로폭 문자 변화만 있으면
+    // 정상 활성화로 보고 계속한다. 진짜 글자가 바뀌었으면 정확한 diff 를 로그에 남기고 중단(저장 안 함).
+    const actDiffs = structuralDiff(before, afterAct);
+    if (actDiffs.length) {
+      const restoredAct = await undoToBefore(page, frame, before, 3);
+      log("ACTIVATE", "인용구 클릭 후 문서 구조가 달라짐 → Ctrl+Z 복원=" + restoredAct + " :: " + actDiffs.slice(0, 4).join(" | "));
+      await dumpQuoteDiagnostics(page, frame, "activate-changed-doc");
+      throw new StageError(
+        "select",
+        "인용구를 클릭했을 뿐인데 문서 내용이 달라졌습니다 (" + actDiffs.slice(0, 3).join(" / ") + ") — 저장하지 않고 중단합니다.",
+        EXIT.SAFE_STOP
+      );
+    }
+    if (!sameSnapshot(before, afterAct)) {
+      log("ACTIVATE", "인용구 클릭 직후 차이는 UI·공백뿐(구조 동일) → 정상 활성화로 간주하고 계속");
+    }
   }
 
   const sel = await selectQuoteText(frame);
@@ -3021,6 +3482,29 @@ function runSelftest() {
   ok(remainingOfQuote(makeSnapshot("T", emptyQuoteComps), 6) === 0, "remainingOfQuote empty quote = 0");
   ok(remainingOfQuote(makeSnapshot("T", removedArr), 6) === -1, "remainingOfQuote not a quote = -1");
 
+  // 4-c) 구조적 비교(structuralDiff) · 인용구→본문 서식 변환 검증(allowConvertedMark) · 키보드 삭제 noop 판정
+  ok(structuralDiff(bSnap, bSnap).length === 0, "structuralDiff identical must be empty");
+  ok(structuralDiff(bSnap, aSnap).length > 0, "structuralDiff must catch conversion difference");
+  const zwComps = beforeComps.map((c, i) => (i === 1 ? Object.assign({}, c, { flat: c.flat + "\u200b" }) : c));
+  ok(structuralDiff(bSnap, makeSnapshot("테스트 제목 쿠쿠 음식물처리기", zwComps)).length === 0, "structuralDiff must ignore zero-width/whitespace-only changes");
+  const uiTitleSnap = makeSnapshot("테스트 제목 쿠쿠 음식물처리기\n위치이동제목 배경", beforeComps);
+  ok(structuralDiff(bSnap, uiTitleSnap).length > 0, "structuralDiff must catch real title text change");
+  const convertedComps = beforeComps.slice(0, 6).concat([{ type: "text", flat: "■" + exp1.flat }]);
+  const convertedSnap = makeSnapshot("테스트 제목 쿠쿠 음식물처리기", convertedComps);
+  ok(verifyConverted(bSnap, convertedSnap, exp1).length > 0, "verifyConverted without allowConvertedMark must reject ■ variant");
+  ok(
+    verifyConverted(bSnap, convertedSnap, exp1, { allowConvertedMark: true }).length === 0,
+    "verifyConverted with allowConvertedMark must accept converted body text: " + verifyConverted(bSnap, convertedSnap, exp1, { allowConvertedMark: true }).join("/")
+  );
+  ok(diffIsOnlyCompTextChange(bSnap, convertedSnap, 6) === false, "diffIsOnlyCompTextChange: type change must be false");
+  const editedQuoteComps = beforeComps.map((c, i) => (i === 6 ? Object.assign({}, c, { flat: c.flat.slice(0, -1) }) : c));
+  ok(
+    diffIsOnlyCompTextChange(bSnap, makeSnapshot("테스트 제목 쿠쿠 음식물처리기", editedQuoteComps), 6) === true,
+    "diffIsOnlyCompTextChange: only target quote text changed → true"
+  );
+  ok(diffIsOnlyCompTextChange(bSnap, makeSnapshot("테스트 제목 쿠쿠 음식물처리기", beforeComps), 6) === true, "diffIsOnlyCompTextChange: identical snapshots → true");
+  ok(structuralDiff(bSnap, uiTitleSnap).join(" ").indexOf("제목 변화") >= 0, "structuralDiff title diff must be descriptive");
+
   // 5) 소스 자체 점검
   let src = "";
   try {
@@ -3063,8 +3547,22 @@ function runSelftest() {
     "quoteProbe",
     "activateQuote",
     "tryToolbarDelete",
+    "tryConvertQuoteToBody",
+    "tryClickEdgeAndDelete",
     "tryKeyboardComponentDelete",
     "tryEraseInsideQuote",
+    "eraseQuoteCharsLoop",
+    "structuralDiff",
+    "diffIsOnlyCompTextChange",
+    "describeLandedGroupAny",
+    "se-text-format-toolbar-button",
+    "se-component-edge-button",
+    "input_buffer",
+    "noop-text-remains",
+    "allowConvertedMark",
+    "TITLE_UI_SEL",
+    "cleanTitleClone",
+    "본문",
     "createSlotByEnter",
     "insertSourceParagraph",
     "dumpQuoteDiagnostics",
@@ -3081,6 +3579,9 @@ function runSelftest() {
   }
   ok(src.indexOf("chromiumSandbox: CHROMIUM_SANDBOX") >= 0, "chromiumSandbox: CHROMIUM_SANDBOX missing");
   ok(src.indexOf("clone.querySelectorAll(UI_SEL).forEach") >= 0, "editorSnapshot must strip component toolbar UI (UI_SEL)");
+  ok(src.indexOf("cleanTitleClone(titleEl)") >= 0, "editorSnapshot title must strip document-title UI controls (cleanTitleClone)");
+  ok(src.indexOf("structuralDiff(before, afterAct)") >= 0, "activateQuote must compare structuralDiff (UI-only changes allowed)");
+  ok(src.indexOf("convert-body") >= 0 && src.indexOf("convert-body\", fn: tryConvertQuoteToBody") >= 0, "C0 convert-body stage must be first in replaceViaComponentDelete");
   ok(src.indexOf("--rehearse") >= 0 && src.indexOf("dumpQuoteDiagnostics(page, frame") >= 0, "diagnostic dump wiring missing");
   ok(src.indexOf("sourceParagraphHtmlFromLines") >= 0 && src.indexOf("<p style=\"margin:26px 0 8px 0;color:#6b7280") >= 0, "source paragraph builder missing");
   const bannedFragments = [["se-flayer-unified", "search-input"].join("-"), ["shopping", "connect"].join("-")];
