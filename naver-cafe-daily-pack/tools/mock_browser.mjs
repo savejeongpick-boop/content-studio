@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PACK_ROOT = path.resolve(__dirname, "..");
+const PACK_DATA = process.env.CAFE_DAILY_DATA_DIR || path.join(PACK_ROOT, "data");
 
 const SCENARIO = process.env.CAFE_DAILY_MOCK_SCENARIO || "existing";
 const LOG_PATH = process.env.CAFE_DAILY_MOCK_LOG || "";
@@ -35,6 +36,8 @@ const PREFILL_BODY = process.env.CAFE_DAILY_MOCK_PREFILL_BODY === "1";
 const BOARD_FORCE_DEFAULT = process.env.CAFE_DAILY_MOCK_BOARD_FORCE_DEFAULT === "1";
 const BOARD_DROPDOWN_DEFAULT_ONLY = process.env.CAFE_DAILY_MOCK_BOARD_DROPDOWN_DEFAULT_ONLY === "1";
 const TITLE_DECOY = process.env.CAFE_DAILY_MOCK_SE_ONE_TITLE_DECOY === "1";
+// 글쓰기 화면이 "'권한이 없습니다' 안내"로 막히는 게시판 (관리자 전용 게시판 권한 없음 재현용, 쉼표로 여러 개)
+const DENY_BOARDS = String(process.env.CAFE_DAILY_MOCK_DENY_BOARD || "").split(",").map((x) => x.trim()).filter(Boolean);
 
 const CAFE_ID = "555000111";
 const WRITE_RE = /https:\/\/cafe\.naver\.com\/ca-fe\/cafes\/(\d+)\/menus\/(\d+)\/articles\/write/;
@@ -52,7 +55,7 @@ function boardsFor(slug) {
   if (boardCache.has(slug)) return boardCache.get(slug);
   let list = [{ name: "자유게시판" }];
   try {
-    const q = JSON.parse(fs.readFileSync(path.join(PACK_ROOT, "data", slug + "-queue.json"), "utf8"));
+    const q = JSON.parse(fs.readFileSync(path.join(PACK_DATA, slug + "-queue.json"), "utf8"));
     const seen = [];
     for (const p of q.posts || []) if (p && p.board && !seen.includes(p.board)) seen.push(p.board);
     if (seen.length) list = seen.map((n) => ({ name: n }));
@@ -559,6 +562,11 @@ class MockPage {
       const list = boardsFor(sim.slug);
       sim.boardSelected = BOARD_FORCE_DEFAULT ? "자유게시판" : idx >= 0 && idx < list.length ? list[idx].name : "자유게시판";
       emit({ type: "write-open", menuId: sim.currentMenuId, boardSelected: sim.boardSelected, slug: sim.slug });
+      if (DENY_BOARDS.includes(sim.boardSelected)) {
+        sim.mode = "writeDenied";
+        emit({ type: "write-denied", board: sim.boardSelected, slug: sim.slug });
+        return { status: () => 403 };
+      }
       return { status: () => 200 };
     }
     const home = u.match(/^https:\/\/cafe\.naver\.com\/([a-z0-9]+)\/?(?:[?#].*)?$/);
@@ -591,6 +599,7 @@ class MockPage {
     }
     if (sim.mode === "notfound") return "<html><body>존재하지 않는 카페입니다.</body></html>";
     if (sim.mode === "write") return "<html><body>카페 글쓰기</body></html>";
+    if (sim.mode === "writeDenied") return "<html><body>이 게시판에 글을 쓸 권한이 없습니다.</body></html>";
     return "<html><body></body></html>";
   }
   async evaluate(fn, arg) {
@@ -674,6 +683,7 @@ class MockPage {
       if (sim.captcha) return "자동입력 방지 문자를 입력하세요. 보안문자 captcha";
       return sim.titleValue + "\n" + sim.editorText;
     }
+    if (sim.mode === "writeDenied") return "글쓰기 권한이 없습니다. 접근할 수 없습니다.";
     if (sim.mode === "article") return sim.titleValue;
     return "";
   }

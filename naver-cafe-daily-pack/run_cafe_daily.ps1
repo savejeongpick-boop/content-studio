@@ -1,21 +1,24 @@
 # run_cafe_daily.ps1 - wrapper for C:\naver-cafe-daily\cafe_daily_publish.mjs
 #   Task Scheduler runs: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\naver-cafe-daily\run_cafe_daily.ps1"
-#   - One run publishes at most 1 post per cafe (myungli -> savejeong, sequential).
+#   - 2026-12-24: BOTH cafes (moneysidejobnote, savejeongins) post with the savejeong account / C:\savejeong-profile.
+#   - One run publishes at most 1 post per cafe (moneysidejobnote -> savejeongins, sequential, same profile).
 #   - [WAIT] / [GAP_WAIT] / [QUEUE_EMPTY] / [NOT_OPENED] are normal (exit 0, no browser).
 # Manual use:
 #   powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily\run_cafe_daily.ps1
 #   powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily\run_cafe_daily.ps1 -Plan
 #   powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily\run_cafe_daily.ps1 -SelfTest
-#   powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily\run_cafe_daily.ps1 -Cafe myungli -Now "2026-12-23 19:05"
+#   powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily\run_cafe_daily.ps1 -Cafe moneysidejobnote -Now "2026-12-24 19:05"
+#   powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily\run_cafe_daily.ps1 -Cafe savejeongins -RetrySkipped
 # Pure ASCII only (Windows PowerShell 5.1 safe). Logs to C:\naver-cafe-daily\logs\cafe_daily_run.log (UTF-8).
 
 param(
-    [ValidateSet("all", "myungli", "savejeong")]
+    [ValidateSet("all", "moneysidejobnote", "savejeongins", "myungli", "savejeong")]
     [string]$Cafe = "all",
     [string]$Now = "",
     [switch]$Plan,
     [switch]$SelfTest,
-    [switch]$RetryUnverified
+    [switch]$RetryUnverified,
+    [switch]$RetrySkipped
 )
 
 $ErrorActionPreference = "Continue"
@@ -75,6 +78,7 @@ if ($SelfTest) {
         [void]$argList.Add($Now)
     }
     if ($RetryUnverified) { [void]$argList.Add("--retry-unverified") }
+    if ($RetrySkipped) { [void]$argList.Add("--retry-skipped") }
 }
 $argArr = $argList.ToArray()
 
@@ -114,6 +118,9 @@ if ($exitCode -eq 4) {
 }
 if ($exitCode -eq 6) {
     Write-RunLog "CAPTCHA (exit=6): solve it manually in the opened Chrome window, then run again."
+}
+if ($exitCode -eq 7) {
+    Write-RunLog "UI_FAILED (exit=7): check logs err_*.png / diag_*.json. If it says permission/error on the write page, confirm the savejeong account is a member of that cafe with write permission (manager delegation accepted / sub-manager / member level)."
 }
 
 Write-RunLog ("===== CAFE DAILY RUN END exit=" + $exitCode + " elapsed=" + [math]::Round($sw.Elapsed.TotalSeconds, 1) + "s =====")

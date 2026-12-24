@@ -1,9 +1,9 @@
 # setup_cafe_daily.ps1 - One-click installer for the Naver Cafe daily seed publisher (2 cafes, 4 posts/day each at 19/20/21/22h).
 #   - Install folder : C:\naver-cafe-daily  (cafe_daily_publish.mjs, run_cafe_daily.ps1, data\, tools\, logs\, state.json)
-#   - Profiles used  : C:\myungli-profile (moneysidejobnote) / C:\savejeong-profile (savejeongins) - kept as-is
+#   - Profiles used  : C:\savejeong-profile for BOTH cafes (moneysidejobnote + savejeongins, savejeong account) - kept as-is
 #   - Reuses existing playwright-core from C:\myungli-publisher / C:\savejeong-publisher / C:\naver-cafe-setup if present
 #   - Steps: download pack -> JSON check -> node --check -> playwright-core check -> --selftest -> --plan -> register Task Scheduler
-#   - Task Scheduler : "NaverCafeDailySeed" DAILY at 19:00, 20:00, 21:00, 22:00 (4 triggers) -> run_cafe_daily.ps1 (--cafe all: myungli then savejeong)
+#   - Task Scheduler : "NaverCafeDailySeed" DAILY at 19:00, 20:00, 21:00, 22:00 (4 triggers) -> run_cafe_daily.ps1 (--cafe all: moneysidejobnote then savejeongins, both savejeong)
 #   - Safe to re-run: state.json, logs and profiles are preserved. Other tasks are never modified.
 # Pure ASCII only (Windows PowerShell 5.1 safe).
 #
@@ -234,7 +234,7 @@ if (-not $NoSchedule) {
         if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
             Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
         }
-        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers -Settings $settings -Description "Naver Cafe daily seed publisher (moneysidejobnote + savejeongins) at 19:00/20:00/21:00/22:00; 1 post per cafe per run; uses C:\myungli-profile and C:\savejeong-profile" | Out-Null
+        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers -Settings $settings -Description "Naver Cafe daily seed publisher (moneysidejobnote + savejeongins) at 19:00/20:00/21:00/22:00; 1 post per cafe per run; both use savejeong account profile C:\savejeong-profile" | Out-Null
         $registered = $true
     } catch {
         Write-Host ("  Register-ScheduledTask failed (" + $_.Exception.Message + ") - trying schtasks.exe fallback...") -ForegroundColor Yellow
@@ -298,7 +298,7 @@ Write-Host ""
 Write-Host "Useful commands:" -ForegroundColor Cyan
 Write-Host ('  powershell -ExecutionPolicy Bypass -File "' + $runPs1 + '" -Plan')
 Write-Host ('  powershell -ExecutionPolicy Bypass -File "' + $runPs1 + '" -SelfTest')
-Write-Host ('  powershell -ExecutionPolicy Bypass -File "' + $runPs1 + '" -Cafe myungli -Now "2026-12-23 19:00"')
+Write-Host ('  powershell -ExecutionPolicy Bypass -File "' + $runPs1 + '" -Cafe all -Now "2026-12-24 19:00"')
 Write-Host ('  Unregister-ScheduledTask -TaskName ' + $taskName + ' -Confirm:$false')
 Write-Host ""
 

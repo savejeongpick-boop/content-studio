@@ -2,9 +2,11 @@
 
 원영님 PC에서 **두 카페에 매일 저녁 4편씩(카페당 1시간 간격 1편)** 초기 정보 글을 자동으로 올립니다. 3일치 **24편(카페당 12편)** 이 `data/` 큐에 들어 있고, `NaverCafeDailySeed` 작업 스케줄러가 매일 `19:00 → 20:00 → 21:00 → 22:00` 에 실행되어 **타임슬롯당 카페별 미발행 1편**만 게시합니다.
 
+> **2026-12-24 변경 — savejeong 계정 통합**: `moneysidejobnote` 매니저 위임(myungli → savejeong)을 시작하면서 **두 카페 모두 `savejeong` 계정·프로필 `C:\savejeong-profile`** 로 글을 씁니다. `myungli` 프로필(`C:\myungli-profile`)은 더 이상 쓰지 않습니다. 한 실행 안에서 두 카페가 같은 프로필을 순서대로 열고 닫습니다(동시 실행 금지).
+
 | 카페 | 주소 | 계정 · 프로필 | 큐(3일치 12편) | 벤치마크 상위 3곳 |
 |---|---|---|---|---|
-| 돈이 되는 부업·재테크 노트 | https://cafe.naver.com/moneysidejobnote | `myungli` · `C:\myungli-profile` | `data/moneysidejobnote-queue.json` | 월재연 · 정가를 거부하는 사람들 · 아프니까 사장이다 |
+| 돈이 되는 부업·재테크 노트 | https://cafe.naver.com/moneysidejobnote | `savejeong` · `C:\savejeong-profile` (2026-12-24 통합) | `data/moneysidejobnote-queue.json` | 월재연 · 정가를 거부하는 사람들 · 아프니까 사장이다 |
 | 알면 아끼는 보험·청구 노트 | https://cafe.naver.com/savejeongins | `savejeong` · `C:\savejeong-profile` | `data/savejeongins-queue.json` | 온보카 · 보험읽는방 · 모든보험금청구센터/우리동네 보험문답 |
 
 벤치마킹 분석과 24편 게시판·포맷 반영표는 [`BENCHMARK-TOP3.md`](BENCHMARK-TOP3.md) 에 정리했습니다.
@@ -17,7 +19,10 @@
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-daily-pack/setup_cafe_daily.ps1" -OutFile "$env:TEMP\setup_cafe_daily.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\setup_cafe_daily.ps1"
 ```
 
-이 한 줄이 하는 일: `C:\naver-cafe-daily\` 설치(기존 `state.json`·`logs\`·프로필 보존) → 큐 JSON 검증 → `node --check` → 기존 `playwright-core` 재사용(`C:\myungli-publisher` → `C:\savejeong-publisher` → `C:\naver-cafe-setup` 순, 없으면 브라우저 다운로드 없이 설치) → `--selftest` → `--plan` → 작업 스케줄러 **`NaverCafeDailySeed`** 등록(**매일 19:00, 20:00, 21:00, 22:00**, 4개 트리거, `--cafe all` = myungli → savejeong 순차).
+이 한 줄이 하는 일: `C:\naver-cafe-daily\` 설치(기존 `state.json`·`logs\`·프로필 보존) → 큐 JSON 검증 → `node --check` → 기존 `playwright-core` 재사용(`C:\myungli-publisher` → `C:\savejeong-publisher` → `C:\naver-cafe-setup` 순, 없으면 브라우저 다운로드 없이 설치) → `--selftest` → `--plan` → 작업 스케줄러 **`NaverCafeDailySeed`** 등록(**매일 19:00, 20:00, 21:00, 22:00**, 4개 트리거, `--cafe all` = moneysidejobnote → savejeongins 순차, 둘 다 savejeong 계정).
+
+- **다시 실행(업데이트)해도 안전합니다**: 스크립트·큐만 새로 받고 `state.json`·`logs\` 는 그대로 둡니다. 이미 올린 글은 state 로 건너뜁니다(멱등).
+- **전제 조건**: `savejeong` 계정이 `moneysidejobnote` 카페 멤버이고 글쓰기 권한이 있어야 합니다(매니저 위임 수락 → 14일 유예 뒤 완료, 약 2027-01-08). 그 전에는 `savejeong` 을 `스탭 관리 > 부매니저` 로 지정해 두면 바로 글을 쓸 수 있고, 공지·운영진 전용 게시판 글만 `[SKIP_MANAGER_ONLY]` 로 건너뜁니다(일반 게시판 글은 그대로 게시).
 
 - 설치는 **글을 바로 쓰지 않습니다**. 첫 발행은 오늘 19:00 트리거(또는 `run_cafe_daily.ps1 -Now "2026-12-23 19:00"` 수동 실행)부터입니다.
 - 다시 실행해도 이미 올린 글은 `state.json` 으로 건너뜁니다(멱등).
@@ -33,8 +38,8 @@ naver-cafe-daily-pack/
 ├─ run_cafe_daily.ps1        ← 스케줄러가 부르는 래퍼 (pure ASCII, 로그 기록)
 ├─ cafe_daily_publish.mjs    ← 본체: 슬롯 게이팅 → 카페 확인 → 글쓰기 → 검증 → state (멱등)
 ├─ data/
-│  ├─ moneysidejobnote-queue.json   ← myungli 12편 (Day1~3 × 19/20/21/22)
-│  └─ savejeongins-queue.json       ← savejeong 12편 (Day1~3 × 19/20/21/22)
+│  ├─ moneysidejobnote-queue.json   ← 12편 (Day1~3 × 19/20/21/22) · 2026-12-24부터 savejeong 계정으로 발행
+│  └─ savejeongins-queue.json       ← 12편 (Day1~3 × 19/20/21/22) · savejeong 계정
 ├─ tools/
 │  ├─ mock_browser.mjs       ← SmartEditor ONE 실측 구조를 흉내 낸 mock Playwright
 │  └─ mock_test.mjs          ← 브라우저 없는 모의 테스트 A~O
@@ -62,7 +67,7 @@ naver-cafe-daily-pack/
 
 - **트리거**: 매일 `19:00`, `20:00`, `21:00`, `22:00` (KST) — 4개.
 - **실행 내용**: `powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\naver-cafe-daily\run_cafe_daily.ps1"` → `node cafe_daily_publish.mjs --cafe all`.
-- **순서**: `myungli` → `savejeong` (카페 하나가 실패해도 다음 카페는 계속 진행).
+- **순서**: `moneysidejobnote` → `savejeongins` (둘 다 `savejeong` 계정 · `C:\savejeong-profile`, 카페 하나가 실패해도 다음 카페는 계속 진행). 같은 프로필을 연달아 쓰므로 앞 카페의 Chrome 이 닫혀 프로필이 풀릴 때까지 기다렸다가(최대 12초) 다음 카페를 엽니다.
 - **1회 실행 = 카페당 1편**: `slotDate + slotTime`(KST)이 지난 **가장 빠른 미발행 글 1편**만 게시합니다. 그래서 한 타임슬롯에 두 편이 나가지 않고, 하루 최대 4편입니다.
 - **밀린 슬롯 catch-up**: PC가 꺼져 있어 슬롯을 놓쳤다면, 다음 실행에서 **밀린 글 중 가장 이른 1편**부터 따라잡습니다(1회 1편 제한은 그대로).
 - **최소 간격**: 직전 발행(`lastPostedAt`) 후 `--min-gap`(기본 50분) 안에는 게시하지 않고 `[GAP_WAIT]` 로 끝납니다.
@@ -77,6 +82,7 @@ naver-cafe-daily-pack/
 | `[NOT_OPENED]` | 카페 미개설(또는 비공개). 크래시하지 않고 안내 후 종료 | 0 |
 | `[NEEDS_CHECK]` | `unverified`/`publishing` 글 존재(결과 미확인) — 자동 재시도 안 함 | 0 |
 | `BOARD_FALLBACK` | 게시판 이름이 아직 없어 기본 게시판(자유게시판 등)에 올림 | 0 |
+| `[SKIP_MANAGER_ONLY]` | 공지·운영진 전용 게시판 글이 지금 계정에 안 열리면(권한 없음) 다른 게시판으로 옮기지 않고 `skipped_permission` 으로 건너뛰고, 같은 실행에서 다음 일반 글을 게시 | 0 |
 | `CAPTCHA` / `PROFILE_BUSY` / `LOCKED` / `LOGIN_REQUIRED` / `UNVERIFIED` | 아래 종료 코드표 | 6 / 4 / 4 / 2 / 8 |
 
 ### 종료 코드
@@ -96,15 +102,16 @@ naver-cafe-daily-pack/
 
 | 명령 | 설명 |
 |---|---|
-| `node cafe_daily_publish.mjs --cafe all` | 지금 시각 기준 **카페당 1편** (myungli → savejeong) |
-| `node cafe_daily_publish.mjs --cafe myungli` / `savejeong` | 한 카페만 |
+| `node cafe_daily_publish.mjs --cafe all` | 지금 시각 기준 **카페당 1편** (moneysidejobnote → savejeongins, 둘 다 savejeong 계정) |
+| `node cafe_daily_publish.mjs --cafe moneysidejobnote` / `savejeongins` | 한 카페만 (예전 이름 `myungli` → moneysidejobnote, `savejeong` → savejeongins 도 계속 인식) |
 | `--now "2026-12-23 19:05"` | 시각 지정(테스트·점검용, KST). 미지정 시 현재 시각 |
 | `--plan` | 상태·다음 할 일 출력 (브라우저 안 띄움) |
 | `--selftest` | 큐 12편 구성·슬롯·게시판·금지어·출처·본문 검증 규칙 자체 검사 |
 | `--retry-unverified` | `unverified`/`publishing` 글 수동 재시도 |
+| `--retry-skipped` | `skipped_permission`(공지·운영진 전용 게시판 권한 없음) 글 수동 재시도 — 위임 수락·부매니저 지정 뒤 |
 | `--min-gap 50` | 최소 발행 간격(분, 기본 50) |
 
-PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily\run_cafe_daily.ps1 [-Plan] [-SelfTest] [-Cafe all|myungli|savejeong] [-Now "2026-12-23 19:00"] [-RetryUnverified]`
+PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily\run_cafe_daily.ps1 [-Plan] [-SelfTest] [-Cafe all|moneysidejobnote|savejeongins|myungli|savejeong] [-Now "2026-12-24 19:00"] [-RetryUnverified] [-RetrySkipped]`
 
 작업 해제: `Unregister-ScheduledTask -TaskName NaverCafeDailySeed -Confirm:$false`
 
@@ -150,11 +157,11 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
 ## 8. 검증 결과
 
 - `node --check cafe_daily_publish.mjs · tools/mock_browser.mjs · tools/mock_test.mjs` 통과
-- `node cafe_daily_publish.mjs --selftest` → `SELFTEST OK: cafes=2 posts=24 (12+12) slots=4/day x 3days banned(savejeong)=0 sourceBlocks=2~3lines bodyVerify=92~108%`
-- `node tools/mock_test.mjs` → `MOCK TEST OK (A~O 전체 통과)`
+- `node cafe_daily_publish.mjs --selftest` → `SELFTEST OK: cafes=2 account=savejeong profile=C:\savejeong-profile posts=24 (12+12) slots=4/day x 3days banned(savejeong)=0 sourceBlocks=2~3lines bodyVerify=92~108%`
+- `node tools/mock_test.mjs` → `MOCK TEST OK (A~T 전체 통과)` (155 PASS)
   - A. `--selftest`/`--plan`
   - B. 슬롯 게이팅(15:00 WAIT → 19/20/21/22시 각 1편 → 재실행 0편 → Day2·Day3 → 12편 소진 → `[QUEUE_EMPTY]`) + `publishing` 선기록
-  - C. `--cafe all` → myungli → savejeong 순차 2편
+  - C. `--cafe all` → moneysidejobnote → savejeongins 순차 2편 (둘 다 savejeong 프로필)
   - D. 카페 미개설 → `[NOT_OPENED]` exit 0 (게시·시도 0)
   - E. 캡차 → exit 6 + `failed(CAPTCHA)` + `err_*.png`/`diag_*.json`
   - F. 게시판 없음 → `BOARD_FALLBACK`
@@ -167,6 +174,10 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
   - N. 게시판 버튼이 `자유게시판선택됨` → 목록에서 목표 게시판 클릭
   - O. 게시판 목록에 목표 게시판 없음 → 자유게시판으로 `BOARD_FALLBACK(글쓰기 화면)` 안전 등록
   - P. 2026-12-23 16:23 진단 재현 — SE ONE 본문 래퍼 `data-a11y-title="본문"` + 제목 영역(`data-a11y-title="제목"`) 문단 decoy → 제목 문단은 건너뛰고 본문 문단으로 1편 게시(제목 보호 유지)
+  - Q. **savejeong 계정 통합** — `--cafe all` 이 두 카페 모두 `savejeong` 프로필로 순차 실행(myungli 프로필 0건, state 두 카페 `account=savejeong`)
+  - R. 공지(운영진 전용) 게시판 글쓰기 화면이 권한 없음으로 막히면 → `[SKIP_MANAGER_ONLY]` 로 건너뛰고 같은 실행에서 다음 일반 글 1편 게시
+  - S. 공지 게시판이 메뉴에 안 보여도 기본 게시판으로 옮기지 않고 건너뜀 · 일반 게시판이 없으면 기존처럼 `BOARD_FALLBACK`
+  - T. 건너뛴 글은 `--retry-skipped` 로만 다시 시도
 
 - 2026-12-23 16:23 진단(`diag_editor_savejeongins_notice_20261223-162312.json` — `hasBody:false, bodySelector:null`) 반영: 제목 제외 셀렉터의 **값 없는 `[data-a11y-title]` → `[data-a11y-title='제목']`**(`SMART_ONE_TITLE_EXCLUDE` + `readSmartOneBody`·`getFocusInfo` 의 `TITLE`, 3곳). SE ONE 은 모든 컴포넌트 래퍼에 `data-a11y-title`(본문=`본문` 등)을 붙여서, 예전에는 본문 문단까지 "제목 영역"으로 걸러져 `findSmartOneBody` 가 null → 40초 타임아웃이 났다. mock 에 `data-a11y-title="본문"` 부모 체인 + `el.closest` 실제 판정 + 회귀 P(제목 decoy) 추가, selftest 가드 추가. 수정 전 코드에서는 mock 이 실제와 같은 `code=7 제목=OK, 본문=없음` 로 실패했고, 수정 후 A~P 전부 통과.
 

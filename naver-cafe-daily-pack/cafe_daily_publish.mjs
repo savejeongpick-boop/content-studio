@@ -3,18 +3,21 @@
 // 네이버 카페 2종(moneysidejobnote / savejeongins) 초기 정보 채우기 — 매일 19:00 / 20:00 / 21:00 / 22:00
 // 타임슬롯당 카페별 '미발행 1편'만 게시하는 Playwright 자동 발행기.
 //
-//   - myungli  카페: moneysidejobnote  · 프로필 C:\myungli-profile · data\moneysidejobnote-queue.json (12편)
-//   - savejeong 카페: savejeongins     · 프로필 C:\savejeong-profile · data\savejeongins-queue.json (12편)
+//   2026-12-24부터 두 카페 모두 savejeong 계정 하나로 글을 씁니다 (moneysidejobnote 는 myungli → savejeong 매니저 위임).
+//   - moneysidejobnote 카페 · 계정 savejeong · 프로필 C:\savejeong-profile · data\moneysidejobnote-queue.json (12편)
+//   - savejeongins     카페 · 계정 savejeong · 프로필 C:\savejeong-profile · data\savejeongins-queue.json (12편)
 //   - 설치 폴더: C:\naver-cafe-daily  (state.json / data\ / logs\)
+//   - 같은 프로필(C:\savejeong-profile)을 두 카페가 함께 쓰므로 한 실행 안에서 myungli 브라우저를 닫고 다음 카페를 순서대로 엽니다(동시 실행 금지).
 //
 // 사용법:
-//   node cafe_daily_publish.mjs --cafe all               지금 시각 기준 다음 1편씩(myungli → savejeong)
-//   node cafe_daily_publish.mjs --cafe myungli           myungli 카페만
-//   node cafe_daily_publish.mjs --cafe savejeong         savejeong 카페만
+//   node cafe_daily_publish.mjs --cafe all               지금 시각 기준 다음 1편씩(moneysidejobnote → savejeongins)
+//   node cafe_daily_publish.mjs --cafe moneysidejobnote  moneysidejobnote 카페만 (레거시 별칭: myungli)
+//   node cafe_daily_publish.mjs --cafe savejeongins      savejeongins 카페만 (레거시 별칭: savejeong)
 //   node cafe_daily_publish.mjs --now "2026-12-23 19:05"  시각을 지정해 실행 (테스트·점검용)
 //   node cafe_daily_publish.mjs --plan [--cafe all]      상태와 다음 할 일만 출력 (브라우저 안 띄움)
 //   node cafe_daily_publish.mjs --selftest               큐·금지어·출처·슬롯 게이팅·본문 검증 자체 검사
 //   node cafe_daily_publish.mjs --retry-unverified       'unverified'/'publishing' 글도 재시도 (수동 확인 후에만)
+//   node cafe_daily_publish.mjs --retry-skipped          권한 없음으로 건너뛴 공지 글도 재시도 (위임 수락·부매니저 지정 후)
 //
 // 동작 원칙:
 //   - 큐의 slotDate+slotTime(KST)이 지난 가장 빠른 '미발행' 글 1편만 게시한다 (실행 1회 = 카페당 1편).
@@ -32,7 +35,7 @@
 //   6 캡차/수동 확인 · 7 에디터/UI 셀렉터 실패 · 8 게시 결과 미확인
 //
 // 테스트용 환경변수(운영에서는 쓰지 않음):
-//   CAFE_DAILY_HOME, CAFE_DAILY_PROFILE_MYUNGLI, CAFE_DAILY_PROFILE_SAVEJEONG,
+//   CAFE_DAILY_HOME, CAFE_DAILY_PROFILE_SAVEJEONG, CAFE_DAILY_DATA_DIR,
 //   CAFE_DAILY_HEADLESS, CAFE_DAILY_CHANNEL, CAFE_DAILY_TIMEOUT_SCALE, CAFE_DAILY_LOGIN_WAIT_SEC,
 //   CAFE_DAILY_MIN_GAP_MIN, CAFE_DAILY_NO_SANDBOX,
 //   CAFE_DAILY_PLAYWRIGHT_DIR, CAFE_DAILY_MOCK_BROWSER, CAFE_DAILY_MOCK_SCENARIO
@@ -61,7 +64,7 @@ export const EXIT = {
 const HOME_DIR = process.env.CAFE_DAILY_HOME || "C:\\naver-cafe-daily";
 const STATE_PATH = path.join(HOME_DIR, "state.json");
 const LOG_DIR = path.join(HOME_DIR, "logs");
-const DATA_DIR = path.join(SCRIPT_DIR, "data");
+const DATA_DIR = process.env.CAFE_DAILY_DATA_DIR || path.join(SCRIPT_DIR, "data");
 
 const RAW_SCALE = Number(process.env.CAFE_DAILY_TIMEOUT_SCALE || 1);
 const SCALE = Number.isFinite(RAW_SCALE) && RAW_SCALE > 0 ? RAW_SCALE : 1;
@@ -78,16 +81,21 @@ const CHROMIUM_SANDBOX = process.env.CAFE_DAILY_NO_SANDBOX !== "1";
 
 export const SLOTS = ["19:00", "20:00", "21:00", "22:00"];
 
+// 2026-12-24: moneysidejobnote 도 savejeong 계정으로 발행 (myungli → savejeong 매니저 위임 수락).
+// 두 카페 모두 같은 savejeong 프로필을 쓴다 — 동시에 열면 프로필 잠금(PROFILE_BUSY)이 나므로 한 실행에서 순서대로 열고 닫는다.
+export const SAVEJEONG_PROFILE = process.env.CAFE_DAILY_PROFILE_SAVEJEONG || "C:\\savejeong-profile";
+
 // 게시판 이름은 naver-cafe-setup-pack(런칭팩)의 게시판 목록과 글자 하나까지 같아야
 // 게시판 매칭(findMenuForBoard)이 정확히 된다. (없으면 BOARD_FALLBACK 으로 기본 게시판에 올라감)
+// key/slug 는 state.cafes 키·큐 파일의 cafe 값과 같다(moneysidejobnote / savejeongins).
 export const CAFES = {
-  myungli: {
-    key: "myungli",
+  moneysidejobnote: {
+    key: "moneysidejobnote",
     slug: "moneysidejobnote",
-    account: "myungli",
-    profile: process.env.CAFE_DAILY_PROFILE_MYUNGLI || "C:\\myungli-profile",
+    account: "savejeong",
+    profile: SAVEJEONG_PROFILE,
     queueFile: "moneysidejobnote-queue.json",
-    label: "myungli / moneysidejobnote",
+    label: "savejeong / moneysidejobnote",
     boards: [
       "공지사항·이용규칙",
       "가입인사",
@@ -99,11 +107,11 @@ export const CAFES = {
       "추천 도구·쇼핑커넥트",
     ],
   },
-  savejeong: {
-    key: "savejeong",
+  savejeongins: {
+    key: "savejeongins",
     slug: "savejeongins",
     account: "savejeong",
-    profile: process.env.CAFE_DAILY_PROFILE_SAVEJEONG || "C:\\savejeong-profile",
+    profile: SAVEJEONG_PROFILE,
     queueFile: "savejeongins-queue.json",
     label: "savejeong / savejeongins",
     boards: [
@@ -118,11 +126,12 @@ export const CAFES = {
   },
 };
 
+// 카페 이름 별칭. 예전 이름(myungli / savejeong)도 계속 받는다.
 const ALIASES = {
-  myungli: "myungli",
-  moneysidejobnote: "myungli",
-  savejeong: "savejeong",
-  savejeongins: "savejeong",
+  moneysidejobnote: "moneysidejobnote",
+  myungli: "moneysidejobnote",
+  savejeongins: "savejeongins",
+  savejeong: "savejeongins",
   all: "all",
 };
 
@@ -251,6 +260,7 @@ export function parseArgs(argv) {
     selftest: false,
     plan: false,
     retryUnverified: false,
+    retrySkipped: false,
     now: null,
     minGapMin: null,
     help: false,
@@ -259,7 +269,7 @@ export function parseArgs(argv) {
     const a = argv[i];
     if (a === "--cafe") {
       const v = argv[++i];
-      if (!v) throw new StageError("args", "--cafe 뒤에 myungli | savejeong | all 이 필요합니다.", EXIT.ERROR);
+      if (!v) throw new StageError("args", "--cafe 뒤에 moneysidejobnote | savejeongins | all 이 필요합니다.", EXIT.ERROR);
       opts.cafeTokens.push(v);
     } else if (a.startsWith("--cafe=")) {
       opts.cafeTokens.push(a.slice("--cafe=".length));
@@ -276,6 +286,7 @@ export function parseArgs(argv) {
     } else if (a === "--selftest") opts.selftest = true;
     else if (a === "--plan") opts.plan = true;
     else if (a === "--retry-unverified") opts.retryUnverified = true;
+    else if (a === "--retry-skipped") opts.retrySkipped = true;
     else if (a === "--help" || a === "-h") opts.help = true;
     else throw new StageError("args", "알 수 없는 인자: " + a, EXIT.ERROR);
   }
@@ -287,9 +298,9 @@ export function resolveCafeKeys(tokens) {
   const list = tokens && tokens.length ? tokens : ["all"];
   for (const t of list) {
     const k = ALIASES[String(t).toLowerCase()];
-    if (!k) throw new StageError("args", `알 수 없는 카페 이름: ${t} (myungli | savejeong | all)`, EXIT.ERROR);
+    if (!k) throw new StageError("args", `알 수 없는 카페 이름: ${t} (moneysidejobnote | savejeongins | all)`, EXIT.ERROR);
     if (k === "all") {
-      for (const x of ["myungli", "savejeong"]) if (!keys.includes(x)) keys.push(x);
+      for (const x of ["moneysidejobnote", "savejeongins"]) if (!keys.includes(x)) keys.push(x);
     } else if (!keys.includes(k)) keys.push(k);
   }
   return keys;
@@ -347,6 +358,8 @@ export function ensureCafeState(state, queue) {
   const cs = state.cafes[slug];
   if (!cs.posts) cs.posts = {};
   if (cs.lastPostedAt === undefined) cs.lastPostedAt = null;
+  // 계정이 바뀌어도(2026-12-24 moneysidejobnote: myungli → savejeong) 상태 기록만 새 계정으로 맞춘다. 글 기록·시각은 그대로.
+  if (queue.account && cs.account !== queue.account) cs.account = queue.account;
   for (const p of queue.posts) {
     if (!cs.posts[p.id]) cs.posts[p.id] = { status: "pending", attempts: 0 };
   }
@@ -413,6 +426,17 @@ function markUnverified(state, slug, postId, msg, extra = {}) {
   Object.assign(rec, extra);
   saveState(state);
 }
+// 관리자(매니저·스탭) 전용 게시판에 쓸 권한이 아직 없어 건너뛴 글.
+// 자동으로 다시 시도하지 않고 다음 글로 넘어간다. 권한이 생긴 뒤 --retry-skipped 로 다시 시도.
+function markSkipped(state, slug, postId, reason, extra = {}) {
+  const rec = state.cafes[slug].posts[postId];
+  rec.status = "skipped_permission";
+  rec.lastError = null;
+  rec.skipReason = String(reason || "manager-only-board").slice(0, 200);
+  rec.skippedAt = nowIso();
+  Object.assign(rec, extra);
+  saveState(state);
+}
 function markPosted(state, slug, postId, info, postedAtMs) {
   const rec = state.cafes[slug].posts[postId];
   rec.status = "posted";
@@ -432,6 +456,16 @@ export function normText(s) {
   return String(s || "")
     .replace(/[\s·・._\-\[\]()（）{}:：/|]/g, "")
     .toLowerCase();
+}
+
+// 공지·운영규칙 등 운영진(매니저·스탭)만 쓸 수 있는 게시판인지 보수적으로 판별한다.
+// savejeong 이 아직 moneysidejobnote 의 매니저가 아니어도(위임 유예 14일) 일반 게시판 글은 그대로 올라가고,
+// 이런 게시판 글만 다른 게시판으로 옮기지 않고 건너뛴다.
+export function isManagerOnlyBoard(name) {
+  const t = normBoardName(name);
+  if (!t) return false;
+  if (/^(공지|필독|운영규칙|이용규칙|카페규칙)/.test(t)) return true;
+  return /공지사항|운영규칙|이용규칙|광고\/영업금지|영업금지/.test(t);
 }
 
 export function findMenuForBoard(menus, boardName, opts = {}) {
@@ -579,6 +613,7 @@ export function postDecision(rec, opts = {}) {
   if (!rec) return "attempt";
   if (rec.status === "posted") return "skip";
   if ((rec.status === "unverified" || rec.status === "publishing") && !opts.retryUnverified) return "skip-unverified";
+  if (rec.status === "skipped_permission" && !opts.retrySkipped) return "skip-permission";
   return "attempt";
 }
 
@@ -591,21 +626,27 @@ export function pickNextPost(queue, state, nowMs, opts = {}) {
   const minGapMin = opts.minGapMin == null ? MIN_GAP_MIN : opts.minGapMin;
   const minGapMs = minGapMin * 60000;
   const retryUnverified = !!opts.retryUnverified;
+  const retrySkipped = !!opts.retrySkipped;
   const list = [...queue.posts].sort((x, y) => slotDueMs(x) - slotDueMs(y) || (x.id < y.id ? -1 : 1));
   let due = null;
   let next = null;
   const blocked = [];
   let remaining = 0;
   let posted = 0;
+  let skipped = 0;
   for (const p of list) {
     const rec = recs[p.id] || { status: "pending" };
-    const decision = postDecision(rec, { retryUnverified });
+    const decision = postDecision(rec, { retryUnverified, retrySkipped });
     if (decision === "skip") {
       posted++;
       continue;
     }
     if (decision === "skip-unverified") {
       blocked.push(p);
+      continue;
+    }
+    if (decision === "skip-permission") {
+      skipped++;
       continue;
     }
     remaining++;
@@ -617,8 +658,8 @@ export function pickNextPost(queue, state, nowMs, opts = {}) {
     }
   }
   if (remaining === 0) {
-    if (blocked.length) return { kind: "needs_check", blocked: blocked.map((p) => p.id), posted, remaining: 0 };
-    return { kind: "queue_empty", posted, remaining: 0 };
+    if (blocked.length) return { kind: "needs_check", blocked: blocked.map((p) => p.id), posted, skipped, remaining: 0 };
+    return { kind: "queue_empty", posted, skipped, remaining: 0 };
   }
   if (!due) {
     return {
@@ -635,6 +676,7 @@ export function pickNextPost(queue, state, nowMs, opts = {}) {
       posted,
       remaining,
       blocked: blocked.length,
+      skipped,
     };
   }
   const lastMs = cs && cs.lastPostedAt ? Date.parse(cs.lastPostedAt) : NaN;
@@ -647,7 +689,7 @@ export function pickNextPost(queue, state, nowMs, opts = {}) {
       gapMin: Math.round(minGapMin),
     };
   }
-  return { kind: "due", post: due, posted, remaining, blocked: blocked.length };
+  return { kind: "due", post: due, posted, remaining, blocked: blocked.length, skipped };
 }
 
 // ------------------------------------------------------------------ 브라우저 로딩 / 실행
@@ -703,6 +745,17 @@ function profileOwnerWin(profileDir) {
     if (r && r.status === 0 && String(r.stdout || "").trim().length > 0) return true;
   } catch (e) {}
   return false;
+}
+
+// 한 실행에서 두 카페가 같은 프로필(C:\savejeong-profile)을 연달아 쓴다.
+// 앞 카페의 Chrome(context.close)이 프로필을 완전히 놓을 때까지 잠깐 기다렸다가 다음 카페를 연다(프로필 잠금 충돌 방지).
+async function waitForProfileRelease(profileDir, timeoutMs) {
+  const deadline = Date.now() + (timeoutMs == null ? T(15000) : timeoutMs);
+  for (;;) {
+    if (!profileOwnerWin(profileDir)) return true;
+    if (Date.now() >= deadline) return false;
+    await sleep(600);
+  }
 }
 
 async function launchBrowser(chromium, profileDir) {
@@ -1784,6 +1837,15 @@ async function postOneArticle(context, page, cafe, queue, post, cs, state, nowMs
     throw new StageError("post", "카페 게시판(메뉴) 목록을 찾지 못했습니다. 진단: " + diag.diagPath, EXIT.UI_FAILED);
   }
   const pickMenu = findMenuForBoard(menus, post.board, { keepDefaultBoardIfMissing: true });
+  const managerOnlyBoard = isManagerOnlyBoard(post.board);
+  if (managerOnlyBoard && (!pickMenu.menu || pickMenu.fallback)) {
+    warn(
+      `[SKIP_MANAGER_ONLY] '${post.board}' 는 공지·운영진 전용 게시판입니다. 지금 계정(${cafe.account}, 프로필 ${cafe.profile})에게 이 게시판이 보이지 않아 ` +
+        `다른 게시판으로 옮기지 않고 이 글(${post.id})은 건너뜁니다. (moneysidejobnote 매니저 위임 수락·부매니저 지정 후 --retry-skipped 로 다시 시도)`
+    );
+    markSkipped(state, slug, post.id, "manager-only-board-unavailable", { board: post.board, account: cafe.account });
+    return { status: "skipped", postId: post.id, slotDate: post.slotDate, slotTime: post.slotTime, board: post.board, reason: "manager-only-board-unavailable" };
+  }
   if (!pickMenu.menu) {
     const diag = await dumpDiagnostics(page, `noboard_${slug}_${post.id}`, { stage: "board-not-found", menus });
     markFailed(state, slug, post.id, "board-not-found");
@@ -1824,9 +1886,18 @@ async function postOneArticle(context, page, cafe, queue, post, cs, state, nowMs
     throw new StageError("post", "글쓰기 전 네이버 실명인증이 필요하다는 안내가 나왔습니다. 창에서 직접 처리 후 다시 실행해 주세요. 진단: " + diag.diagPath, EXIT.UI_FAILED);
   }
   if ((resp && typeof resp.status === "function" && resp.status() === 404) || /글쓰기\s*(오류|권한)|권한이\s*없습니다|접근할\s*수\s*없습니다/.test(await pageText(page))) {
-    const diag = await dumpDiagnostics(page, `writeerr_${slug}_${post.id}`, { stage: "write-page-error", writeUrl });
+    const diag = await dumpDiagnostics(page, `writeerr_${slug}_${post.id}`, { stage: "write-page-error", writeUrl, account: cafe.account, profile: cafe.profile, managerOnlyBoard });
+    if (managerOnlyBoard) {
+      warn(`[SKIP_MANAGER_ONLY] '${post.board}' 글쓰기 화면이 지금 계정(${cafe.account})에게 열리지 않습니다(권한 안내). 다른 게시판으로 옮기지 않고 이 글(${post.id})은 건너뜁니다. 진단: ${diag.diagPath}`);
+      markSkipped(state, slug, post.id, "manager-only-write-denied", { board: post.board, account: cafe.account });
+      return { status: "skipped", postId: post.id, slotDate: post.slotDate, slotTime: post.slotTime, board: post.board, reason: "manager-only-write-denied" };
+    }
     markFailed(state, slug, post.id, "write-page-error");
-    throw new StageError("post", "글쓰기 화면에서 오류/권한 안내가 나왔습니다. 진단: " + diag.diagPath, EXIT.UI_FAILED);
+    throw new StageError(
+      "post",
+      `글쓰기 화면에서 오류/권한 안내가 나왔습니다(계정 ${cafe.account}, 프로필 ${cafe.profile}). 이 카페에서 '${cafe.account}' 가 멤버이고 글쓰기 권한(매니저 위임 수락·부매니저·등업 등)이 있는지 확인해 주세요. 진단: ` + diag.diagPath,
+      EXIT.UI_FAILED
+    );
   }
 
   // 3) 에디터 준비 대기
@@ -1983,80 +2054,101 @@ async function runCafe(cafe, opts, state, nowMs) {
   const queue = loadQueue(cafe);
   const cs = ensureCafeState(state, queue);
   const head = `[${cafe.key}]`;
-  const pick = pickNextPost(queue, state, nowMs, { minGapMin: opts.minGapMin == null ? MIN_GAP_MIN : opts.minGapMin, retryUnverified: opts.retryUnverified });
+  const skippedLog = [];
+  const pickOpts = {
+    minGapMin: opts.minGapMin == null ? MIN_GAP_MIN : opts.minGapMin,
+    retryUnverified: opts.retryUnverified,
+    retrySkipped: opts.retrySkipped,
+  };
+  const withSkipped = (ret) => (skippedLog.length ? Object.assign(ret, { skippedBefore: skippedLog.slice() }) : ret);
 
-  if (pick.kind === "queue_empty") {
-    info(`${head} [QUEUE_EMPTY] 큐 ${queue.posts.length}편을 모두 발행했습니다(posted=${pick.posted}). 다음 큐(4일차 이후)를 data/${cafe.queueFile} 에 추가하면 이어서 발행합니다.`);
-    return { cafe: cafe.key, status: "queue_empty", posted: pick.posted };
-  }
-  if (pick.kind === "needs_check") {
-    warn(`${head} [NEEDS_CHECK] 결과 미확인(unverified/publishing) 글 ${pick.blocked.length}건: ${pick.blocked.join(", ")} — 카페에서 직접 확인한 뒤, 안 올라갔을 때만 --retry-unverified 로 재실행해 주세요.`);
-    return { cafe: cafe.key, status: "needs_check", blocked: pick.blocked, posted: pick.posted };
-  }
-  if (pick.kind === "wait") {
-    const n = pick.next;
-    info(`${head} [WAIT] 다음 슬롯: ${n ? n.slotDate + " " + n.slotTime : "-"} (${n ? n.waitMin + "분 뒤" : "-"}) — 지금은 발행할 글 없음. 남은 글 ${pick.remaining}편.`);
-    return { cafe: cafe.key, status: "wait", next: pick.next, remaining: pick.remaining };
-  }
-  if (pick.kind === "gap") {
-    warn(`${head} [GAP_WAIT] 직전 발행(${pick.lastPostedAt}) 후 최소 ${pick.gapMin}분 간격을 지키기 위해 이번 실행은 건너뜁니다 (${pick.waitMin}분 뒤 가능).`);
-    return { cafe: cafe.key, status: "gap", waitMin: pick.waitMin };
-  }
+  // 보통은 1회차에 끝난다. '관리자 전용 게시판 권한 없음'으로 글을 건너뛴 경우에만 같은 실행 안에서 다음 미발행 글로 넘어간다.
+  // (발행은 여전히 카페당 최대 1편 — 최소 간격·슬롯 규칙은 그대로다.)
+  for (let pass = 0; pass < 5; pass++) {
+    const pick = pickNextPost(queue, state, nowMs, pickOpts);
 
-  const post = pick.post;
-  info(`${head} [SLOT ${post.slotDate} ${post.slotTime}] ${post.id} "${post.title}" (${post.format}, 벤치마크 ${post.benchmarkFrom || "-"}) → 게시판: ${post.board}`);
-  info(`${head} 지금 ${kstDateTimeStr(nowMs)} KST · 남은 글 ${pick.remaining}편 · 코드 확인된 미확인 ${pick.blocked}건`);
+    if (pick.kind === "queue_empty") {
+      info(`${head} [QUEUE_EMPTY] 큐 ${queue.posts.length}편을 모두 발행했습니다(posted=${pick.posted}${pick.skipped ? `, skipped=${pick.skipped}` : ""}). 다음 큐(4일차 이후)를 data/${cafe.queueFile} 에 추가하면 이어서 발행합니다.`);
+      return withSkipped({ cafe: cafe.key, status: "queue_empty", posted: pick.posted, skipped: pick.skipped || 0 });
+    }
+    if (pick.kind === "needs_check") {
+      warn(`${head} [NEEDS_CHECK] 결과 미확인(unverified/publishing) 글 ${pick.blocked.length}건: ${pick.blocked.join(", ")} — 카페에서 직접 확인한 뒤, 안 올라갔을 때만 --retry-unverified 로 재실행해 주세요.`);
+      return withSkipped({ cafe: cafe.key, status: "needs_check", blocked: pick.blocked, posted: pick.posted });
+    }
+    if (pick.kind === "wait") {
+      const n = pick.next;
+      info(`${head} [WAIT] 다음 슬롯: ${n ? n.slotDate + " " + n.slotTime : "-"} (${n ? n.waitMin + "분 뒤" : "-"}) — 지금은 발행할 글 없음. 남은 글 ${pick.remaining}편.`);
+      return withSkipped({ cafe: cafe.key, status: "wait", next: pick.next, remaining: pick.remaining });
+    }
+    if (pick.kind === "gap") {
+      warn(`${head} [GAP_WAIT] 직전 발행(${pick.lastPostedAt}) 후 최소 ${pick.gapMin}분 간격을 지키기 위해 이번 실행은 건너뜁니다 (${pick.waitMin}분 뒤 가능).`);
+      return withSkipped({ cafe: cafe.key, status: "gap", waitMin: pick.waitMin });
+    }
 
-  const chromium = await loadChromium();
-  const { context, channel } = await launchBrowser(chromium, cafe.profile);
-  info(`${head} 브라우저 실행: channel=${channel} profile=${cafe.profile} headless=${process.env.CAFE_DAILY_HEADLESS === "1"}`);
-  dialogLog = [];
-  const pages = context.pages();
-  const page = pages && pages.length ? pages[0] : await context.newPage();
-  page.on("dialog", async (d) => {
-    const msg = d.message();
-    dialogLog.push({ type: d.type(), message: msg });
+    const post = pick.post;
+    info(`${head} [SLOT ${post.slotDate} ${post.slotTime}] ${post.id} "${post.title}" (${post.format}, 벤치마크 ${post.benchmarkFrom || "-"}) → 게시판: ${post.board}`);
+    info(`${head} 지금 ${kstDateTimeStr(nowMs)} KST · 남은 글 ${pick.remaining}편 · 코드 확인된 미확인 ${pick.blocked}건 · 건너뜀 ${pick.skipped || 0}건`);
+
+    const chromium = await loadChromium();
+    const { context, channel } = await launchBrowser(chromium, cafe.profile);
+    info(`${head} 브라우저 실행: channel=${channel} profile=${cafe.profile} headless=${process.env.CAFE_DAILY_HEADLESS === "1"} (계정 ${cafe.account})`);
+    dialogLog = [];
+    const pages = context.pages();
+    const page = pages && pages.length ? pages[0] : await context.newPage();
+    page.on("dialog", async (d) => {
+      const msg = d.message();
+      dialogLog.push({ type: d.type(), message: msg });
+      try {
+        // 임시 저장 글을 불러오겠냐는 확인은 취소한다(빈 글에 임시글이 섞이는 것 방지)
+        if (/임시\s*저장/.test(msg) && /불러|이어/.test(msg)) await d.dismiss();
+        else await d.accept();
+      } catch (e) {}
+    });
     try {
-      // 임시 저장 글을 불러오겠냐는 확인은 취소한다(빈 글에 임시글이 섞이는 것 방지)
-      if (/임시\s*저장/.test(msg) && /불러|이어/.test(msg)) await d.dismiss();
-      else await d.accept();
-    } catch (e) {}
-  });
-  try {
-    await ensureLogin(context, page, cafe);
-    let probe = await probeCafeOnPage(page, cafe.slug);
-    if (probe.loginRequired) {
       await ensureLogin(context, page, cafe);
-      probe = await probeCafeOnPage(page, cafe.slug);
+      let probe = await probeCafeOnPage(page, cafe.slug);
+      if (probe.loginRequired) {
+        await ensureLogin(context, page, cafe);
+        probe = await probeCafeOnPage(page, cafe.slug);
+      }
+      if (probe.loginRequired) {
+        throw new StageError("login", "LOGIN_REQUIRED: 로그인 후에도 카페 페이지가 로그인 화면으로 이동합니다.", EXIT.LOGIN_REQUIRED);
+      }
+      if (!probe.exists) {
+        // 카페 미개설 — 크래시하지 않고 안내 로그 후 안전 종료(exit 0). 먼저 setup pack 으로 개설.
+        warn(`${head} [NOT_OPENED] 카페 https://cafe.naver.com/${cafe.slug} 가 아직 개설되지 않았습니다(${probe.reason || "not-found"}). state 는 그대로 두고 종료합니다. 먼저 naver-cafe-setup-pack\\setup_cafe.ps1 -Cafe ${cafe.key} 로 개설해 주세요.`);
+        return withSkipped({ cafe: cafe.key, status: "not_opened", slug: cafe.slug, reason: probe.reason || null });
+      }
+      const cafeId = probe.cafeId || cs.cafeId || extractCafeIdFromText(await pageHtml(page));
+      if (cafeId && cs.cafeId !== cafeId) {
+        cs.cafeId = cafeId;
+        saveState(state);
+      }
+      if (!cafeId) {
+        const diag = await dumpDiagnostics(page, `noid_${cafe.slug}_${post.id}`, { stage: "cafeId-not-found" });
+        markFailed(state, cafe.slug, post.id, "cafeId-not-found");
+        throw new StageError("post", "카페 ID(cafeId)를 찾지 못했습니다. 진단: " + diag.diagPath, EXIT.UI_FAILED);
+      }
+      const r = await postOneArticle(context, page, cafe, queue, post, cs, state, nowMs, cafeId);
+      if (r && r.status === "skipped") {
+        skippedLog.push({ postId: r.postId, board: r.board, reason: r.reason });
+        continue; // 같은 실행 안에서 다음 미발행 글로(브라우저는 finally 에서 닫고 프로필이 풀릴 때까지 기다린다)
+      }
+      return withSkipped({ cafe: cafe.key, ...r });
+    } catch (e) {
+      if (e instanceof StageError) throw e;
+      throw e;
+    } finally {
+      try {
+        await context.close();
+      } catch (e) {}
+      try {
+        const free = await waitForProfileRelease(cafe.profile, T(12000));
+        if (!free) warn(`${head} 프로필(${cafe.profile})이 12초 안에 닫히지 않았습니다. 다음 카페 실행이 PROFILE_BUSY 로 멈출 수 있습니다.`);
+      } catch (e) {}
     }
-    if (probe.loginRequired) {
-      throw new StageError("login", "LOGIN_REQUIRED: 로그인 후에도 카페 페이지가 로그인 화면으로 이동합니다.", EXIT.LOGIN_REQUIRED);
-    }
-    if (!probe.exists) {
-      // 카페 미개설 — 크래시하지 않고 안내 로그 후 안전 종료(exit 0). 먼저 setup pack 으로 개설.
-      warn(`${head} [NOT_OPENED] 카페 https://cafe.naver.com/${cafe.slug} 가 아직 개설되지 않았습니다(${probe.reason || "not-found"}). state 는 그대로 두고 종료합니다. 먼저 naver-cafe-setup-pack\\setup_cafe.ps1 -Cafe ${cafe.key} 로 개설해 주세요.`);
-      return { cafe: cafe.key, status: "not_opened", slug: cafe.slug, reason: probe.reason || null };
-    }
-    const cafeId = probe.cafeId || cs.cafeId || extractCafeIdFromText(await pageHtml(page));
-    if (cafeId && cs.cafeId !== cafeId) {
-      cs.cafeId = cafeId;
-      saveState(state);
-    }
-    if (!cafeId) {
-      const diag = await dumpDiagnostics(page, `noid_${cafe.slug}_${post.id}`, { stage: "cafeId-not-found" });
-      markFailed(state, cafe.slug, post.id, "cafeId-not-found");
-      throw new StageError("post", "카페 ID(cafeId)를 찾지 못했습니다. 진단: " + diag.diagPath, EXIT.UI_FAILED);
-    }
-    const r = await postOneArticle(context, page, cafe, queue, post, cs, state, nowMs, cafeId);
-    return { cafe: cafe.key, ...r };
-  } catch (e) {
-    if (e instanceof StageError) throw e;
-    throw e;
-  } finally {
-    try {
-      await context.close();
-    } catch (e) {}
   }
+  return { cafe: cafe.key, status: "skipped", skipped: skippedLog };
 }
 
 // ------------------------------------------------------------------ selftest
@@ -2175,34 +2267,34 @@ export function runSelftest() {
         if (!tail.endsWith(block[block.length - 1].trim())) fail(errors, `[${key}/${p.id}] 출처 블록이 본문 마지막이 아님`);
       }
 
-      if (key === "myungli") {
+      if (key === "moneysidejobnote") {
         const first = bodyOfFirstLine(body);
         if (p.disclosure === true) {
-          if (!first.startsWith(DISCLOSURE_PREFIX)) fail(errors, `[myungli/${p.id}] 첫 줄에 본인 제작·판매 고지 누락`);
+          if (!first.startsWith(DISCLOSURE_PREFIX)) fail(errors, `[moneysidejobnote/${p.id}] 첫 줄에 본인 제작·판매 고지 누락`);
         } else {
-          if (/크몽|검로드|리틀리/.test(body)) fail(errors, `[myungli/${p.id}] disclosure=false 인데 크몽/검로드/리틀리 언급`);
-          if (first.startsWith(DISCLOSURE_PREFIX)) fail(errors, `[myungli/${p.id}] 고지 문장이 있는데 disclosure=false`);
+          if (/크몽|검로드|리틀리/.test(body)) fail(errors, `[moneysidejobnote/${p.id}] disclosure=false 인데 크몽/검로드/리틀리 언급`);
+          if (first.startsWith(DISCLOSURE_PREFIX)) fail(errors, `[moneysidejobnote/${p.id}] 고지 문장이 있는데 disclosure=false`);
         }
-        for (const w of MSJ_BANNED) if (body.includes(w) || title.includes(w)) fail(errors, `[myungli/${p.id}] 금지 표현 '${w}' 검출`);
-        if (MSJ_BANNED_RE.test(body)) fail(errors, `[myungli/${p.id}] 추정 수익 표현 검출`);
-        if (!body.includes("일반 정보")) fail(errors, `[myungli/${p.id}] '일반 정보' 안내 누락`);
+        for (const w of MSJ_BANNED) if (body.includes(w) || title.includes(w)) fail(errors, `[moneysidejobnote/${p.id}] 금지 표현 '${w}' 검출`);
+        if (MSJ_BANNED_RE.test(body)) fail(errors, `[moneysidejobnote/${p.id}] 추정 수익 표현 검출`);
+        if (!body.includes("일반 정보")) fail(errors, `[moneysidejobnote/${p.id}] '일반 정보' 안내 누락`);
       }
 
-      if (key === "savejeong") {
-        if (!body.includes("이 글은 일반 정보이며")) fail(errors, `[savejeong/${p.id}] '이 글은 일반 정보이며' 안내 누락`);
+      if (key === "savejeongins") {
+        if (!body.includes("이 글은 일반 정보이며")) fail(errors, `[savejeongins/${p.id}] '이 글은 일반 정보이며' 안내 누락`);
         const full = (title + "\n" + body).normalize("NFC");
         const noSpace = full.replace(/\s+/g, "");
-        if (PHONE_RE.test(full)) fail(errors, `[savejeong/${p.id}] 전화번호 형식 검출`);
+        if (PHONE_RE.test(full)) fail(errors, `[savejeongins/${p.id}] 전화번호 형식 검출`);
         for (const w of SJ_BANNED) {
           if (w === "DB") {
-            if (/\bDB\b/.test(full)) fail(errors, `[savejeong/${p.id}] 금지어 'DB' 검출`);
+            if (/\bDB\b/.test(full)) fail(errors, `[savejeongins/${p.id}] 금지어 'DB' 검출`);
             continue;
           }
           const wn = w.normalize("NFC");
-          if (full.includes(wn) || noSpace.includes(wn.replace(/\s+/g, ""))) fail(errors, `[savejeong/${p.id}] 금지어 '${w}' 검출`);
+          if (full.includes(wn) || noSpace.includes(wn.replace(/\s+/g, ""))) fail(errors, `[savejeongins/${p.id}] 금지어 '${w}' 검출`);
         }
         for (const w of SJ_COMPANY) {
-          if (full.includes(w) || noSpace.includes(w.replace(/\s+/g, ""))) fail(errors, `[savejeong/${p.id}] 보험회사명 '${w}' 검출`);
+          if (full.includes(w) || noSpace.includes(w.replace(/\s+/g, ""))) fail(errors, `[savejeongins/${p.id}] 보험회사명 '${w}' 검출`);
         }
       }
     }
@@ -2220,9 +2312,42 @@ export function runSelftest() {
     );
   }
 
+  // ---- 2026-12-24 savejeong 계정 통합 가드: 두 카페 모두 savejeong 계정·C:\\savejeong-profile ----
+  {
+    const expectedProfile = process.env.CAFE_DAILY_PROFILE_SAVEJEONG || "C:\\savejeong-profile";
+    const cafeKeys = Object.keys(CAFES);
+    if (cafeKeys.length !== 2) fail(errors, `카페 수가 2가 아님: ${cafeKeys.length}`);
+    if (!cafeKeys.includes("moneysidejobnote") || !cafeKeys.includes("savejeongins")) fail(errors, `카페 키가 moneysidejobnote/savejeongins 가 아님: ${cafeKeys.join(",")}`);
+    if (SAVEJEONG_PROFILE !== expectedProfile) fail(errors, `SAVEJEONG_PROFILE 이 savejeong 프로필이 아님: ${SAVEJEONG_PROFILE}`);
+    if (!process.env.CAFE_DAILY_PROFILE_SAVEJEONG && SAVEJEONG_PROFILE !== "C:\\savejeong-profile") fail(errors, `기본 프로필이 C:\\savejeong-profile 이 아님: ${SAVEJEONG_PROFILE}`);
+    for (const k of cafeKeys) {
+      const cafe = CAFES[k];
+      if (cafe.key !== cafe.slug) fail(errors, `[${k}] key 와 slug 가 다름: ${cafe.key}/${cafe.slug}`);
+      if (cafe.account !== "savejeong") fail(errors, `[${k}] account 가 savejeong 이 아님: ${cafe.account}`);
+      if (cafe.profile !== expectedProfile) fail(errors, `[${k}] 프로필이 savejeong 프로필이 아님: ${cafe.profile}`);
+      if (/myungli/i.test(String(cafe.profile))) fail(errors, `[${k}] myungli 프로필이 남아 있음: ${cafe.profile}`);
+      if (!/^savejeong/.test(cafe.label)) fail(errors, `[${k}] label 이 savejeong 계정을 표시하지 않음: ${cafe.label}`);
+      let q = null;
+      try {
+        q = loadQueue(cafe);
+      } catch (e) {}
+      if (q && q.account !== "savejeong") fail(errors, `[${k}] queue.account 가 savejeong 이 아님: ${q.account}`);
+      if (q && q.profile !== expectedProfile) fail(errors, `[${k}] queue.profile 이 savejeong 프로필이 아님: ${q.profile}`);
+      if (cafe.boards.some((b) => isManagerOnlyBoard(b)) === false) fail(errors, `[${k}] 공지 게시판이 isManagerOnlyBoard 로 잡히지 않음`);
+      const ordinary = cafe.boards.filter((b) => !isManagerOnlyBoard(b));
+      if (!ordinary.length) fail(errors, `[${k}] 일반 게시판이 없음`);
+      for (const b of ordinary) if (isManagerOnlyBoard(b)) fail(errors, `[${k}] 일반 게시판 '${b}' 이 운영진 전용으로 오탐`);
+    }
+    if (JSON.stringify(resolveCafeKeys(["all"])) !== JSON.stringify(["moneysidejobnote", "savejeongins"])) fail(errors, "resolveCafeKeys(all) 순서가 moneysidejobnote → savejeongins 가 아님");
+    if (JSON.stringify(resolveCafeKeys(["myungli"])) !== JSON.stringify(["moneysidejobnote"])) fail(errors, "레거시 별칭 myungli → moneysidejobnote 오류");
+    if (JSON.stringify(resolveCafeKeys(["savejeong"])) !== JSON.stringify(["savejeongins"])) fail(errors, "별칭 savejeong → savejeongins 오류");
+    if (!isManagerOnlyBoard("공지사항·이용규칙") || !isManagerOnlyBoard("공지사항·광고/영업 금지 규칙") || !isManagerOnlyBoard("운영규칙")) fail(errors, "isManagerOnlyBoard: 공지·운영규칙 게시판 판별 실패");
+    if (isManagerOnlyBoard("배당·주식·세금 정리") || isManagerOnlyBoard("보험금 청구·서류 체크리스트") || isManagerOnlyBoard("자유 질문방")) fail(errors, "isManagerOnlyBoard: 일반 게시판 오탐");
+  }
+
   // ---- 순수 함수 테스트: 슬롯 게이팅 / 멱등성 ----
   {
-    const key = "myungli";
+    const key = "moneysidejobnote";
     const cafe = CAFES[key];
     let q;
     try {
@@ -2275,6 +2400,24 @@ export function runSelftest() {
       if (r.kind !== "due" || r.post.id !== q.posts[1].id) fail(errors, "pickNextPost: publishing 자동 스킵 오류");
       r = pickNextPost(q, st3, t("2026-12-23T20:00:10+09:00"), { minGapMin: 50, retryUnverified: true });
       if (r.kind !== "due" || r.post.id !== q.posts[0].id) fail(errors, "pickNextPost: --retry-unverified 재시도 오류");
+      // 9) skipped_permission(관리자 전용 게시판 권한 없음)은 자동 skip → 다음 글로 / --retry-skipped 면 다시 시도
+      const st4 = { version: 1, cafes: {} };
+      ensureCafeState(st4, q);
+      st4.cafes[cafe.slug].posts[q.posts[0].id].status = "skipped_permission";
+      r = pickNextPost(q, st4, t("2026-12-23T20:30:00+09:00"), { minGapMin: 50 });
+      if (r.kind !== "due" || r.post.id !== q.posts[1].id || r.skipped !== 1) fail(errors, "pickNextPost: skipped_permission 자동 건너뛰기 오류");
+      r = pickNextPost(q, st4, t("2026-12-23T20:30:00+09:00"), { minGapMin: 50, retrySkipped: true });
+      if (r.kind !== "due" || r.post.id !== q.posts[0].id) fail(errors, "pickNextPost: --retry-skipped 재시도 오류");
+      // 10) 나머지 모두 posted + 하나 skipped_permission → queue_empty (skipped=1)
+      for (const p of q.posts) st4.cafes[cafe.slug].posts[p.id].status = "posted";
+      st4.cafes[cafe.slug].posts[q.posts[0].id].status = "skipped_permission";
+      r = pickNextPost(q, st4, t("2026-12-26T19:00:00+09:00"), { minGapMin: 50 });
+      if (r.kind !== "queue_empty" || r.skipped !== 1) fail(errors, "pickNextPost: skipped 포함 queue_empty 오류");
+      // 11) 계정 통일 후에도 기존 state 기록은 그대로: ensureCafeState 가 account 만 새 계정으로 맞춘다
+      const st5 = { version: 1, cafes: { [cafe.slug]: { slug: cafe.slug, account: "myungli", cafeId: "123", lastPostedAt: "2026-12-23T10:00:00.000Z", posts: { [q.posts[0].id]: { status: "posted", attempts: 1, articleUrl: "u" } } } } };
+      ensureCafeState(st5, q);
+      if (st5.cafes[cafe.slug].account !== "savejeong") fail(errors, "ensureCafeState: 기존 state 의 account 가 savejeong 으로 갱신되지 않음");
+      if (st5.cafes[cafe.slug].posts[q.posts[0].id].status !== "posted" || st5.cafes[cafe.slug].lastPostedAt !== "2026-12-23T10:00:00.000Z") fail(errors, "ensureCafeState: 기존 발행 기록을 건드림");
     }
   }
 
@@ -2367,7 +2510,7 @@ export function runSelftest() {
     return EXIT.ERROR;
   }
   console.log(
-    `SELFTEST OK: cafes=2 posts=${totalPosts} (${postCounts.join("+")}) slots=4/day x ${dayCount}days banned(savejeong)=0 sourceBlocks=2~3lines bodyVerify=92~108%`
+    `SELFTEST OK: cafes=2 account=savejeong profile=${SAVEJEONG_PROFILE} posts=${totalPosts} (${postCounts.join("+")}) slots=4/day x ${dayCount}days banned(savejeong)=0 sourceBlocks=2~3lines bodyVerify=92~108%`
   );
   for (const s of summaries) console.log("  " + s);
   return EXIT.OK;
@@ -2376,10 +2519,13 @@ export function runSelftest() {
 // ------------------------------------------------------------------ plan
 
 function describePick(pick) {
-  if (pick.kind === "due") return `지금 발행 대상 → ${pick.post.id} (${pick.post.slotDate} ${pick.post.slotTime}) "${pick.post.title}"`;
+  if (pick.kind === "due") {
+    const base = `지금 발행 대상 → ${pick.post.id} (${pick.post.slotDate} ${pick.post.slotTime}) "${pick.post.title}"`;
+    return pick.skipped ? `${base} · 권한 없음으로 건너뛴 글 ${pick.skipped}건 제외` : base;
+  }
   if (pick.kind === "wait") return `대기 — 다음 슬롯 ${pick.next.slotDate} ${pick.next.slotTime} (${pick.next.waitMin}분 뒤)`;
   if (pick.kind === "gap") return `간격 대기 — ${pick.waitMin}분 뒤 가능 (최소 ${pick.gapMin}분)`;
-  if (pick.kind === "queue_empty") return "큐 소진 ([QUEUE_EMPTY] 예정) — 4일차 이후 큐를 추가하세요";
+  if (pick.kind === "queue_empty") return `큐 소진 ([QUEUE_EMPTY] 예정)${pick.skipped ? ` — 건너뜀 ${pick.skipped}건` : ""} — 4일차 이후 큐를 추가하세요`;
   if (pick.kind === "needs_check") return `확인 필요 — 미확인 글 ${pick.blocked.join(", ")}`;
   return pick.kind;
 }
@@ -2397,13 +2543,13 @@ function runPlan(keys, nowMs) {
     const pick = pickNextPost(queue, view, nowMs, { minGapMin: MIN_GAP_MIN });
     const recs = (cs && cs.posts) || {};
     console.log(`\n=== ${cafe.label} ===`);
-    console.log(`  카페: ${queue.cafeName} (${queue.cafeUrl}) · 프로필: ${cafe.profile}`);
+    console.log(`  카페: ${queue.cafeName} (${queue.cafeUrl}) · 계정: ${cafe.account} · 프로필: ${cafe.profile}`);
     console.log(`  큐: ${queue.posts.length}편 (${queue.posts[0].slotDate} ~ ${queue.posts[queue.posts.length - 1].slotDate}) · 벤치마크: ${(queue.benchmark || []).join(", ")}`);
     let posted = 0;
     for (const p of queue.posts) {
       const rec = recs[p.id] || { status: "pending" };
       if (rec.status === "posted") posted++;
-      const extra = rec.articleUrl ? " → " + rec.articleUrl : rec.lastError ? " (" + rec.lastError + ")" : "";
+      const extra = rec.articleUrl ? " → " + rec.articleUrl : rec.status === "skipped_permission" ? " (건너뜀: " + (rec.skipReason || "manager-only") + ")" : rec.lastError ? " (" + rec.lastError + ")" : "";
       console.log(`  - ${p.id} [${rec.status}] ${p.slotDate} ${p.slotTime} | ${p.board} | ${p.format} | ${p.title}${extra}`);
     }
     console.log(`  발행 ${posted}/${queue.posts.length} · lastPostedAt=${cs ? cs.lastPostedAt || "-" : "-"}`);
@@ -2418,13 +2564,14 @@ function printHelp() {
   console.log(`네이버 카페 2종(moneysidejobnote / savejeongins) 초기 정보 채우기 — 매일 19/20/21/22시 자동 발행기
 
 사용법:
-  node cafe_daily_publish.mjs --cafe all          myungli → savejeong 순차로 지금 슬롯 1편씩
-  node cafe_daily_publish.mjs --cafe myungli      myungli 카페만 (프로필 C:\\myungli-profile)
-  node cafe_daily_publish.mjs --cafe savejeong    savejeong 카페만 (프로필 C:\\savejeong-profile)
+  node cafe_daily_publish.mjs --cafe all               moneysidejobnote → savejeongins 순차로 지금 슬롯 1편씩 (둘 다 savejeong 계정)
+  node cafe_daily_publish.mjs --cafe moneysidejobnote  moneysidejobnote 카페만 (프로필 C:\\savejeong-profile, 레거시 별칭 myungli)
+  node cafe_daily_publish.mjs --cafe savejeongins      savejeongins 카페만 (프로필 C:\\savejeong-profile, 레거시 별칭 savejeong)
   node cafe_daily_publish.mjs --now "2026-12-23 19:05"   시각 지정 (미지정 시 현재 시각)
   node cafe_daily_publish.mjs --plan [--cafe all]        상태·다음 할 일 출력 (브라우저 안 띄움)
   node cafe_daily_publish.mjs --selftest                 큐·금지어·슬롯·본문 검증 자체 검사
   node cafe_daily_publish.mjs --retry-unverified         결과 미확인(unverified/publishing) 글도 재시도
+  node cafe_daily_publish.mjs --retry-skipped            권한 없음으로 건너뛴 공지 글도 재시도 (위임 수락·부매니저 지정 후)
 
 원칙: 실행 1회 = 카페당 1편. 슬롯 전이면 [WAIT], 큐가 비면 [QUEUE_EMPTY], 미개설이면 [NOT_OPENED] — 모두 exit 0.
 `);
@@ -2507,14 +2654,18 @@ async function main() {
   } catch (e) {}
   console.log("\n===== SUMMARY =====");
   for (const r of overall) {
+    const skipNote = r.skippedBefore && r.skippedBefore.length
+      ? ` · 건너뜀 ${r.skippedBefore.length}건(${r.skippedBefore.map((x) => `${x.postId}:${x.reason}`).join(", ")})`
+      : "";
     if (r.ok) {
-      if (r.status === "posted") console.log(` ${r.cafe}: POSTED ${r.postId} (${r.slotDate} ${r.slotTime}) → ${r.boardUsed}${r.boardFallback ? " [BOARD_FALLBACK]" : ""}${r.articleUrl ? " · " + r.articleUrl : ""}`);
-      else if (r.status === "wait") console.log(` ${r.cafe}: WAIT next=${r.next ? r.next.slotDate + " " + r.next.slotTime : "-"} (${r.next ? r.next.waitMin + "분 뒤" : "-"})`);
-      else if (r.status === "gap") console.log(` ${r.cafe}: GAP_WAIT (${r.waitMin}분 뒤)`);
-      else if (r.status === "queue_empty") console.log(` ${r.cafe}: QUEUE_EMPTY (posted=${r.posted})`);
-      else if (r.status === "needs_check") console.log(` ${r.cafe}: NEEDS_CHECK (${(r.blocked || []).join(",")})`);
+      if (r.status === "posted") console.log(` ${r.cafe}: POSTED ${r.postId} (${r.slotDate} ${r.slotTime}) → ${r.boardUsed}${r.boardFallback ? " [BOARD_FALLBACK]" : ""}${r.articleUrl ? " · " + r.articleUrl : ""}${skipNote}`);
+      else if (r.status === "skipped") console.log(` ${r.cafe}: SKIPPED_MANAGER_ONLY — 공지·운영진 전용 게시판 권한이 없어 ${(r.skipped || []).map((x) => `${x.postId}(${x.reason})`).join(", ")} 를 건너뛰었습니다. (권한 생긴 뒤 --retry-skipped)`);
+      else if (r.status === "wait") console.log(` ${r.cafe}: WAIT next=${r.next ? r.next.slotDate + " " + r.next.slotTime : "-"} (${r.next ? r.next.waitMin + "분 뒤" : "-"})${skipNote}`);
+      else if (r.status === "gap") console.log(` ${r.cafe}: GAP_WAIT (${r.waitMin}분 뒤)${skipNote}`);
+      else if (r.status === "queue_empty") console.log(` ${r.cafe}: QUEUE_EMPTY (posted=${r.posted}${r.skipped ? ", skipped=" + r.skipped : ""})${skipNote}`);
+      else if (r.status === "needs_check") console.log(` ${r.cafe}: NEEDS_CHECK (${(r.blocked || []).join(",")})${skipNote}`);
       else if (r.status === "not_opened") console.log(` ${r.cafe}: NOT_OPENED (${r.slug})`);
-      else console.log(` ${r.cafe}: OK status=${r.status}`);
+      else console.log(` ${r.cafe}: OK status=${r.status}${skipNote}`);
     } else {
       console.log(` ${r.cafe}: FAILED code=${r.code} — ${r.error}`);
     }

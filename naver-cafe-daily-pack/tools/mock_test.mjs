@@ -19,6 +19,10 @@
 //   P. 2026-12-23 16:23 진단(diag_editor_savejeongins_notice_20261223-162312.json — hasBody:false, bodySelector:null) 재현 —
 //      SE ONE 본문 래퍼 data-a11y-title="본문" + 제목 영역(data-a11y-title="제목") 문단 decoy 가 있어도 본문 문단을 골라 1편 게시
 //      (값 없는 [data-a11y-title] 제외이면 전부 걸러져 exit 7 editor-not-found)
+//   Q. 2026-12-24 savejeong 계정 통합 — --cafe all 이 두 카페 모두 savejeong 프로필로 순차 실행 (myungli 프로필 0건)
+//   R. 공지(운영진 전용) 게시판 글쓰기 화면이 권한 없음으로 막히면 → [SKIP_MANAGER_ONLY] 로 건너뛰고 같은 실행에서 다음 일반 글 1편 게시
+//   S. 공지 게시판이 메뉴에 안 보여도 → 기본 게시판으로 옮기지 않고 건너뜀 · 일반 게시판이 없으면 기존처럼 BOARD_FALLBACK
+//   T. 건너뛴 글은 --retry-skipped 로만 다시 시도 (권한 생긴 뒤 수동 재시도)
 //
 // 사용: node tools/mock_test.mjs
 
@@ -182,7 +186,9 @@ const pubs = (r) => r.events.filter((e) => e.type === "publish");
   assert(pp[1] && pp[1].slug === "savejeongins" && pp[1].title === qs.posts[0].title, "2번째는 savejeong 첫 글");
   assert(r.state.cafes.moneysidejobnote.posts[qm.posts[0].id].status === "posted", "myungli state posted");
   assert(r.state.cafes.savejeongins.posts[qs.posts[0].id].status === "posted", "savejeong state posted");
-  assert(/myungli: POSTED/.test(r.stdout) && /savejeong: POSTED/.test(r.stdout), "SUMMARY 두 카페 POSTED");
+  assert(/moneysidejobnote: POSTED/.test(r.stdout) && /savejeongins: POSTED/.test(r.stdout), "SUMMARY 두 카페 POSTED");
+  const cLaunches = r.events.filter((e) => e.type === "launch");
+  assert(cLaunches.length === 2 && cLaunches.every((e) => /savejeong-profile$/.test(e.profile)), "두 카페 모두 savejeong 프로필");
 }
 
 // ---------------------------------------------------------------- D. 카페 미개설 → NOT_OPENED exit 0
@@ -404,7 +410,106 @@ const pubs = (r) => r.events.filter((e) => e.type === "publish");
   assert(!/본문 입력을 확인하지 못했습니다/.test(r.stdout + r.stderr), "본문 검증 실패 없음");
 }
 
+// ---------------------------------------------------------------- Q. savejeong 계정 통합: --cafe all → 두 카페 모두 savejeong 프로필
+{
+  results.push("[Q] --cafe all → 두 카페 모두 savejeong 프로필(C:\\savejeong-profile)로 순차 실행");
+  const home = freshHome("Q");
+  const qm = dataOf("moneysidejobnote");
+  const qs = dataOf("savejeongins");
+  const r = runCase("q_both_sj", { args: ["--cafe", "all", "--now", "2026-12-23 19:00"], home });
+  assert(r.status === 0, `exit 0 (got ${r.status})`);
+  const launches = r.events.filter((e) => e.type === "launch");
+  assert(launches.length === 2, `브라우저 2회 실행 (got ${launches.length})`);
+  assert(launches.every((e) => /savejeong-profile$/.test(e.profile)), "두 실행 모두 savejeong 프로필 사용");
+  assert(!launches.some((e) => /myungli-profile/.test(String(e.profile || ""))), "myungli 프로필 사용 0건");
+  const pp = pubs(r);
+  assert(pp.length === 2 && pp[0].slug === "moneysidejobnote" && pp[1].slug === "savejeongins", "moneysidejobnote → savejeongins 순서로 각 1편");
+  assert(pp[0] && pp[0].title === qm.posts[0].title && pp[1] && pp[1].title === qs.posts[0].title, "각 카페 첫 글 제목 일치");
+  assert(/profile=.*savejeong-profile/.test(r.stdout), "로그에 savejeong 프로필 표시");
+  assert(/계정 savejeong/.test(r.stdout), "로그에 계정 savejeong 표시");
+  assert(r.state.cafes.moneysidejobnote.account === "savejeong" && r.state.cafes.savejeongins.account === "savejeong", "state 두 카페 account=savejeong");
+}
+
+// ---------------------------------------------------------------- R~T. 공지(운영진 전용) 게시판 — 권한 없으면 건너뛰고 일반 글은 정상 게시
+function tempDataWithNoticeFirst(home) {
+  const dir = path.join(home, "data-copy");
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of ["moneysidejobnote-queue.json", "savejeongins-queue.json"]) {
+    fs.copyFileSync(path.join(PACK_ROOT, "data", f), path.join(dir, f));
+  }
+  const jp = path.join(dir, "savejeongins-queue.json");
+  const q = JSON.parse(fs.readFileSync(jp, "utf8"));
+  const NOTICE = "공지사항·광고/영업 금지 규칙";
+  q.posts[0].board = NOTICE;
+  fs.writeFileSync(jp, JSON.stringify(q, null, 2) + "\n", "utf8");
+  return { dir, q, NOTICE };
+}
+{
+  results.push("[R] 공지 게시판 글쓰기 권한 없음 → [SKIP_MANAGER_ONLY] 건너뛰고 같은 실행에서 다음 일반 글 1편 게시");
+  const home = freshHome("R");
+  const { dir, q, NOTICE } = tempDataWithNoticeFirst(home);
+  const r = runCase("r_notice_denied", {
+    args: ["--cafe", "savejeongins", "--now", "2026-12-23 20:10"],
+    home,
+    extraEnv: { CAFE_DAILY_DATA_DIR: dir, CAFE_DAILY_MOCK_DENY_BOARD: NOTICE },
+  });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-500) + r.stderr.slice(-300) : ""}`);
+  assert(/\[SKIP_MANAGER_ONLY\]/.test(r.stdout), "[SKIP_MANAGER_ONLY] 경고 로그");
+  const p = pubs(r);
+  assert(p.length === 1 && p[0].title === q.posts[1].title, `건너뛴 뒤 다음 일반 글 1편 게시 (got ${p.length})`);
+  assert(p[0] && p[0].board === q.posts[1].board, "일반 게시판 글은 원래 게시판 그대로 게시");
+  const st0 = r.state.cafes.savejeongins.posts[q.posts[0].id];
+  const st1 = r.state.cafes.savejeongins.posts[q.posts[1].id];
+  assert(st0.status === "skipped_permission" && st0.skipReason === "manager-only-write-denied", "공지 글 state=skipped_permission(manager-only-write-denied)");
+  assert(st1.status === "posted", "다음 글 state=posted");
+  assert(!r.state.cafes.savejeongins.posts[q.posts[2].id] || r.state.cafes.savejeongins.posts[q.posts[2].id].status === "pending", "그 뒤 글은 pending 유지(1회 1편)");
+  assert(r.events.some((e) => e.type === "write-denied" && e.board === NOTICE), "공지 게시판 글쓰기 화면 권한 거부 이벤트");
+  assert(/건너뜀/.test(r.stdout), "SUMMARY 에 건너뜀 표시");
+}
+{
+  results.push("[S] 공지 게시판이 메뉴에 안 보이면 기본 게시판으로 옮기지 않고 건너뜀 · 일반 글은 BOARD_FALLBACK 으로 정상 게시");
+  const home = freshHome("S");
+  const { dir, q } = tempDataWithNoticeFirst(home);
+  const r = runCase("s_notice_invisible", {
+    args: ["--cafe", "savejeongins", "--now", "2026-12-23 20:10"],
+    home,
+    extraEnv: { CAFE_DAILY_DATA_DIR: dir, CAFE_DAILY_MOCK_DEFAULT_BOARD_ONLY: "1" },
+  });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-500) + r.stderr.slice(-300) : ""}`);
+  assert(/\[SKIP_MANAGER_ONLY\]/.test(r.stdout), "[SKIP_MANAGER_ONLY] 로그");
+  const p = pubs(r);
+  assert(p.length === 1 && p[0].title === q.posts[1].title && p[0].board === "자유게시판", "공지 글이 아니라 다음 일반 글이 자유게시판으로 1편 게시");
+  const st0 = r.state.cafes.savejeongins.posts[q.posts[0].id];
+  assert(st0.status === "skipped_permission" && st0.skipReason === "manager-only-board-unavailable", "공지 글은 기본 게시판 대체 없이 skipped_permission");
+  const st1 = r.state.cafes.savejeongins.posts[q.posts[1].id];
+  assert(st1.status === "posted" && st1.boardFallback === true && st1.boardUsed === "자유게시판", "일반 글은 기존 BOARD_FALLBACK 동작 유지");
+  assert(/BOARD_FALLBACK/.test(r.stdout), "일반 글 BOARD_FALLBACK 로그 유지");
+}
+{
+  results.push("[T] 건너뛴 공지 글은 --retry-skipped 로만 다시 시도");
+  const home = freshHome("T");
+  const { dir, q, NOTICE } = tempDataWithNoticeFirst(home);
+  let r = runCase("t_deny", {
+    args: ["--cafe", "savejeongins", "--now", "2026-12-23 20:10"],
+    home,
+    extraEnv: { CAFE_DAILY_DATA_DIR: dir, CAFE_DAILY_MOCK_DENY_BOARD: NOTICE },
+  });
+  assert(r.state.cafes.savejeongins.posts[q.posts[0].id].status === "skipped_permission", "준비: 첫 글 skipped_permission");
+  // 평소 실행(22:30) — 건너뛴 공지 글(19:00)은 다시 시도하지 않고, 그동안 밀린 다음 일반 글(21:00)이 나간다
+  r = runCase("t_normal", { args: ["--cafe", "savejeongins", "--now", "2026-12-23 22:30"], home, extraEnv: { CAFE_DAILY_DATA_DIR: dir } });
+  assert(r.status === 0 && pubs(r).length === 1 && pubs(r)[0].title === q.posts[2].title, "일반 실행에서는 건너뛴 글 대신 다음 일반 글(21:00)이 게시");
+  assert(r.state.cafes.savejeongins.posts[q.posts[0].id].status === "skipped_permission", "건너뛴 공지 글은 skipped_permission 유지");
+  assert(/건너뜀 1건/.test(r.stdout), "로그에 건너뜀 1건 표시");
+  // --retry-skipped(다음 날 19:00, 권한 허용된 mock) → 건너뛴 공지 글이 게시됨
+  r = runCase("t_retry", { args: ["--cafe", "savejeongins", "--retry-skipped", "--now", "2026-12-24 19:00"], home, extraEnv: { CAFE_DAILY_DATA_DIR: dir } });
+  assert(r.status === 0, `exit 0 (got ${r.status}) ${r.status !== 0 ? r.stdout.slice(-500) + r.stderr.slice(-300) : ""}`);
+  const p = pubs(r);
+  assert(p.length === 1 && p[0].title === q.posts[0].title && p[0].board === NOTICE, "--retry-skipped 로 공지 글 1편 게시");
+  assert(r.state.cafes.savejeongins.posts[q.posts[0].id].status === "posted", "state posted 전환");
+  assert(r.state.cafes.savejeongins.posts[q.posts[1].id].status === "posted" && r.state.cafes.savejeongins.posts[q.posts[2].id].status === "posted", "이전에 올린 일반 글 기록 유지");
+}
+
 console.log(results.join("\n"));
 console.log("");
-console.log(failures === 0 ? "MOCK TEST OK (A~P 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+console.log(failures === 0 ? "MOCK TEST OK (A~T 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
 process.exit(failures === 0 ? 0 : 1);
