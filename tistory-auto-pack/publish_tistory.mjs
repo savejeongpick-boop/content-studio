@@ -16,8 +16,15 @@
 //   node publish_tistory.mjs --dry-run --rehearse   위 + 제목·본문(HTML) 입력까지 리허설 (발행 안 함 — 완료/발행 클릭 안 함)
 //   node publish_tistory.mjs                (기본) 예약된 다음 글 1편만 발행. 조건 미충족이면 SKIP 로그 후 종료
 //   node publish_tistory.mjs --post <id>    특정 글만 대상(발행/미리보기)
-//   node publish_tistory.mjs --selftest     queue.json/posts/HTML 변환/금지어 자체 검사
+//   node publish_tistory.mjs --update-log=102        기존 글(102) 편집 화면을 열어 빠진 이미지를 자동 업로드·삽입 후 저장하고 라이브 HTML 이미지 개수를 검증
+//   node publish_tistory.mjs --update-log=102 --dry-run  기존 글 편집 화면 점검만 (업로드/저장 안 함)
+//   node publish_tistory.mjs --allow-no-images       이미지 없는 글도 예외적으로 발행 허용 (기본은 이미지 0개면 exit 4로 중단)
+//   node publish_tistory.mjs --selftest     queue.json/posts/HTML 변환/금지어/이미지 파일 자체 검사
 //   node publish_tistory.mjs --plan         지금 시각 기준 선택 결과만 출력 (브라우저 안 띄움)
+//
+// 이미지 자동 업로드 (필수): post.json 의 images 배열 {file, alt, position} 에 따라
+//   본문(TinyMCE)의 앵커 위치에 커서를 두고 → 툴바 사진 버튼(또는 input[type=file])으로 업로드 →
+//   새 kakaocdn/daumcdn/tistorycdn 이미지 URL 확인 → 앵커 위치에 배치·alt 설정 → 첫 이미지를 대표이미지로 지정(버튼이 있으면)
 //
 // 종료 코드:
 //   0 = 정상(발행 성공 / SKIP / dry-run OK / selftest OK / login OK)
@@ -74,6 +81,25 @@ const URLS = {
   rss: process.env.TISTORY_RSS_URL || "https://" + BLOG_HOST + "/rss",
 };
 
+function editUrlFor(logNo) {
+  const tpl = process.env.TISTORY_EDIT_URL_TEMPLATE || "";
+  const id = encodeURIComponent(String(logNo));
+  if (tpl) return tpl.replace("{logNo}", id);
+  return "https://" + BLOG_HOST + "/manage/newpost/" + id;
+}
+function editUrlFallbackFor(logNo) {
+  const tpl = process.env.TISTORY_EDIT_URL_FALLBACK_TEMPLATE || "";
+  const id = encodeURIComponent(String(logNo));
+  if (tpl) return tpl.replace("{logNo}", id);
+  return "https://www.tistory.com/manage/newpost/" + id;
+}
+function livePostUrlFor(logNo) {
+  const tpl = process.env.TISTORY_POST_URL_TEMPLATE || "";
+  const id = encodeURIComponent(String(logNo));
+  if (tpl) return tpl.replace("{logNo}", id);
+  return "https://" + BLOG_HOST + "/" + id;
+}
+
 const RAW_SCALE = Number(process.env.TISTORY_TIMEOUT_SCALE || 1);
 const SCALE = Number.isFinite(RAW_SCALE) && RAW_SCALE > 0 ? RAW_SCALE : 1;
 function T(ms) {
@@ -93,6 +119,7 @@ const EXIT = {
   BROWSER: 4,
   UNCONFIRMED: 5,
   CAPTCHA: 6,
+  IMAGES: 4, // 이미지 필수 가드 위반 (--allow-no-images 없이 images 가 비어 있음)
 };
 
 // 티스토리 에디터(2026) 셀렉터 — 후보 순서대로 시도.
@@ -123,6 +150,41 @@ const S = {
   openPublic: ["label[for='open20']", "#open20"],
   openPrivate: ["label[for='open0']", "#open0"],
   closeButtons: ["button:has-text('취소')", "button:has-text('닫기')", "a:has-text('취소')"],
+  // 이미지 업로드 (티스토리 기본모드 TinyMCE 툴바의 '사진' 버튼 / 숨은 file input / 대표이미지 버튼)
+  imageButtons: [
+    'button[aria-label="사진"]',
+    'button[title="사진"]',
+    '.mce-btn[aria-label*="사진"]',
+    '[role="button"][aria-label*="사진"]',
+    'button[aria-label*="이미지"]',
+    '[title*="이미지"]',
+    '.mce-i-image',
+    'button.mce-image',
+    '[data-name="image"]',
+    'button[data-mce-name="image"]',
+    '.tox-tbtn[aria-label*="사진"]',
+    '.tox-tbtn[aria-label*="이미지"]',
+    '.mce-btn[title*="사진"]',
+    'button:has-text("사진")',
+  ],
+  imageMenuItems: [
+    '[role="menuitem"]:has-text("사진")',
+    'button:has-text("내 PC")',
+    'button:has-text("사진 첨부")',
+    'a:has-text("사진 첨부")',
+    'li:has-text("사진 첨부")',
+    'button:has-text("파일 첨부")',
+  ],
+  fileInputs: ['input[type="file"][accept*="image"]', 'input[type="file"][accept*=".jpg"]', 'input[type="file"]'],
+  repButtons: [
+    "#btn-representative",
+    'button:has-text("대표이미지")',
+    'button:has-text("대표 이미지")',
+    '[role="button"]:has-text("대표이미지")',
+    'button:has-text("대표")',
+    '[class*="representative"] button',
+  ],
+  updateSaveButtons: ['button:has-text("수정")', 'button:has-text("발행")', 'button:has-text("저장")'],
 };
 
 // ------------------------------------------------------------------ 로그 / 유틸
@@ -290,10 +352,15 @@ function analyzeHtml(html) {
 // ------------------------------------------------------------------ 인자 / queue / state
 
 function parseArgs(argv) {
-  const a = { login: false, checkLogin: false, publishNow: false, dryRun: false, rehearse: false, selftest: false, plan: false, post: "", help: false };
+  const a = { login: false, checkLogin: false, publishNow: false, dryRun: false, rehearse: false, selftest: false, plan: false, post: "", help: false, updateLog: "", allowNoImages: false };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
     if (x === "--login") a.login = true;
+    else if (x === "--allow-no-images" || x === "--allownoimages") a.allowNoImages = true;
+    else if (x === "--update-log") {
+      a.updateLog = argv[i + 1] || "";
+      i += 1;
+    } else if (x.startsWith("--update-log=")) a.updateLog = x.slice("--update-log=".length);
     else if (x === "--check-login" || x === "--checklogin") a.checkLogin = true;
     else if (x === "--publish-now" || x === "--publishnow") a.publishNow = true;
     else if (x === "--dry-run" || x === "--dryrun") a.dryRun = true;
@@ -318,7 +385,10 @@ const USAGE = [
   "  node publish_tistory.mjs --dry-run --rehearse 제목·본문 입력 리허설까지(완료/발행 클릭 안 함)",
   "  node publish_tistory.mjs                      예약 큐에서 지금 발행할 1편 발행",
   "  node publish_tistory.mjs --dry-run --post <id> 특정 글 미리 점검",
-  "  node publish_tistory.mjs --selftest           큐/HTML/금지어 검사",
+  "  node publish_tistory.mjs --update-log=<번호>   기존 글 편집 화면에 빠진 이미지를 업로드·삽입한 뒤 저장하고 라이브 이미지 개수 검증",
+  "  node publish_tistory.mjs --update-log=<번호> --dry-run  기존 글 편집 화면 점검만 (업로드/저장 안 함)",
+  "  node publish_tistory.mjs --allow-no-images     이미지 0개 글도 예외 허용 (기본은 exit 4로 중단)",
+  "  node publish_tistory.mjs --selftest           큐/HTML/금지어/이미지 파일 검사",
   "  node publish_tistory.mjs --plan               선택 결과만 출력(브라우저 실행 안 함)",
 ].join("\n");
 
@@ -527,6 +597,71 @@ function postDir(entry) {
   return abs;
 }
 
+// ------------------------------------------------------------------ 이미지 스펙 (필수)
+
+const ALLOW_NO_IMAGES_ENV = process.env.TISTORY_ALLOW_NO_IMAGES === "1";
+let ALLOW_NO_IMAGES = ALLOW_NO_IMAGES_ENV;
+
+function parseImagePosition(pos) {
+  const p = String(pos || "").trim();
+  if (p === "start" || p === "end") return { kind: p };
+  let m = p.match(/^(before|after)-(h2|h3):(.+)$/);
+  if (m && m[3].trim()) return { kind: m[1] + "-" + m[2], text: m[3].trim() };
+  m = p.match(/^(before|after)-p:(.+)$/);
+  if (m && m[2].trim()) return { kind: m[1] + "-p", text: m[2].trim() };
+  m = p.match(/^after-table:(\d+)$/);
+  if (m && Number(m[1]) >= 1) return { kind: "after-table", n: Number(m[1]) };
+  return null;
+}
+
+function validateImageFile(dir, spec) {
+  const abs = path.resolve(dir, spec.file);
+  const dirAbs = path.resolve(dir);
+  if (abs !== dirAbs && !abs.startsWith(dirAbs + path.sep)) {
+    throw new StageError("images", "images.file 이 포스트 폴더 밖을 가리킵니다: " + spec.file, EXIT.ERROR);
+  }
+  let st = null;
+  try {
+    st = fs.statSync(abs);
+  } catch (e) {}
+  if (!st || !st.isFile()) throw new StageError("images", "이미지 파일이 없습니다: " + spec.file + " (" + abs + ")", EXIT.ERROR);
+  if (st.size < 1000) throw new StageError("images", "이미지 파일이 너무 작습니다(" + st.size + " bytes): " + spec.file, EXIT.ERROR);
+  let head = null;
+  try {
+    const fd = fs.openSync(abs, "r");
+    head = Buffer.alloc(12);
+    fs.readSync(fd, head, 0, 12, 0);
+    fs.closeSync(fd);
+  } catch (e) {}
+  if (!head) throw new StageError("images", "이미지 파일을 읽지 못했습니다: " + spec.file, EXIT.ERROR);
+  const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+  const isJpg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  const isWebp = head.slice(0, 4).toString("ascii") === "RIFF" && head.slice(8, 12).toString("ascii") === "WEBP";
+  const isGif = head.slice(0, 3).toString("ascii") === "GIF";
+  if (!isPng && !isJpg && !isWebp && !isGif) throw new StageError("images", "이미지 파일 형식이 PNG/JPG/WEBP/GIF 가 아닙니다: " + spec.file, EXIT.ERROR);
+  return { abs, size: st.size, format: isPng ? "png" : isJpg ? "jpg" : isWebp ? "webp" : "gif" };
+}
+
+function normalizeImageSpecs(doc, entry) {
+  let raw = [];
+  if (doc && Array.isArray(doc.images)) raw = doc.images;
+  else if (entry && Array.isArray(entry.images) && entry.images.length && typeof entry.images[0] === "object") raw = entry.images;
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const it = raw[i];
+    if (!it || typeof it !== "object") throw new StageError("images", "images[" + i + "] 형식 오류(객체여야 함)", EXIT.ERROR);
+    const file = String(it.file || "").trim();
+    if (!file || /[\\/]|\.\./.test(file)) throw new StageError("images", "images[" + i + "].file 이 잘못되었습니다: " + JSON.stringify(it.file), EXIT.ERROR);
+    const alt = String(it.alt || "").trim();
+    if (alt.length < 8) throw new StageError("images", "images[" + i + "].alt(대체 텍스트)가 비었거나 너무 짧습니다: " + JSON.stringify(alt), EXIT.ERROR);
+    const position = String(it.position || "").trim();
+    const parsed = parseImagePosition(position);
+    if (!parsed) throw new StageError("images", "images[" + i + "].position 형식 오류: " + JSON.stringify(position) + " (예: start / end / after-table:1 / before-h2:소제목 / after-p:문장)", EXIT.ERROR);
+    out.push({ index: i, file, alt, position, parsed, role: String(it.role || ""), width: Number(it.width) || null, height: Number(it.height) || null });
+  }
+  return out;
+}
+
 async function loadPost(entry, queue) {
   const dir = postDir(entry);
   const docPath = path.join(dir, entry.postFile || "post.json");
@@ -562,6 +697,20 @@ async function loadPost(entry, queue) {
   }
   if (exp.tables != null && stats.tables !== Number(exp.tables)) throw new StageError("compliance", "expected.tables 불일치: expected=" + exp.tables + " actual=" + stats.tables + " (" + entry.id + ")", EXIT.ERROR);
 
+  // 이미지 필수 가드: images 배열이 비어 있으면 발행하지 않는다 (--allow-no-images 로만 예외)
+  const images = normalizeImageSpecs(doc, entry);
+  if (!images.length && !ALLOW_NO_IMAGES) {
+    throw new StageError(
+      "images",
+      "IMAGES_REQUIRED: images 가 비어 있는 글은 발행하지 않습니다 (" + entry.id + ") — post.json 에 images[{file, alt, position}] 를 추가하거나, 정말 예외라면 --allow-no-images 를 명시하세요.",
+      EXIT.IMAGES
+    );
+  }
+  for (const im of images) validateImageFile(dir, im);
+  if (exp.images != null && images.length !== Number(exp.images)) {
+    throw new StageError("images", "expected.images 불일치: expected=" + exp.images + " actual=" + images.length + " (" + entry.id + ")", EXIT.ERROR);
+  }
+
   return {
     entry: entry,
     dir: dir,
@@ -573,6 +722,7 @@ async function loadPost(entry, queue) {
     title: title,
     category: category,
     tags: tags.slice(0, maxTagsFor(queue)),
+    images: images,
   };
 }
 
@@ -601,6 +751,7 @@ async function selftest() {
   const ids = new Set();
   let htmlTotal = 0;
   let tableTotal = 0;
+  let imageTotal = 0;
   let prevMs = null;
   let prevId = null;
   for (const p of posts) {
@@ -643,6 +794,12 @@ async function selftest() {
       if (st.forbidden.length) problems.push(tag + ": forbidden word " + st.forbidden.join(","));
       if (st.charsNoSpace < minCharsFor(queue)) problems.push(tag + ": text too short (" + st.charsNoSpace + ")");
       if (!/<table[\s>][\s\S]*<thead[\s>][\s\S]*<td><strong>/i.test(post.html)) problems.push(tag + ": table is not <table><thead><td><strong> html");
+      if ((!Array.isArray(post.images) || post.images.length < 1) && !ALLOW_NO_IMAGES) problems.push(tag + ": no images (이미지 자동 삽입 필수 — images[] 필요)");
+      imageTotal += Array.isArray(post.images) ? post.images.length : 0;
+      for (const im of post.images || []) {
+        if (!im.alt || im.alt.length < 8) problems.push(tag + ": image alt too short (" + im.file + ")");
+        if (im.role === "cover" && im.index !== 0) problems.push(tag + ": cover role must be images[0] (" + im.file + ")");
+      }
     } catch (e) {
       problems.push(tag + ": " + shortErr(e));
     }
@@ -654,7 +811,7 @@ async function selftest() {
   const sel = selectNext(queue, state, Date.now(), {});
   const nextInfo = sel.post ? sel.post.id + " publishAfter=" + sel.post.publishAfter + (sel.eligible ? " (eligible now)" : "") : "(none)";
   console.log(
-    "SELFTEST OK: posts=" + posts.length + " charsNoSpace=" + htmlTotal + " tables=" + tableTotal +
+    "SELFTEST OK: posts=" + posts.length + " charsNoSpace=" + htmlTotal + " tables=" + tableTotal + " images=" + imageTotal +
       " gap=" + defGh + "h/hard=" + hardGh + "h" +
       " dailyLimit=" + dailyLimitFor(queue) +
       " maxTags=" + maxTagsFor(queue) +
@@ -1412,6 +1569,7 @@ async function readTinyState(page) {
         tables: b.querySelectorAll("table").length,
         h2: b.querySelectorAll("h2").length,
         h3: b.querySelectorAll("h3").length,
+        imgs: b.querySelectorAll("img").length,
         sample: txt.slice(0, 80),
       };
     });
@@ -2040,6 +2198,7 @@ async function probeEditorDom(page) {
           modeHtmlPresent: !!document.querySelector("#editor-mode-html-tistory, #editor-mode-html"),
           modeBasicPresent: !!document.querySelector("#editor-mode-kakao-tistory, #editor-mode-kakao"),
           toolbarButtons: Array.from(new Set(buttons)).slice(0, 80),
+          fileInputCount: document.querySelectorAll('input[type="file"]').length,
           bodyTextSample: document.body ? (document.body.innerText || "").replace(/\s+/g, " ").slice(0, 200) : "",
         };
       },
@@ -2059,8 +2218,12 @@ async function doDryRun(ctx, page, post, sel, args) {
       await fillTitle(page, post.title);
       const res = await fillBodyAndVerify(page, post);
       bodySt = res.state;
-      rehearse = " | rehearse=TITLE+BODY OK via=" + res.path + " charsNoSpace=" + res.state.charsNoSpace + " tables=" + res.state.tables;
-      event("DRY-RUN", "REHEARSE OK via=" + res.path + " state=" + JSON.stringify(res.state));
+      const imgRes = await uploadPostImages(page, post);
+      const st2 = await readTinyState(page);
+      if (st2) bodySt = st2;
+      const imgNote = " images=" + imgRes.total + "/" + (post.images.length) + " rep=" + (imgRes.rep ? "set" : "none") + " inserted=" + imgRes.inserted.length;
+      rehearse = " | rehearse=TITLE+BODY+IMAGES OK via=" + res.path + " charsNoSpace=" + res.state.charsNoSpace + " tables=" + res.state.tables + imgNote;
+      event("DRY-RUN", "REHEARSE OK via=" + res.path + " state=" + JSON.stringify(res.state) + imgNote);
     } catch (e) {
       rehearse = " | rehearse=FAIL(" + shortErr(e) + ")";
       event("DRY-RUN", "REHEARSE FAIL: " + shortErr(e));
@@ -2111,6 +2274,12 @@ async function doDryRun(ctx, page, post, sel, args) {
     post.charsNoSpace +
     " tables=" +
     post.stats.tables +
+    " images=" +
+    (post.images ? post.images.length : 0) +
+    " imgBtn=" +
+    (probe && probe.toolbarButtons && probe.toolbarButtons.some((b) => /사진|이미지/.test(String(b))) ? "OK" : "?") +
+    " fileInputs=" +
+    (probe && probe.fileInputCount != null ? probe.fileInputCount : "?") +
     " | sandbox=" +
     (CHROMIUM_SANDBOX ? "on" : "off") +
     " | published=NO" +
@@ -2122,11 +2291,338 @@ async function doDryRun(ctx, page, post, sel, args) {
   return EXIT.OK;
 }
 
+// ------------------------------------------------------------------ 이미지 업로드 / 배치 (필수)
+
+const IMAGE_CDN_RE = /(kakaocdn\.net|daumcdn\.net|tistorycdn\.com)/i;
+
+function isUploadedImageSrc(src) {
+  const s = String(src || "");
+  if (!s || !IMAGE_CDN_RE.test(s)) return false;
+  if (/tistory_admin/i.test(s)) return false; // 에디터 UI 아이콘
+  if (/daumcdn\.net\/thumb/i.test(s)) return false; // 목록 썸네일
+  return true;
+}
+
+async function readTinyImages(page) {
+  const fr = await getTinyFrame(page);
+  if (!fr) return [];
+  try {
+    return await fr.evaluate(() => {
+      const b = document.querySelector("body#tinymce") || document.body;
+      if (!b) return [];
+      return Array.from(b.querySelectorAll("img")).map((im) => ({
+        src: im.getAttribute("src") || "",
+        alt: im.getAttribute("alt") || "",
+        rep: im.getAttribute("data-representative") === "1" || /representative|is-rep/i.test(String(im.className || "")),
+      }));
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
+async function tinyImageStats(page) {
+  const all = await readTinyImages(page);
+  const cdnImages = all.filter((x) => isUploadedImageSrc(x.src));
+  return { all: all.length, cdn: cdnImages.length, images: all, cdnImages: cdnImages };
+}
+
+async function findFileInput(page) {
+  for (const sel of S.fileInputs) {
+    try {
+      const loc = page.locator(sel).first();
+      if ((await loc.count()) > 0) return { loc: loc, selector: sel };
+    } catch (e) {}
+  }
+  return null;
+}
+
+// TinyMCE 본문에서 위치(position)에 해당하는 앵커를 찾아 커서를 접어 둔다.
+//   start · end · before-h2:텍스트 · after-h2:텍스트 · before-h3:텍스트 · after-table:N · before-p:텍스트 · after-p:텍스트
+async function setTinyCaretAtAnchor(page, position) {
+  const fr = await getTinyFrame(page);
+  if (!fr) return { ok: false, reason: "no-tiny-frame" };
+  try {
+    return await fr.evaluate((pos) => {
+      const b = document.querySelector("body#tinymce") || document.body;
+      if (!b) return { ok: false, reason: "no-body" };
+      const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+      let anchor = null;
+      let after = false;
+      let reason = "";
+      if (pos === "start") anchor = b.firstChild;
+      else if (pos === "end") {
+        anchor = b.lastChild;
+        after = true;
+      } else if (/^(before|after)-(h2|h3):/.test(pos)) {
+        const m = pos.match(/^(before|after)-(h2|h3):(.*)$/);
+        const want = norm(m[3]);
+        anchor = Array.from(b.querySelectorAll(m[2].toUpperCase())).find((h) => norm(h.textContent).indexOf(want) >= 0) || null;
+        after = m[1] === "after";
+        if (!anchor) reason = "heading-not-found:" + want.slice(0, 30);
+      } else if (/^after-table:\d+$/.test(pos)) {
+        const n = Number(pos.split(":")[1]);
+        anchor = b.querySelectorAll("table")[n - 1] || null;
+        after = true;
+        if (!anchor) reason = "table-not-found:" + n;
+      } else if (/^(before|after)-p:/.test(pos)) {
+        const m = pos.match(/^(before|after)-p:(.*)$/);
+        const want = norm(m[2]);
+        anchor = Array.from(b.querySelectorAll("p")).find((x) => norm(x.textContent).indexOf(want) >= 0) || null;
+        after = m[1] === "after";
+        if (!anchor) reason = "paragraph-not-found:" + want.slice(0, 30);
+      } else {
+        reason = "unknown-position";
+      }
+      if (!anchor) return { ok: false, reason: reason || "anchor-not-found" };
+      try {
+        b.focus();
+      } catch (e) {}
+      const doc = b.ownerDocument;
+      const rng = doc.createRange();
+      if (after) rng.setStartAfter(anchor);
+      else rng.setStartBefore(anchor);
+      rng.collapse(true);
+      const sel = doc.defaultView.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(rng);
+      return { ok: true, tag: String(anchor.tagName || "") };
+    }, position);
+  } catch (e) {
+    return { ok: false, reason: shortErr(e) };
+  }
+}
+
+// 이미지 업로드 트리거: ① 툴바 '사진' 버튼 → file chooser / ② 메뉴 항목 → file chooser / ③ 숨은 input[type=file] 직접 지정
+async function triggerImageUpload(page, absFile) {
+  const btn = await firstVisible(page, S.imageButtons, T(3000));
+  if (btn) {
+    const fcP = page.waitForEvent("filechooser", { timeout: T(6000) }).catch(() => null);
+    await clickLoc(btn.loc, T(4000));
+    const fc = await fcP;
+    if (fc) {
+      await fc.setFiles(absFile);
+      return { ok: true, via: "toolbar-filechooser", button: btn.selector };
+    }
+    const item = await firstVisible(page, S.imageMenuItems, T(1200));
+    if (item) {
+      const fc2P = page.waitForEvent("filechooser", { timeout: T(6000) }).catch(() => null);
+      await clickLoc(item.loc, T(4000));
+      const fc2 = await fc2P;
+      if (fc2) {
+        await fc2.setFiles(absFile);
+        return { ok: true, via: "menu-filechooser", item: item.selector };
+      }
+    }
+    const inpHit = await findFileInput(page);
+    if (inpHit) {
+      try {
+        await inpHit.loc.setInputFiles(absFile, { timeout: T(8000) });
+        return { ok: true, via: "toolbar-input", input: inpHit.selector };
+      } catch (e) {}
+    }
+  }
+  const direct = await findFileInput(page);
+  if (direct) {
+    try {
+      await direct.loc.setInputFiles(absFile, { timeout: T(8000) });
+      return { ok: true, via: "direct-input", input: direct.selector };
+    } catch (e) {}
+  }
+  return { ok: false, via: "none" };
+}
+
+async function waitForNewTinyImage(page, beforeSrcs, timeoutMs) {
+  const deadline = Date.now() + (timeoutMs || T(30000));
+  const seen = new Set(beforeSrcs || []);
+  for (;;) {
+    const st = await tinyImageStats(page);
+    const fresh = st.cdnImages.find((x) => x.src && !seen.has(x.src));
+    if (fresh) return fresh;
+    if (Date.now() >= deadline) return null;
+    await sleep(350);
+  }
+}
+
+// 업로드된 이미지를 앵커 위치로 옮기고 alt 를 설정한다 (Tistory 가 넣은 래퍼 figure/p 는 그대로 유지).
+async function placeUploadedImageAtAnchor(page, src, position, alt) {
+  const fr = await getTinyFrame(page);
+  if (!fr) return { ok: false, reason: "no-tiny-frame" };
+  try {
+    return await fr.evaluate(
+      ({ src, pos, alt }) => {
+        const b = document.querySelector("body#tinymce") || document.body;
+        if (!b) return { ok: false, reason: "no-body" };
+        const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+        const img = Array.from(b.querySelectorAll("img")).find((i) => (i.getAttribute("src") || "") === src);
+        if (!img) return { ok: false, reason: "img-not-found" };
+        img.setAttribute("alt", alt);
+        img.removeAttribute("data-tistory-rep-target");
+        // 이 이미지만 담고 있는 블록(래퍼) 찾기: figure / p / div (img 1개 + 텍스트 없음)
+        let block = img;
+        let cur = img.parentElement;
+        while (cur && cur !== b) {
+          const imgs = cur.querySelectorAll("img").length;
+          const txt = norm(cur.textContent || "");
+          if (imgs === 1 && txt === "") block = cur;
+          else break;
+          cur = cur.parentElement;
+        }
+        let anchor = null;
+        let after = false;
+        let reason = "";
+        if (pos === "start") anchor = b.firstChild;
+        else if (pos === "end") {
+          anchor = b.lastChild;
+          after = true;
+        } else if (/^(before|after)-(h2|h3):/.test(pos)) {
+          const m = pos.match(/^(before|after)-(h2|h3):(.*)$/);
+          const want = norm(m[3]);
+          anchor = Array.from(b.querySelectorAll(m[2].toUpperCase())).find((h) => norm(h.textContent).indexOf(want) >= 0) || null;
+          after = m[1] === "after";
+          if (!anchor) reason = "heading-not-found";
+        } else if (/^after-table:\d+$/.test(pos)) {
+          const n = Number(pos.split(":")[1]);
+          anchor = b.querySelectorAll("table")[n - 1] || null;
+          after = true;
+          if (!anchor) reason = "table-not-found";
+        } else if (/^(before|after)-p:/.test(pos)) {
+          const m = pos.match(/^(before|after)-p:(.*)$/);
+          const want = norm(m[2]);
+          anchor = Array.from(b.querySelectorAll("p")).find((x) => norm(x.textContent).indexOf(want) >= 0) || null;
+          after = m[1] === "after";
+          if (!anchor) reason = "paragraph-not-found";
+        } else {
+          reason = "unknown-position";
+        }
+        if (!anchor) return { ok: false, reason: reason || "anchor-not-found" };
+        if (anchor === block) return { ok: true, moved: false, tag: String(block.tagName || "") };
+        if (block.parentNode) block.parentNode.removeChild(block);
+        if (after) anchor.parentNode.insertBefore(block, anchor.nextSibling);
+        else anchor.parentNode.insertBefore(block, anchor);
+        try {
+          b.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+        } catch (e) {}
+        return { ok: true, moved: true, tag: String(block.tagName || "") };
+      },
+      { src, pos: position, alt }
+    );
+  } catch (e) {
+    return { ok: false, reason: shortErr(e) };
+  }
+}
+
+// 첫 이미지를 대표이미지로 지정한다 (에디터에 '대표' 버튼이 있을 때만 — 없으면 경고 로그 후 계속).
+async function markRepresentative(page, src) {
+  const fr = await getTinyFrame(page);
+  if (!fr) return { ok: false, reason: "no-tiny-frame" };
+  try {
+    const clicked = await fr.evaluate((s) => {
+      const b = document.querySelector("body#tinymce") || document.body;
+      const img = b ? Array.from(b.querySelectorAll("img")).find((i) => (i.getAttribute("src") || "") === s) : null;
+      if (!img) return false;
+      img.setAttribute("data-tistory-rep-target", "1");
+      try {
+        img.scrollIntoView({ block: "center" });
+      } catch (e) {}
+      try {
+        img.click();
+      } catch (e) {}
+      return true;
+    }, src);
+    if (!clicked) return { ok: false, reason: "img-not-clicked" };
+    await sleep(400);
+    const btn = await firstVisible(page, S.repButtons, T(2000));
+    if (!btn) return { ok: false, reason: "rep-button-not-found" };
+    await clickLoc(btn.loc, T(4000));
+    await sleep(400);
+    const rep = await fr.evaluate(() => {
+      const b = document.querySelector("body#tinymce") || document.body;
+      if (!b) return "";
+      Array.from(b.querySelectorAll("img[data-tistory-rep-target]")).forEach((x) => x.removeAttribute("data-tistory-rep-target"));
+      const el = b.querySelector('img[data-representative="1"]');
+      return el ? el.getAttribute("src") || "" : "";
+    });
+    return { ok: !!rep, reason: rep ? "" : "not-verified", src: rep };
+  } catch (e) {
+    return { ok: false, reason: shortErr(e) };
+  }
+}
+
+// post.images[] 를 TinyMCE 본문에 업로드·배치한다. (앞에서부터 순서대로, alt 가 이미 있는 이미지는 건너뜀)
+async function uploadPostImages(page, post) {
+  const specs = Array.isArray(post.images) ? post.images : [];
+  if (!specs.length) {
+    if (ALLOW_NO_IMAGES) {
+      event("IMAGES", "SKIP: 이미지 0개 (--allow-no-images) post=" + post.entry.id);
+      return { ok: true, inserted: [], total: 0, skipped: true, rep: false };
+    }
+    throw new StageError("images", "IMAGES_REQUIRED: images 가 비어 있는 글은 발행하지 않습니다: " + post.entry.id, EXIT.IMAGES);
+  }
+  try {
+    await switchMode(page, "basic");
+  } catch (e) {}
+  await sleep(300);
+  const before = await tinyImageStats(page);
+  const existingAlts = new Set(before.cdnImages.map((x) => String(x.alt || "").trim()).filter(Boolean));
+  const inserted = [];
+  let repDone = before.cdnImages.some((x) => x.rep);
+
+  for (const spec of specs) {
+    if (existingAlts.has(spec.alt.trim())) {
+      event("IMAGES", "SKIP existing alt: " + spec.file);
+      continue;
+    }
+    const abs = path.join(post.dir, spec.file);
+    const caret = await setTinyCaretAtAnchor(page, spec.position);
+    if (!caret.ok) event("WARN", "이미지 앵커를 찾지 못했습니다(" + spec.position + "): " + caret.reason + " — 업로드 위치에 배치");
+    await sleep(200);
+    const listBefore = (await tinyImageStats(page)).cdnImages.map((x) => x.src);
+    const up = await triggerImageUpload(page, abs);
+    if (!up.ok) {
+      throw new StageError("images", "이미지 업로드 실패(" + spec.file + "): 툴바 사진 버튼/파일 입력(input[type=file])을 찾지 못했습니다.", EXIT.ERROR);
+    }
+    const fresh = await waitForNewTinyImage(page, listBefore, T(45000));
+    if (!fresh) {
+      throw new StageError("images", "이미지 업로드 후 새 CDN 이미지(kakaocdn/daumcdn/tistorycdn)가 나타나지 않았습니다: " + spec.file + " (via=" + up.via + ")", EXIT.ERROR);
+    }
+    const placed = await placeUploadedImageAtAnchor(page, fresh.src, spec.position, spec.alt);
+    if (!placed.ok) event("WARN", "이미지 배치 경고(" + spec.file + "): " + placed.reason + " — 업로드된 위치 유지");
+    if (!repDone) {
+      const rep = await markRepresentative(page, fresh.src);
+      if (rep.ok) {
+        repDone = true;
+        event("IMAGES", "REP OK: " + spec.file);
+      } else {
+        event("IMAGES", "REP_SKIP: 대표이미지 버튼 없음/검증 실패 (" + rep.reason + ") — 첫 이미지로 계속");
+      }
+    }
+    inserted.push({ file: spec.file, alt: spec.alt, position: spec.position, src: fresh.src, via: up.via, placed: !!placed.ok });
+    event("IMAGES", "UPLOADED " + spec.file + " via=" + up.via + " placed=" + placed.ok + " tag=" + placed.tag + " src=" + String(fresh.src).slice(0, 90));
+    await sleep(400);
+  }
+
+  const after = await tinyImageStats(page);
+  const missingAlt = inserted.filter((x) => !after.cdnImages.some((y) => String(y.alt || "").trim() === x.alt.trim()));
+  if (after.cdn < specs.length || missingAlt.length) {
+    throw new StageError(
+      "images",
+      "이미지 검증 실패: TinyMCE 업로드 이미지 " + after.cdn + "개 / 기대 " + specs.length + "개" +
+        (missingAlt.length ? " (alt 미확인: " + missingAlt.map((x) => x.file).join(",") + ")" : ""),
+      EXIT.ERROR
+    );
+  }
+  const repNow = after.cdnImages.some((x) => x.rep);
+  event("IMAGES", "OK count=" + after.cdn + "/" + specs.length + " rep=" + (repNow ? "set" : "none"));
+  return { ok: true, inserted: inserted, total: after.cdn, rep: repNow };
+}
+
 // ------------------------------------------------------------------ 실제 발행
 
-async function doLive(ctx, page, post, queue, state) {
+async function doLive(ctx, page, post, queue, state, nowMs) {
   await fillTitle(page, post.title);
   const bodyRes = await fillBodyAndVerify(page, post);
+  const imgRes = await uploadPostImages(page, post);
 
   const catFallbacks = queue && queue.defaults && Array.isArray(queue.defaults.categoryFallbacks) ? queue.defaults.categoryFallbacks : null;
   const catResult = await selectCategory(page, post.category, catFallbacks);
@@ -2157,7 +2653,12 @@ async function doLive(ctx, page, post, queue, state) {
   if (st.tables != null && st.tables < wantTables) {
     throw new StageError("verify", "발행 전 검증 실패: 표 " + st.tables + "개 < 기대 " + wantTables + "개", EXIT.ERROR);
   }
-  event("VERIFY", "pre-publish title=OK body=" + JSON.stringify(st) + " via=" + bodyRes.path + " category=" + catResult + " tags=" + JSON.stringify(tagRes));
+  const imgNow = await tinyImageStats(page);
+  const wantImgs = post.images.length;
+  if (wantImgs > 0 && imgNow.cdn < wantImgs) {
+    throw new StageError("verify", "발행 전 검증 실패: 업로드 이미지 " + imgNow.cdn + "개 < 기대 " + wantImgs + "개", EXIT.ERROR);
+  }
+  event("VERIFY", "pre-publish title=OK body=" + JSON.stringify(st) + " via=" + bodyRes.path + " images=" + imgNow.cdn + "/" + wantImgs + " category=" + catResult + " tags=" + JSON.stringify(tagRes));
 
   const pendingFile = path.join(HOME_DIR, "logs", "pending-publish.json");
   await writeJsonAtomic(pendingFile, { id: post.entry.id, title: post.title, startedAt: isoKst(Date.now()) });
@@ -2175,7 +2676,8 @@ async function doLive(ctx, page, post, queue, state) {
 
   const res = await clickPublishAndWait(page, post);
 
-  const nowIso = isoKst(Date.now());
+  // TISTORY_FAKE_NOW(테스트) 이 있으면 발행 시각도 그 시각 기준으로 기록해 모의 테스트를 시계 독립적으로 만든다.
+  const nowIso = isoKst(nowMs || Date.now());
   const url = res.url && /^https?:/i.test(res.url) ? res.url : "";
   state.published = (state.published || []).filter((p) => p.id !== post.entry.id);
   state.published.push({
@@ -2185,6 +2687,7 @@ async function doLive(ctx, page, post, queue, state) {
     logNo: res.logNo || extractLogNo(url) || null,
     publishedAt: nowIso,
     via: res.via || "ui",
+    images: imgNow.cdn,
   });
   state.lastPublishedAt = nowIso;
   state.blogHost = BLOG_HOST;
@@ -2300,6 +2803,7 @@ async function dumpDiag(ctx, err) {
         return {
           textSample: b ? (b.innerText || "").replace(/\s+/g, " ").slice(0, 400) : "",
           tables: b ? b.querySelectorAll("table").length : 0,
+          imgs: b ? b.querySelectorAll("img").length : 0,
           chars: b ? (b.innerText || "").replace(/\s+/g, "").length : 0,
         };
       });
@@ -2318,6 +2822,266 @@ async function dumpDiag(ctx, err) {
     await fsp.writeFile(file, JSON.stringify(out, null, 2), "utf8");
     event("DIAG", "saved " + file);
   } catch (e) {}
+}
+
+// ------------------------------------------------------------------ 기존 글 이미지 보완 (--update-log=<번호>)
+
+// 라이브 글 HTML 에서 본문 영역만 잘라 업로드 이미지(kakaocdn/dna, tistorycdn) URL 목록을 센다.
+//   - 목록 썸네일(img*.daumcdn.net/thumb), 에디터/관리 아이콘(tistory_admin)은 제외한다.
+function countLiveArticleImages(html) {
+  const s = String(html || "");
+  let seg = s;
+  const i = s.search(/tt_article_useless_p_margin/);
+  if (i >= 0) {
+    let rest = s.slice(i);
+    const ends = [rest.search(/class="container_postbtn"/), rest.search(/id="comment"/), rest.search(/<footer[\s>]/i), rest.search(/<\/article>/i)].filter((x) => x > 200);
+    if (ends.length) rest = rest.slice(0, Math.min.apply(null, ends));
+    seg = rest;
+  }
+  const out = [];
+  const re = /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi;
+  let m;
+  while ((m = re.exec(seg))) {
+    const src = decodeEntities(m[1]);
+    if (/kakaocdn\.net\/dna|tistorycdn\.com/i.test(src) && !/daumcdn\.net\/thumb|tistory_admin/i.test(src)) out.push(src);
+  }
+  return out;
+}
+
+async function fetchLiveHtml(url) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) tistory-publisher/1.0", "Cache-Control": "no-cache" },
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return { ok: false, status: res.status, html: "", error: "HTTP " + res.status };
+    return { ok: true, status: res.status, html: await res.text() };
+  } catch (e) {
+    return { ok: false, status: 0, html: "", error: shortErr(e) };
+  }
+}
+
+async function verifyLiveImages(url, expected, timeoutMs) {
+  const deadline = Date.now() + (timeoutMs == null ? T(45000) : timeoutMs);
+  let found = 0;
+  let imgs = [];
+  let lastErr = "";
+  for (;;) {
+    const r = await fetchLiveHtml(url + (url.indexOf("?") >= 0 ? "&" : "?") + "_ts=" + Date.now());
+    if (r.ok) {
+      imgs = countLiveArticleImages(r.html);
+      found = imgs.length;
+      if (found >= expected) return { ok: true, found: found, images: imgs };
+    } else {
+      lastErr = r.error || "fetch failed";
+    }
+    if (Date.now() >= deadline) return { ok: false, found: found, images: imgs, error: lastErr };
+    await sleep(2500);
+  }
+}
+
+async function gotoEditPage(page, logNo) {
+  await page.goto(editUrlFor(logNo), { waitUntil: "domcontentloaded", timeout: T(60000) });
+  await sleep(800);
+  if (isLoginUrl(page.url())) return { ok: false, login: true, url: page.url() };
+  let hasTitle = await firstVisible(page, S.title, T(4000));
+  if (!hasTitle) {
+    const fb = editUrlFallbackFor(logNo);
+    if (fb && fb !== editUrlFor(logNo)) {
+      event("UPDATE-LOG", "편집 주소에서 제목칸을 찾지 못해 fallback 시도: " + fb);
+      try {
+        await page.goto(fb, { waitUntil: "domcontentloaded", timeout: T(60000) });
+        await sleep(800);
+      } catch (e) {}
+      if (isLoginUrl(page.url())) return { ok: false, login: true, url: page.url() };
+    }
+  }
+  return { ok: true, login: false, url: page.url() };
+}
+
+function matchPostByTitle(queue, title) {
+  const want = normalizeTitle(title);
+  if (!want) return null;
+  for (const p of queue.posts || []) {
+    const t = normalizeTitle(p.title || "");
+    if (!t) continue;
+    const minLen = Math.min(t.length, want.length, 12);
+    if (t === want || (t.length >= minLen && want.indexOf(t) >= 0) || (want.length >= minLen && t.indexOf(want) >= 0)) return p;
+  }
+  return null;
+}
+
+async function doUpdateLog(ctx, args, queue, state, nowMs) {
+  const logNo = String(args.updateLog || "").replace(/[^0-9]/g, "");
+  if (!logNo) throw new StageError("update-log", "--update-log 에 글 번호가 필요합니다 (예: --update-log=102)", EXIT.ERROR);
+  const liveUrl = livePostUrlFor(logNo);
+  const { context, channel } = await launchBrowser();
+  ctx.context = context;
+  try {
+    const page = context.pages()[0] || (await context.newPage());
+    ctx.page = page;
+    attachDialogHandler(page);
+    event("BROWSER", "launched channel=" + channel + " profile=" + PROFILE_DIR + " sandbox=" + (CHROMIUM_SANDBOX ? "on" : "off"));
+    const loginInfo = await ensureLoggedIn(context, page);
+    event("LOGIN", "OK blogHost=" + BLOG_HOST + " via=" + loginInfo.via);
+
+    let g = await gotoEditPage(page, logNo);
+    if (g.login) {
+      await waitForInteractiveLogin(context, page, "편집 화면이 로그인 페이지로 이동");
+      g = await gotoEditPage(page, logNo);
+      if (g.login) throw new StageError("login", "LOGIN_REQUIRED: 편집 화면이 로그인 페이지로 이동했습니다. --login 을 다시 실행해 주세요.", EXIT.LOGIN_REQUIRED);
+    }
+    const cap = await detectCaptcha(page);
+    if (cap) throw new StageError("captcha", "CAPTCHA_DETECTED: " + cap + " — 수정을 중단했습니다.", EXIT.CAPTCHA);
+    const ed = await waitForEditor(page, ctx);
+    event("EDITOR", "ready(update-log) surface=" + ed.surface + " titleSel=" + ed.titleSelector + " url=" + page.url());
+
+    // 편집 화면의 제목을 읽어 어떤 원고인지 확인한다 (다른 글을 잘못 수정하지 않기 위한 가드).
+    let titleNow = "";
+    try {
+      const tHit = await firstVisible(page, S.title, T(3000));
+      titleNow = tHit ? String(await tHit.loc.inputValue()) : "";
+    } catch (e) {}
+    let entry = null;
+    if (args.post) entry = (queue.posts || []).find((p) => p.id === args.post) || null;
+    if (!entry) entry = matchPostByTitle(queue, titleNow);
+    if (!entry) {
+      const st0 = (state.published || []).find((x) => String(x.logNo || "") === logNo);
+      if (st0) entry = (queue.posts || []).find((p) => p.id === st0.id) || null;
+    }
+    if (!entry) {
+      throw new StageError("update-log", "UPDATE-LOG 중단: 편집 화면 제목(" + titleNow.slice(0, 70) + ")이 큐의 어떤 원고와도 일치하지 않습니다.", EXIT.ERROR);
+    }
+    if (normalizeTitle(titleNow) !== normalizeTitle(entry.title)) {
+      throw new StageError(
+        "update-log",
+        "UPDATE-LOG 중단: 편집 화면 제목이 원고와 다릅니다.\n  편집 화면: " + titleNow.slice(0, 90) + "\n  원고 제목: " + String(entry.title).slice(0, 90),
+        EXIT.ERROR
+      );
+    }
+    const post = await loadPost(entry, queue);
+    const specs = post.images || [];
+    // 편집 화면이 HTML 모드로 열렸다면 기본모드(TinyMCE)로 전환한 뒤 기존 이미지를 센다.
+    try {
+      await switchMode(page, "basic");
+    } catch (e) {}
+    await sleep(400);
+    const before = await tinyImageStats(page);
+    const existingCdn = before.cdn;
+    event("UPDATE-LOG", "log=" + logNo + " post=" + entry.id + " title=OK existingImages=" + existingCdn + " expectedImages=" + specs.length + " rep=" + (before.cdnImages.some((x) => x.rep) ? "set" : "none"));
+
+    // 멱등성: 이미 기대 개수 이상의 본문 이미지가 있으면 아무것도 하지 않는다.
+    if (specs.length > 0 && existingCdn >= specs.length) {
+      const msg = "SKIP: UPDATE-LOG ALREADY_HAS_IMAGES — /" + logNo + " 본문에 이미 " + existingCdn + "개 이미지가 있습니다 (기대 " + specs.length + "개)";
+      event("UPDATE-LOG", msg);
+      console.log(msg);
+      await writeLastRun({ mode: "update-log", outcome: "skip", postId: entry.id, url: liveUrl, message: msg });
+      return EXIT.OK;
+    }
+
+    if (args.dryRun) {
+      const probe = await probeEditorDom(page);
+      const dumpDir = path.join(HOME_DIR, "logs", "dom-" + fileStamp());
+      try {
+        await fsp.mkdir(dumpDir, { recursive: true });
+        await fsp.writeFile(
+          path.join(dumpDir, "probe.json"),
+          JSON.stringify({ time: isoKst(Date.now()), mode: "update-log", logNo: logNo, postId: entry.id, existingImages: existingCdn, expectedImages: specs.length, imageSpecs: specs.map((x) => ({ file: x.file, alt: x.alt, position: x.position })), probe: probe }, null, 2),
+          "utf8"
+        );
+        await page.screenshot({ path: path.join(dumpDir, "screen.png"), timeout: T(8000) }).catch(() => {});
+      } catch (e) {}
+      const summary =
+        "UPDATE-LOG DRY-RUN OK log=" + logNo + " post=" + entry.id +
+        " | title=OK existingImages=" + existingCdn + " expectedImages=" + specs.length +
+        " wouldInsert=" + Math.max(0, specs.length - existingCdn) +
+        " | chars=" + post.charsNoSpace + " tables=" + post.stats.tables +
+        " | imgBtn=" + (probe && Array.isArray(probe.toolbarButtons) && probe.toolbarButtons.some((b) => /사진|이미지/.test(String(b))) ? "OK" : "none") +
+        " fileInputs=" + (probe && probe.fileInputCount != null ? probe.fileInputCount : "?") +
+        " | published=NO | dump=" + dumpDir;
+      event("UPDATE-LOG", summary);
+      await writeLastRun({ mode: "update-log", outcome: "dry-run", postId: entry.id, url: liveUrl, message: summary });
+      console.log(summary);
+      return EXIT.OK;
+    }
+
+    // 빠진 이미지를 업로드·배치한다 (기존 alt 와 같은 이미지는 건너뜀).
+    const upload = await uploadPostImages(page, post);
+    event("UPDATE-LOG", "images inserted=" + upload.inserted.length + " total=" + upload.total + "/" + specs.length + " rep=" + (upload.rep ? "set" : "none"));
+
+    // 저장: 완료 → 공개 → 수정/발행
+    await openPublishLayer(page);
+    const visRes = await setVisibilityPublic(page);
+    event("VISIBILITY", "public=" + visRes + " (update-log)");
+    if (visRes === "PUBLIC_NOT_SELECTED" || visRes === "PUBLIC_OPTION_NOT_FOUND") {
+      throw new StageError("publish", "공개 범위를 '공개'로 선택하지 못했습니다 (" + visRes + ") — 수정 저장을 중단합니다.", EXIT.ERROR);
+    }
+    let saveBtn = await firstVisible(page, S.publishBtn, T(4000));
+    if (!saveBtn) saveBtn = await firstVisible(page, S.updateSaveButtons, T(4000));
+    if (!saveBtn) throw new StageError("update-log", "저장(수정/발행) 버튼을 찾지 못했습니다.", EXIT.ERROR);
+    event("UPDATE-LOG", "clicking save button (" + saveBtn.selector + ")");
+    await clickLoc(saveBtn.loc, T(6000));
+
+    // 저장 완료 대기: 편집 URL 을 벗어나거나 완료 문구가 뜨면 저장된 것으로 본다. (아니면 라이브 검증이 잡아낸다)
+    const saveDeadline = Date.now() + T(60000);
+    let saved = false;
+    while (Date.now() < saveDeadline) {
+      await sleep(800);
+      let u = "";
+      try {
+        u = page.url();
+      } catch (e) {}
+      if (u && !new RegExp("/manage/newpost/" + logNo + "(?:[/?#]|$)").test(u)) {
+        saved = true;
+        event("UPDATE-LOG", "left edit page: " + u);
+        break;
+      }
+      const txt = await page.evaluate(() => (document.body ? document.body.innerText : "")).catch(() => "");
+      if (/수정이?\s*(완료|되었|됐)|글이\s*수정|저장이?\s*완료|발행이?\s*완료|등록이?\s*완료/.test(txt)) {
+        saved = true;
+        event("UPDATE-LOG", "completion text detected");
+        break;
+      }
+    }
+    if (!saved) event("WARN", "저장 완료 신호를 보지 못했습니다 — 라이브 페이지로 결과를 확인합니다.");
+
+    const live = await verifyLiveImages(liveUrl, specs.length, T(45000));
+    if (!live.ok) {
+      throw new StageError(
+        "verify",
+        "저장은 실행했지만 라이브 페이지(" + liveUrl + ")에서 본문 이미지가 " + live.found + "개만 확인됐습니다 (기대 " + specs.length + "개). 잠시 후 직접 확인해 주세요: " + liveUrl + (live.error ? " (" + live.error + ")" : ""),
+        EXIT.UNCONFIRMED
+      );
+    }
+    const stEntry = (state.published || []).find((x) => String(x.logNo || "") === logNo || x.id === entry.id);
+    if (stEntry) {
+      stEntry.imagesUpdatedAt = isoKst(nowMs || Date.now());
+      stEntry.imageCount = live.found;
+      await saveState(state);
+    }
+    const cookies = await saveSessionCookies(ctx.context);
+    const summary = "UPDATE-LOG UPDATED OK log=" + logNo + " post=" + entry.id + " inserted=" + upload.inserted.length + " liveImages=" + live.found + "/" + specs.length + " rep=" + (upload.rep ? "set" : "none") + " cookiesSaved=" + cookies.saved + " url=" + liveUrl;
+    event("UPDATE-LOG", summary);
+    console.log(summary);
+    await writeLastRun({ mode: "update-log", outcome: "updated", postId: entry.id, url: liveUrl, message: summary });
+    return EXIT.OK;
+  } catch (e) {
+    try {
+      if (!ctx.diagDone) {
+        await dumpDiag(ctx, e);
+        ctx.diagDone = true;
+      }
+    } catch (e2) {}
+    throw e;
+  } finally {
+    try {
+      await context.close();
+    } catch (e) {}
+    ctx.context = null;
+  }
 }
 
 // ------------------------------------------------------------------ 실행 흐름
@@ -2359,14 +3123,15 @@ async function gotoWritePage(page, ctx) {
 
 async function run(ctx) {
   const args = parseArgs(process.argv.slice(2));
-  const mode = args.login ? "login" : args.checkLogin ? "check-login" : args.dryRun ? "dry-run" : args.selftest ? "selftest" : args.plan ? "plan" : "live";
+  const mode = args.login ? "login" : args.checkLogin ? "check-login" : args.updateLog ? "update-log" : args.dryRun ? "dry-run" : args.selftest ? "selftest" : args.plan ? "plan" : "live";
   ctx.mode = mode;
+  if (args.allowNoImages) ALLOW_NO_IMAGES = true;
   ensureLogsDir();
   if (args.help) {
     console.log(USAGE);
     return EXIT.OK;
   }
-  event("RUN", "start mode=" + mode + " home=" + HOME_DIR + (args.rehearse ? " rehearse=1" : "") + (args.publishNow ? " publishNow=1" : "") + (args.post ? " post=" + args.post : ""));
+  event("RUN", "start mode=" + mode + " home=" + HOME_DIR + (args.rehearse ? " rehearse=1" : "") + (args.publishNow ? " publishNow=1" : "") + (args.updateLog ? " updateLog=" + args.updateLog : "") + (args.allowNoImages ? " allowNoImages=1" : "") + (args.post ? " post=" + args.post : ""));
   if (mode === "selftest") return await selftest();
   if (mode === "login") return await doLogin(ctx);
   if (mode === "check-login") return await doCheckLogin(ctx);
@@ -2379,6 +3144,7 @@ async function run(ctx) {
     const t = Date.parse(process.env.TISTORY_FAKE_NOW);
     if (Number.isFinite(t)) nowMs = t;
   }
+  if (mode === "update-log") return await doUpdateLog(ctx, args, queue, state, nowMs);
   if (mode === "live") await handlePending(queue, state);
   const sel = selectNext(queue, state, nowMs, { onlyId: args.post || null, ignoreSchedule: !!args.publishNow });
   if (mode === "plan") {
@@ -2443,7 +3209,7 @@ async function run(ctx) {
     event("EDITOR", "ready surface=" + ed.surface + " titleSel=" + ed.titleSelector + " url=" + page.url());
 
     if (mode === "dry-run") return await doDryRun(ctx, page, post, sel, args);
-    return await doLive(ctx, page, post, queue, state);
+    return await doLive(ctx, page, post, queue, state, nowMs);
   } catch (e) {
     try {
       if (!ctx.diagDone) {

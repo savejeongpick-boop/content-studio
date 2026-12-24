@@ -47,6 +47,30 @@ function readJson(p) {
   return JSON.parse(fs.readFileSync(p, "utf8").replace(/^\uFEFF/, ""));
 }
 
+// PNG IHDR / JPEG SOF 에서 가로·세로 크기만 읽는다 (외부 의존성 없음)
+function imageSize(buf) {
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20), fmt: "png" };
+  }
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) {
+        i += 1;
+        continue;
+      }
+      const m = buf[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7), fmt: "jpg" };
+      }
+      const len = buf.readUInt16BE(i + 2);
+      if (len < 2) break;
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ A. HTML 변환
 function testHtml() {
   section("A. HTML 변환 테스트");
@@ -105,6 +129,29 @@ function testHtml() {
   const b1 = readJson(POST_B1);
   assert(b1.html.includes("<ol>") && (b1.html.match(/<li>/g) || []).length >= 5, "B1: 번호 목록 <ol><li> 변환");
 
+  // A2. 이미지 자동 삽입 메타데이터 (필수)
+  const qAll = readJson(path.join(PACK_ROOT, "queue.json"));
+  for (const key of ["a1", "b1"]) {
+    const doc = readJson(key === "a1" ? POST_A1 : POST_B1);
+    const dir = path.dirname(key === "a1" ? POST_A1 : POST_B1);
+    assert(Array.isArray(doc.images) && doc.images.length === 3, key + ": images 3개 정의 (커버 + 본문 2장)");
+    assert(doc.images[0] && doc.images[0].role === "cover" && doc.images[0].position === "start" && /\.jpg$/.test(doc.images[0].file), key + ": images[0] = cover(start, jpg)");
+    assert(doc.expected && doc.expected.images === 3, key + ": expected.images=3");
+    for (const im of doc.images) {
+      const fp = path.join(dir, im.file);
+      const ok = fs.existsSync(fp);
+      const sz = ok ? fs.statSync(fp).size : 0;
+      assert(ok && sz > 5000 && sz < 400000, key + ": " + im.file + " 존재·용량 적정 (" + Math.round(sz / 1024) + "KB)");
+      const dim = ok ? imageSize(fs.readFileSync(fp)) : null;
+      if (im.role === "cover") assert(dim && dim.fmt === "jpg" && dim.w === 1200 && dim.h === 675, key + ": " + im.file + " 실사 JPG 1200x675 (" + (dim ? dim.w + "x" + dim.h : "?") + ")");
+      else assert(dim && dim.fmt === "png" && dim.w === 1200 && dim.h === 800, key + ": " + im.file + " 편집 카드 PNG 1200x800 (" + (dim ? dim.w + "x" + dim.h : "?") + ")");
+      assert(typeof im.alt === "string" && im.alt.length >= 20 && /[가-힣]/.test(im.alt), key + ": " + im.file + " 한국어 SEO alt");
+      assert(/^(start|end|(before|after)-(h2|h3|p):.+|after-table:\d+)$/.test(im.position), key + ": " + im.file + " position 형식 (" + im.position + ")");
+    }
+    const qe = qAll.posts.find((p) => p.id === doc.id);
+    assert(qe && Array.isArray(qe.images) && qe.images.length === 3 && qe.images[0] === doc.images[0].file, key + ": queue.json images 목록 = post.json 파일명 (설치기 다운로드용)");
+  }
+
   // validatePostDoc: 나쁜 문서 검출
   const bad = {
     id: "bad",
@@ -156,6 +203,9 @@ function baseEnv(home, site, extra = {}) {
     TISTORY_PROBE_URL: site ? site.url + "/manage/" : "http://127.0.0.1:1/manage/",
     TISTORY_LOGIN_URL: site ? site.url + "/auth/login?redirectUrl=" + encodeURIComponent("/manage/newpost") : "http://127.0.0.1:1/auth/login",
     TISTORY_RSS_URL: site ? site.url + "/rss" : "http://127.0.0.1:1/rss",
+    TISTORY_EDIT_URL_TEMPLATE: site ? site.url + "/manage/newpost/{logNo}" : "http://127.0.0.1:1/manage/newpost/{logNo}",
+    TISTORY_EDIT_URL_FALLBACK_TEMPLATE: site ? site.url + "/manage/newpost/{logNo}" : "http://127.0.0.1:1/manage/newpost/{logNo}",
+    TISTORY_POST_URL_TEMPLATE: site ? site.url + "/{logNo}" : "http://127.0.0.1:1/{logNo}",
     TISTORY_BLOG_HOST: site ? site.host : "dodoapple0331.tistory.com",
     TISTORY_SESSION_DOMAINS: "127\\.0\\.0\\.1|localhost",
     TISTORY_HEADLESS: "1",
@@ -211,6 +261,7 @@ async function testQueueLogic() {
   assert(r.code === 0 && r.out.includes("SELFTEST OK"), "B1 --selftest exit 0 + SELFTEST OK");
   assert(/gap=4\.5h\/hard=4h/.test(r.out) && /dailyLimit=2/.test(r.out), "B1 selftest: gap 4.5h / hard 4h / dailyLimit 2");
   assert(/posts=2/.test(r.out) && /tables=2/.test(r.out), "B1 selftest: posts=2 tables=2");
+  assert(/images=6/.test(r.out), "B1 selftest: images=6 (글당 3장)");
 
   const planAt = async (now, extraArgs = []) => {
     const rr = await runScript(["--plan", ...extraArgs], Object.assign({}, env, { TISTORY_FAKE_NOW: now }));
@@ -316,6 +367,39 @@ async function testQueueLogic() {
   fs.writeFileSync(path.join(home4, "posts", "b1-20261224-stock-deemed-dividend", "post.json"), JSON.stringify(pj2, null, 2), "utf8");
   const r5 = await runScript(["--selftest"], baseEnv(home4, null));
   assert(r5.code === 1 && r5.out.includes("마크다운 표"), "B14 원문 마크다운 표 잔존 post.json → SELFTEST FAIL");
+
+  // B15) 이미지 필수 가드: images 가 비면 selftest 실패, --allow-no-images 로만 통과
+  const home5 = freshHome("logic-noimg");
+  const pj3 = readJson(path.join(home5, "posts", "a1-20261224-npay-cake", "post.json"));
+  pj3.images = [];
+  delete pj3.expected.images;
+  fs.writeFileSync(path.join(home5, "posts", "a1-20261224-npay-cake", "post.json"), JSON.stringify(pj3, null, 2), "utf8");
+  const r6 = await runScript(["--selftest"], baseEnv(home5, null));
+  assert(r6.code === 1 && r6.out.includes("IMAGES_REQUIRED"), "B15 images=[] post.json → SELFTEST FAIL (IMAGES_REQUIRED)");
+  const r6b = await runScript(["--selftest", "--allow-no-images"], baseEnv(home5, null));
+  assert(r6b.code === 0 && r6b.out.includes("SELFTEST OK"), "B15b --allow-no-images --selftest → 통과 (명시 플래그만 예외)");
+
+  // B16) 이미지 파일 누락 → selftest 실패
+  const home6 = freshHome("logic-missingimg");
+  fs.rmSync(path.join(home6, "posts", "a1-20261224-npay-cake", "table.png"), { force: true });
+  const r7 = await runScript(["--selftest"], baseEnv(home6, null));
+  assert(r7.code === 1 && r7.out.includes("이미지 파일이 없습니다"), "B16 이미지 파일 누락 → SELFTEST FAIL");
+
+  // B17) position 형식 오류 → selftest 실패
+  const home7 = freshHome("logic-badpos");
+  const pj4 = readJson(path.join(home7, "posts", "b1-20261224-stock-deemed-dividend", "post.json"));
+  pj4.images[1].position = "somewhere-random";
+  fs.writeFileSync(path.join(home7, "posts", "b1-20261224-stock-deemed-dividend", "post.json"), JSON.stringify(pj4, null, 2), "utf8");
+  const r8 = await runScript(["--selftest"], baseEnv(home7, null));
+  assert(r8.code === 1 && r8.out.includes("position"), "B17 position 형식 오류 → SELFTEST FAIL");
+
+  // B18) alt 누락 → selftest 실패
+  const home8 = freshHome("logic-badalt");
+  const pj5 = readJson(path.join(home8, "posts", "a1-20261224-npay-cake", "post.json"));
+  pj5.images[2].alt = "";
+  fs.writeFileSync(path.join(home8, "posts", "a1-20261224-npay-cake", "post.json"), JSON.stringify(pj5, null, 2), "utf8");
+  const r9 = await runScript(["--selftest"], baseEnv(home8, null));
+  assert(r9.code === 1 && r9.out.includes(".alt"), "B18 alt 누락 → SELFTEST FAIL");
 }
 
 // ------------------------------------------------------------------ C. 모의 사이트 E2E
@@ -353,12 +437,14 @@ async function testMockE2E() {
     assert(probe && Array.isArray(probe.probe.codemirrors) && probe.probe.codemirrors.some((c) => String(c.className || "").includes("cm-s-tistory-html")), "C2 probe: CodeMirror cm-s-tistory-html 클래스 확인");
     assert(probe && probe.probe.categoryBtnSel === "#category-btn" && probe.probe.tagInputSel === "#tagText" && probe.probe.publishLayerBtnSel === "#publish-layer-btn", "C2 probe: 카테고리/태그/완료 버튼 감지");
     assert(probe && probe.probe.publishBtnPresent === true && probe.probe.openPublicPresent === true, "C2 probe: 발행 버튼/공개 옵션(#open20) 존재 감지");
+    assert(probe && probe.probe.fileInputCount === 1, "C2 probe: 이미지 업로드용 input[type=file] 감지 (fileInputCount=1)");
     assert(fs.existsSync(path.join(home, "logs", dumpDirs[0], "screen.png")), "C2 dry-run 스크린샷 저장");
     assert(r.all.includes("published=NO"), "C2 dry-run 요약에 published=NO");
 
     // C3) --dry-run --rehearse (제목+본문 입력 리허설, 발행 안 함)
     r = await runScript(["--dry-run", "--rehearse"], baseEnv(home, site));
-    assert(r.code === 0 && r.all.includes("rehearse=TITLE+BODY OK"), "C3 --dry-run --rehearse exit 0 + TITLE+BODY OK");
+    assert(r.code === 0 && r.all.includes("rehearse=TITLE+BODY+IMAGES OK"), "C3 --dry-run --rehearse exit 0 + TITLE+BODY+IMAGES OK");
+    assert(r.all.includes("images=3/3") && r.all.includes("rep=set"), "C3 리허설에서 이미지 3장 업로드·대표이미지 지정까지 확인");
     assert(site.published().length === 0, "C3 리허설은 발행하지 않음 (published=0)");
     dumpDirs = fs.readdirSync(path.join(home, "logs")).filter((d) => d.startsWith("dom-")).sort();
     const lastDump = dumpDirs[dumpDirs.length - 1];
@@ -368,6 +454,7 @@ async function testMockE2E() {
     } catch (e) {}
     const rb = probe2 && probe2.rehearseBody;
     assert(rb && rb.charsNoSpace >= 2200 && rb.tables === 1, "C3 리허설 본문 검증: charsNoSpace=" + (rb ? rb.charsNoSpace : "?") + " tables=" + (rb ? rb.tables : "?"));
+    assert(rb && rb.imgs === 3, "C3 리허설 TinyMCE 에 이미지 3개 삽입됨 (imgs=" + (rb ? rb.imgs : "?") + ")");
     assert(!fs.existsSync(path.join(home, "logs", "pending-publish.json")), "C3 리허설 후 pending-publish.json 없음");
 
     // C4) 실제 발행 (09:30, slot1)
@@ -385,6 +472,20 @@ async function testMockE2E() {
     assert((p1.html.match(/<table\b/g) || []).length === 1, "C4 발행 본문 표 1개");
     assert(p1.html.includes("&lt;") || p1.html.includes("&quot;") || p1.html.includes('"'), "C4 본문 이스케이프 정상");
     assert(p1.html.includes("이 글의 기준과 출처"), "C4 '이 글의 기준과 출처' 섹션 포함");
+    // C4 이미지: 3장 업로드(kakaocdn mock URL) + 대표이미지 + 앵커 위치
+    assert((p1.html.match(/<img\b/g) || []).length === 3, "C4 발행 본문에 이미지 3개 (<img> count=3)");
+    assert((p1.html.match(/blog\.kakaocdn\.net\/dna\/mock\//g) || []).length === 3, "C4 업로드 이미지 URL = kakaocdn.net CDN 3개");
+    assert(Array.isArray(p1.uploads) && p1.uploads.map((u) => u.name).join(",") === "cover.jpg,table.png,tips.png", "C4 업로드 순서: cover.jpg → table.png → tips.png");
+    assert(typeof p1.repSrc === "string" && p1.repSrc.includes("mock/1/cover.jpg"), "C4 첫 이미지가 대표이미지로 지정됨 (repSrc=" + String(p1.repSrc).slice(0, 60) + ")");
+    assert(/data-representative="1"/.test(p1.html), "C4 대표이미지 표시(data-representative=1) HTML 반영");
+    assert(!/data-tistory-rep-target|data-selected/.test(p1.html), "C4 보조 속성(data-tistory-rep-target/data-selected) 잔존 없음");
+    let ic = p1.html.indexOf("mock/1/cover.jpg");
+    let it = p1.html.indexOf("mock/2/table.png");
+    let ip = p1.html.indexOf("mock/3/tips.png");
+    assert(ic >= 0 && ic < p1.html.indexOf("<h2"), "C4 cover 위치 = 본문 맨 위(첫 <h2> 앞)");
+    assert(it > p1.html.indexOf("</table>") && it < p1.html.indexOf("<h2>1. 뚜레쥬르"), "C4 table 카드 위치 = 비교표 바로 뒤(<h2>1. 앞)");
+    assert(ip < p1.html.indexOf("<h2>계산대 가기 전 자주 묻는 질문") && ip > p1.html.indexOf("<h2>4. 한스케익"), "C4 tips 카드 위치 = FAQ <h2> 바로 앞");
+    assert(p1.html.includes("alt=\"뚜레쥬르·파리바게뜨·배스킨라빈스·파리크라상·한스케익 Npay 케이크 혜택·기간·결제 조건 비교 카드\""), "C4 이미지 alt(한국어 SEO 문구) 반영");
     const st1 = getState(home);
     assert(st1.published.length === 1 && st1.published[0].id === "a1-20261224-npay-cake", "C4 state.json 에 a1 기록");
     assert(st1.published[0].url === site.url + "/100" && st1.published[0].logNo === "100", "C4 state URL = RSS 확인 주소 (" + st1.published[0].url + ")");
@@ -426,6 +527,14 @@ async function testMockE2E() {
     assert(p2.tags.length === 10 && p2.tags.includes("주식매수청구권"), "C7 B1 태그 10개");
     assert((p2.html.match(/<table\b/g) || []).length === 1 && p2.html.includes("<ol>") && p2.html.includes("Q3."), "C7 B1 본문: 표 1개·번호목록·FAQ");
     assert(p2.visibility === "public", "C7 B1 공개 발행");
+    assert((p2.html.match(/<img\b/g) || []).length === 3, "C7 B1 본문 이미지 3개");
+    assert(typeof p2.repSrc === "string" && p2.repSrc.includes("mock/1/cover.jpg"), "C7 B1 대표이미지 = cover.jpg");
+    let b_ic = p2.html.indexOf("mock/1/cover.jpg");
+    let b_icmp = p2.html.indexOf("mock/2/compare.png");
+    let b_iex = p2.html.indexOf("mock/3/exceptions.png");
+    assert(b_ic >= 0 && b_ic < p2.html.indexOf("<h2"), "C7 B1 cover 위치 = 본문 맨 위");
+    assert(b_icmp > p2.html.indexOf("</table>") && b_icmp < p2.html.indexOf("<h2>1. 법령 개정 핵심"), "C7 B1 compare 카드 = 비교표 바로 뒤");
+    assert(b_iex > p2.html.indexOf("분명한 예외가 두 가지") && b_iex < p2.html.indexOf("<h2>3. 세율 22%"), "C7 B1 exceptions 카드 = 2번 항목 도입 문단 뒤(<h2>3. 앞)");
     const st2 = getState(home);
     assert(st2.published.length === 2 && st2.published[1].id === "b1-20261224-stock-deemed-dividend" && st2.published[1].url === site.url + "/101", "C7 state.json 에 B1 기록 (url=" + st2.published[1].url + ")");
 
@@ -516,6 +625,83 @@ async function testMockE2E() {
     r = await runScript(["--check-login"], baseEnv(homeCookieOnly, site));
     assert(r.code === 0 && r.out.includes("CHECK-LOGIN OK"), "C15 새 프로필 + 저장된 쿠키 파일만으로 로그인 유지 (세션 쿠키 복원)");
     assert(r.err.includes("세션 쿠키 복원"), "C15 세션 쿠키 복원 로그");
+
+    // ------------------------------------------------------------------ C16) --update-log=102 (기존 글에 이미지 자동 삽입 + 라이브 검증 + 멱등성)
+    site.reset();
+    site.setOption("breakHtmlMode", false);
+    site.setOption("breakClipboard", false);
+    site.setOption("breakImageUpload", false);
+    const a1doc = readJson(POST_A1);
+    site.state.published.push({
+      id: 102,
+      title: a1doc.title,
+      category: a1doc.category,
+      tags: a1doc.tags,
+      html: a1doc.html, // 이미지 없는 기존 글 (2026-12-24 09:30 발행분)
+      visibility: "public",
+      publishedAt: "2026-12-24T09:30:00+09:00",
+      url: site.url + "/102",
+    });
+    const homeUpd = freshHome("updatelog", { base: loginHome });
+    setState(homeUpd, {
+      blogHost: site.host,
+      lastPublishedAt: "2026-12-24T09:30:00+09:00",
+      published: [{ id: "a1-20261224-npay-cake", title: a1doc.title, url: site.url + "/102", logNo: "102", publishedAt: "2026-12-24T09:30:00+09:00" }],
+    });
+    // C16a) --update-log=102 --dry-run: 편집 화면·제목·기존 이미지 수 점검만, 저장/업로드 없음
+    r = await runScript(["--update-log=102", "--dry-run"], baseEnv(homeUpd, site));
+    assert(r.code === 0 && r.out.includes("UPDATE-LOG DRY-RUN OK log=102"), "C16a --update-log=102 --dry-run exit 0 + UPDATE-LOG DRY-RUN OK" + (r.code !== 0 ? " :: " + r.all.slice(-400) : ""));
+    assert(r.out.includes("existingImages=0 expectedImages=3 wouldInsert=3") && r.out.includes("published=NO"), "C16a 기존 이미지 0 / 기대 3 / 삽입 예정 3 / published=NO");
+    const post102a = site.published().find((x) => x.id === 102);
+    assert((post102a.html.match(/<img\b/g) || []).length === 0 && !site.published()._edits, "C16a dry-run 은 업로드·저장을 하지 않음 (이미지 0, edits 0)");
+    // C16b) --update-log=102 라이브: 이미지 3장 삽입 → 저장 → 라이브 HTML 개수 검증
+    r = await runScript(["--update-log=102"], baseEnv(homeUpd, site));
+    assert(r.code === 0 && r.out.includes("UPDATE-LOG UPDATED OK log=102"), "C16b --update-log=102 exit 0 + UPDATE-LOG UPDATED OK" + (r.code !== 0 ? " :: " + r.all.slice(-400) : ""));
+    assert(r.out.includes("liveImages=3/3") && r.out.includes("inserted=3") && r.out.includes("rep=set"), "C16b inserted=3 / liveImages=3/3 / rep=set");
+    const post102 = site.published().find((x) => x.id === 102);
+    assert((post102.html.match(/<img\b/g) || []).length === 3, "C16b 라이브 글(/102) 본문 이미지 3개");
+    assert((post102.html.match(/<table\b/g) || []).length === 1 && post102.html.includes("이 글의 기준과 출처") && post102.html.includes("Q3."), "C16b 기존 HTML(표·FAQ·출처) 유지 — 덮어쓰기 없음");
+    assert(post102.html.indexOf("mock/1/cover.jpg") < post102.html.indexOf("<h2>"), "C16b cover 가 본문 맨 위에 삽입");
+    assert(post102.html.indexOf("mock/2/table.png") > post102.html.indexOf("</table>") && post102.html.indexOf("mock/2/table.png") < post102.html.indexOf("<h2>1. 뚜레쥬르"), "C16b table 카드가 비교표 바로 뒤에 삽입");
+    assert(post102.html.indexOf("mock/3/tips.png") < post102.html.indexOf("<h2>계산대 가기 전 자주 묻는 질문"), "C16b tips 카드가 FAQ 앞에 삽입");
+    assert(typeof post102.repSrc === "string" && post102.repSrc.includes("mock/1/cover.jpg"), "C16b 대표이미지 = cover.jpg");
+    assert(site.published()._edits === 1, "C16b 수정 저장 1회 (edits=1)");
+    const stU = getState(homeUpd);
+    assert(stU.published[0].imageCount === 3 && !!stU.published[0].imagesUpdatedAt, "C16b state.json 에 imageCount=3·imagesUpdatedAt 기록");
+    // C16c) 같은 명령 재실행 → 이미지 있음 → SKIP (멱등, 추가 저장 없음)
+    r = await runScript(["--update-log=102"], baseEnv(homeUpd, site));
+    assert(r.code === 0 && r.out.includes("ALREADY_HAS_IMAGES"), "C16c 재실행 → SKIP: UPDATE-LOG ALREADY_HAS_IMAGES (멱등)");
+    assert(site.published()._edits === 1 && (site.published().find((x) => x.id === 102).html.match(/<img\b/g) || []).length === 3, "C16c 추가 업로드·저장 없음 (edits=1, 이미지 3개 그대로)");
+    // C16d) 제목이 다른 글 번호 → 중단 (엉뚱한 글 수정 방지)
+    site.state.published.push({ id: 103, title: "전혀 다른 글 제목입니다", category: "", tags: [], html: "<h2>다른 글</h2><p>다른 본문</p>", visibility: "public", publishedAt: "2026-12-23T09:30:00+09:00", url: site.url + "/103" });
+    r = await runScript(["--update-log=103"], baseEnv(homeUpd, site));
+    assert(r.code === 1 && r.err.includes("UPDATE-LOG 중단"), "C16d 제목 불일치 글 번호 → exit 1 + UPDATE-LOG 중단");
+    assert(site.published()._edits === 1 && (site.published().find((x) => x.id === 103).html.match(/<img\b/g) || []).length === 0, "C16d 다른 글은 수정되지 않음");
+    // C16e) --update-log=102 --dry-run 도 이제는 existingImages=3 → ALREADY_HAS_IMAGES SKIP
+    r = await runScript(["--update-log=102", "--dry-run"], baseEnv(homeUpd, site));
+    assert(r.code === 0 && r.out.includes("ALREADY_HAS_IMAGES"), "C16e 이미지 있는 글 dry-run → ALREADY_HAS_IMAGES SKIP");
+
+    // ------------------------------------------------------------------ C17) 이미지 0개 글은 발행 중단(exit 4), --allow-no-images 로만 예외
+    site.reset();
+    const homeNoImg = freshHome("noimg", { base: loginHome });
+    const pjNo = readJson(path.join(homeNoImg, "posts", "a1-20261224-npay-cake", "post.json"));
+    pjNo.images = [];
+    delete pjNo.expected.images;
+    fs.writeFileSync(path.join(homeNoImg, "posts", "a1-20261224-npay-cake", "post.json"), JSON.stringify(pjNo, null, 2), "utf8");
+    r = await runScript([], baseEnv(homeNoImg, site, { TISTORY_FAKE_NOW: "2026-12-24T09:30:00+09:00" }));
+    assert(r.code === 4 && r.err.includes("IMAGES_REQUIRED"), "C17 images=[] 글 live → exit 4 + IMAGES_REQUIRED (발행 중단)");
+    assert(site.published().length === 0, "C17 이미지 없는 글은 발행되지 않음");
+    r = await runScript(["--allow-no-images"], baseEnv(homeNoImg, site, { TISTORY_FAKE_NOW: "2026-12-24T09:30:00+09:00" }));
+    assert(r.code === 0 && site.published().length === 1 && (site.published()[0].html.match(/<img\b/g) || []).length === 0, "C17b --allow-no-images 명시 시에만 발행 (이미지 0개)");
+
+    // ------------------------------------------------------------------ C18) 이미지 업로드 실패 → 발행하지 않고 exit 1
+    site.reset();
+    site.setOption("breakImageUpload", true);
+    const homeUpFail = freshHome("imgfail", { base: loginHome });
+    r = await runScript([], baseEnv(homeUpFail, site, { TISTORY_FAKE_NOW: "2026-12-24T09:30:00+09:00" }));
+    assert(r.code === 1 && /stage=images/.test(r.err) && /이미지 업로드 후 새 CDN 이미지|이미지 업로드 실패/.test(r.err), "C18 이미지 업로드 불가 → exit 1 + images 오류");
+    assert(site.published().length === 0, "C18 이미지 업로드 실패 시 발행하지 않음");
+    site.setOption("breakImageUpload", false);
   } finally {
     await site.close();
   }

@@ -8,6 +8,8 @@
 #   powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -DryRun -Rehearse
 #   powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -SelfTest
 #   powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -Plan
+#   powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -UpdateLog 102 -DryRun
+#   powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -UpdateLog 102
 # Pure ASCII only (Windows PowerShell 5.1 safe). Logs to C:\tistory-publisher\logs\tistory_run.log (UTF-8).
 
 param(
@@ -18,7 +20,9 @@ param(
     [switch]$Rehearse,
     [switch]$Plan,
     [switch]$SelfTest,
-    [string]$Post = ""
+    [string]$Post = "",
+    [string]$UpdateLog = "",
+    [switch]$AllowNoImages
 )
 
 $ErrorActionPreference = "Continue"
@@ -66,6 +70,9 @@ $modeName = "live"
 if ($Login) { $modeName = "login" }
 elseif ($CheckLogin) { $modeName = "check-login" }
 elseif ($PublishNow) { $modeName = "publish-now" }
+elseif ($UpdateLog -ne "") {
+    if ($DryRun) { $modeName = "update-log-dry-run" } else { $modeName = "update-log" }
+}
 elseif ($DryRun) { $modeName = "dry-run" }
 elseif ($SelfTest) { $modeName = "selftest" }
 elseif ($Plan) { $modeName = "plan" }
@@ -88,7 +95,7 @@ $nodeExe = $nodeCmd.Source
 
 # Scheduled live run only: if another auto-publish task is running right now (e.g. 09:00/10:00 naver packs), wait up to 120s,
 # then exit 0 safely so the next scheduled run picks the post up. Tistory uses its own profile (C:\tistory-profile).
-$isScheduledLive = (-not $Login) -and (-not $CheckLogin) -and (-not $PublishNow) -and (-not $DryRun) -and (-not $SelfTest) -and (-not $Plan)
+$isScheduledLive = (-not $Login) -and (-not $CheckLogin) -and (-not $PublishNow) -and (-not $DryRun) -and (-not $SelfTest) -and (-not $Plan) -and ($UpdateLog -eq "")
 if ($isScheduledLive) {
     $watchTasks = @("NaverClipAutoUpload", "SavejeongBlogAuto", "MyungliAutoPublish", "MyungliShoppingAuto", "TistoryAutoPublish")
     foreach ($tn in $watchTasks) {
@@ -147,6 +154,8 @@ if ($Post -ne "") {
     [void]$argList.Add("--post")
     [void]$argList.Add($Post)
 }
+if ($UpdateLog -ne "") { [void]$argList.Add("--update-log=" + $UpdateLog) }
+if ($AllowNoImages) { [void]$argList.Add("--allow-no-images") }
 $argArr = $argList.ToArray()
 
 Write-RunLog ("CMD: node " + ($argArr -join " "))
@@ -178,10 +187,14 @@ if ($output.Length -gt 0) {
 }
 
 if ($exitCode -eq 4) {
-    $stamp = (Get-Date).ToString("yyyyMMdd-HHmmss")
-    $shot = Join-Path $logsDir ("profile_busy-" + $stamp + ".png")
-    $saved = Save-ScreenShot -Path $shot
-    Write-RunLog ("PROFILE_BUSY (exit=4): screenshot=" + $shot + " saved=" + $saved)
+    if ($output -match "IMAGES_REQUIRED") {
+        Write-RunLog "IMAGES_REQUIRED (exit=4): this post has no images[] in post.json. Add images[{file, alt, position}] or pass -AllowNoImages explicitly."
+    } else {
+        $stamp = (Get-Date).ToString("yyyyMMdd-HHmmss")
+        $shot = Join-Path $logsDir ("profile_busy-" + $stamp + ".png")
+        $saved = Save-ScreenShot -Path $shot
+        Write-RunLog ("PROFILE_BUSY (exit=4): screenshot=" + $shot + " saved=" + $saved)
+    }
 }
 if ($exitCode -eq 2) {
     Write-RunLog "LOGIN_REQUIRED (exit=2): Tistory (Kakao) login was not confirmed. Run run_tistory.ps1 -CheckLogin (visible Chrome window opens; log in with Kakao)."

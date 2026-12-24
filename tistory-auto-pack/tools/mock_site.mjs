@@ -42,6 +42,13 @@ const EDITOR_HTML = (opts) => `<!doctype html>
     </ul>
   </div>
   <div><textarea id="post-title-inp" rows="2" placeholder="제목을 입력하세요"></textarea></div>
+  <div id="mce-toolbar" style="margin:6px 0;padding:6px;border:1px solid #ddd;background:#f7f7f7;">
+    <button id="btn-image" type="button" aria-label="사진" title="사진">사진</button>
+    <input id="editor-file-input" type="file" accept="image/*" style="display:none">
+    <span id="img-toolbar" class="hidden" style="margin-left:8px;">
+      <button id="btn-representative" type="button">대표이미지로 설정</button>
+    </span>
+  </div>
   <div id="basic-editor">
     <iframe id="editor-tistory_ifr" name="editor-tistory_ifr" style="width:90%;height:260px;border:1px solid #bbb"></iframe>
   </div>
@@ -69,13 +76,22 @@ const EDITOR_HTML = (opts) => `<!doctype html>
     <label><input type="radio" name="open" id="open0" value="0"> 비공개</label>
     <label><input type="radio" name="open" id="open20" value="20"> 공개</label>
     <label><input type="radio" name="open" id="open10" value="10"> 보호</label>
-    <div style="margin-top:8px"><button id="publish-btn" type="button">공개 발행</button></div>
+    <div style="margin-top:8px"><button id="publish-btn" type="button">${opts.editPost ? "수정" : "공개 발행"}</button></div>
   </div>
 </div>
 <script>
 (function(){
   var MOCK = ${JSON.stringify(opts)};
-  var state = { mode: "basic", html: "", category: "", tags: [] };
+  var state = {
+    mode: "basic",
+    html: "",
+    category: "",
+    tags: [],
+    editId: MOCK.editPost ? MOCK.editPost.id : null,
+    uploadSeq: 0,
+    uploads: [],
+    repSrc: (MOCK.editPost && MOCK.editPost.repSrc) || null
+  };
 
   if (MOCK.breakClipboard) {
     try { Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); } catch (e) {}
@@ -89,13 +105,29 @@ const EDITOR_HTML = (opts) => `<!doctype html>
   var cmVal = "";
 
   // ---- TinyMCE (기본모드) ----
+  if (MOCK.editPost) {
+    state.html = MOCK.editPost.html || "";
+  }
   ifr.srcdoc = '<!doctype html><html><body id="tinymce" contenteditable="true" style="min-height:220px;margin:8px"></body></html>';
   ifr.addEventListener("load", function(){
     try {
       var b = ifr.contentDocument.getElementById("tinymce");
+      if (!b) return;
       var sync = function(){ state.html = b.innerHTML; };
       b.addEventListener("input", sync);
-      try { new MutationObserver(sync).observe(b, { childList: true, subtree: true, characterData: true }); } catch (e) {}
+      try {
+        new MutationObserver(sync).observe(b, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["alt", "src", "data-representative"] });
+      } catch (e) {}
+      // 이미지 클릭 → 대표이미지 버튼 노출 (실제 티스토리 에디터의 이미지 선택 툴바를 흉내)
+      b.addEventListener("click", function(ev){
+        var t = ev.target;
+        if (t && t.tagName === "IMG") {
+          ifr.contentDocument.querySelectorAll("img[data-selected='1']").forEach(function(x){ x.removeAttribute("data-selected"); });
+          t.setAttribute("data-selected", "1");
+          document.getElementById("img-toolbar").classList.remove("hidden");
+        }
+      });
+      if (MOCK.editPost) loadBasic(MOCK.editPost.html || "");
     } catch (e) {}
   });
   function tinyBody(){ try { return ifr.contentDocument.getElementById("tinymce"); } catch (e) { return null; } }
@@ -151,6 +183,59 @@ const EDITOR_HTML = (opts) => `<!doctype html>
     htmlWrap.classList.remove("hidden");
   });
 
+  // ---- 이미지 업로드 (툴바 '사진' 버튼 → file chooser → kakaocdn URL 삽입) ----
+  var fileInput = document.getElementById("editor-file-input");
+  if (MOCK.breakImageUpload) { fileInput.disabled = true; }
+  document.getElementById("btn-image").addEventListener("click", function(){
+    if (MOCK.breakImageUpload || fileInput.disabled) return;
+    fileInput.value = "";
+    fileInput.click();
+  });
+  function insertImageAtSelection(src, name){
+    var b = tinyBody();
+    if (!b) return;
+    var doc = ifr.contentDocument;
+    var sel = ifr.contentWindow.getSelection();
+    var range = (sel && sel.rangeCount) ? sel.getRangeAt(0) : null;
+    var fig = doc.createElement("figure");
+    fig.className = "image";
+    fig.setAttribute("data-upload-name", name);
+    var img = doc.createElement("img");
+    img.setAttribute("src", src);
+    img.setAttribute("alt", "");
+    img.setAttribute("data-uploaded", "1");
+    img.style.maxWidth = "100%";
+    fig.appendChild(img);
+    if (range) {
+      try { range.collapse(true); range.insertNode(fig); } catch (e) { b.appendChild(fig); }
+    } else {
+      b.appendChild(fig);
+    }
+    state.html = b.innerHTML;
+  }
+  fileInput.addEventListener("change", function(){
+    if (MOCK.breakImageUpload) { fileInput.value = ""; return; }
+    var files = Array.prototype.slice.call(fileInput.files || []);
+    files.forEach(function(file){
+      state.uploadSeq += 1;
+      var src = "https://blog.kakaocdn.net/dna/mock/" + state.uploadSeq + "/" + encodeURIComponent(file.name) + "?credential=mock";
+      state.uploads.push({ name: file.name, src: src, size: file.size });
+      insertImageAtSelection(src, file.name);
+    });
+    fileInput.value = "";
+  });
+  document.getElementById("btn-representative").addEventListener("click", function(){
+    var b = tinyBody();
+    if (!b) return;
+    var sel = b.querySelector("img[data-selected='1']");
+    if (!sel) return;
+    Array.prototype.forEach.call(b.querySelectorAll("img[data-representative='1']"), function(x){ x.removeAttribute("data-representative"); });
+    sel.setAttribute("data-representative", "1");
+    state.repSrc = sel.getAttribute("src") || "";
+    document.getElementById("img-toolbar").classList.add("hidden");
+    state.html = b.innerHTML;
+  });
+
   // ---- 카테고리 ----
   var catBtn = document.getElementById("category-btn");
   var catList = document.getElementById("category-list");
@@ -197,18 +282,38 @@ const EDITOR_HTML = (opts) => `<!doctype html>
       title: String(titleEl.value || ""),
       category: state.category,
       tags: state.tags.slice(),
-      html: state.html,
+      html: String(state.html || "").replace(/ data-selected="1"/g, ""),
       mode: state.mode,
+      editId: state.editId,
+      repSrc: state.repSrc || "",
+      uploads: state.uploads,
       visibility: pub ? "public" : priv ? "private" : prot ? "protected" : "none"
     };
     fetch("/api/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function(r){ return r.json(); })
       .then(function(j){
-        if (j && j.ok) { window.location.href = "/manage/posts/?published=" + j.id; }
+        if (j && j.ok) { window.location.href = "/manage/posts/?" + (j.edited ? "edited=" : "published=") + j.id; }
         else { window.alert("발행 실패: " + ((j && j.error) || "unknown")); }
       })
       .catch(function(e){ window.alert("발행 오류: " + e); });
   });
+
+  // ---- 기존 글 편집 모드 초기값 (--update-log) ----
+  if (MOCK.editPost) {
+    titleEl.value = MOCK.editPost.title || "";
+    state.category = MOCK.editPost.category || "";
+    if (state.category) { catBtn.textContent = state.category; }
+    state.tags = (MOCK.editPost.tags || []).slice();
+    (MOCK.editPost.tags || []).forEach(function(t){
+      var li = document.createElement("li");
+      li.className = "txt_tag";
+      li.textContent = t;
+      document.getElementById("tagList").appendChild(li);
+    });
+    cmVal = state.html;
+    state.mode = "basic";
+    loadBasic(state.html);
+  }
 
   // ---- 임시저장 이어쓰기 확인창 (있으면 취소해야 새 글) ----
   if (MOCK.draftPrompt) {
@@ -267,6 +372,16 @@ export async function startMockSite(options = {}) {
       if (!authed) return redirect("/auth/login?redirectUrl=" + encodeURIComponent("/manage/newpost"));
       return send(200, EDITOR_HTML(state.opts));
     }
+    if (/^\/manage\/newpost\/\d+$/.test(p)) {
+      if (!authed) return redirect("/auth/login?redirectUrl=" + encodeURIComponent(p));
+      const editId = Number(p.split("/").pop());
+      const x = state.published.find((y) => y.id === editId);
+      if (!x) return send(404, "mock 404: post not found " + editId, "text/plain; charset=utf-8");
+      const editOpts = Object.assign({}, state.opts, {
+        editPost: { id: x.id, title: x.title, html: x.html, category: x.category, tags: x.tags, repSrc: x.repSrc || "" },
+      });
+      return send(200, EDITOR_HTML(editOpts));
+    }
     if (p === "/manage/posts" || p === "/manage/posts/") {
       if (!authed) return redirect("/auth/login?redirectUrl=" + encodeURIComponent(p));
       const rows = state.published
@@ -274,7 +389,7 @@ export async function startMockSite(options = {}) {
         .reverse()
         .map((x) => '<li><a href="/' + x.id + '">' + esc(x.title) + "</a> (" + x.visibility + ", " + x.html.length + " chars)</li>")
         .join("");
-      return send(200, '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>글 목록</title></head><body><h1>발행된 글 목록 (mock)</h1><p>발행이 완료되었습니다.</p><ul>' + rows + "</ul></body></html>");
+      return send(200, '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>글 목록</title></head><body><h1>발행된 글 목록 (mock)</h1><p>수정이 완료되었습니다. 발행이 완료되었습니다.</p><ul>' + rows + "</ul></body></html>");
     }
     if (p === "/rss") {
       const items = state.published
@@ -313,6 +428,21 @@ export async function startMockSite(options = {}) {
         try {
           const j = JSON.parse(body || "{}");
           if (!j.title || !j.html) return send(400, JSON.stringify({ ok: false, error: "title/html required" }), "application/json");
+          if (j.editId) {
+            const target = state.published.find((y) => y.id === Number(j.editId));
+            if (!target) return send(404, JSON.stringify({ ok: false, error: "edit target not found" }), "application/json");
+            target.title = String(j.title);
+            target.category = String(j.category || "");
+            target.tags = Array.isArray(j.tags) ? j.tags : [];
+            target.html = String(j.html);
+            target.mode = String(j.mode || "");
+            target.visibility = String(j.visibility || "none");
+            target.repSrc = String(j.repSrc || "");
+            target.uploads = Array.isArray(j.uploads) ? j.uploads : [];
+            target.updatedAt = new Date().toISOString();
+            state.published._edits = (state.published._edits || 0) + 1;
+            return send(200, JSON.stringify({ ok: true, edited: true, id: target.id, url: target.url }), "application/json");
+          }
           const id = state.nextId++;
           state.published.push({
             id: id,
@@ -321,6 +451,8 @@ export async function startMockSite(options = {}) {
             tags: Array.isArray(j.tags) ? j.tags : [],
             html: String(j.html),
             mode: String(j.mode || ""),
+            repSrc: String(j.repSrc || ""),
+            uploads: Array.isArray(j.uploads) ? j.uploads : [],
             visibility: String(j.visibility || "none"),
             publishedAt: new Date().toISOString(),
             url: "http://" + String(req.headers.host || "") + "/" + id,
@@ -336,7 +468,12 @@ export async function startMockSite(options = {}) {
       const id = Number(p.slice(1));
       const x = state.published.find((y) => y.id === id);
       if (!x) return send(404, "not found", "text/plain; charset=utf-8");
-      return send(200, '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>' + esc(x.title) + "</title></head><body><h1>" + esc(x.title) + "</h1>" + x.html + "</body></html>");
+      let repMeta = "";
+      if (x.repSrc) repMeta = '<meta property="og:image" content="' + esc(x.repSrc) + '">';
+      return send(
+        200,
+        '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>' + esc(x.title) + "</title>" + repMeta + '</head><body><h1>' + esc(x.title) + '</h1><div class="tt_article_useless_p_margin contents_style">' + x.html + '</div><div class="container_postbtn"></div></body></html>'
+      );
     }
     return send(404, "mock 404: " + p, "text/plain; charset=utf-8");
   });

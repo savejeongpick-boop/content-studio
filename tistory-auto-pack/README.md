@@ -24,13 +24,14 @@ $f="$env:TEMP\setup_tistory.ps1"; iwr "https://raw.githubusercontent.com/savejeo
 
 | 파일 | 설명 |
 |---|---|
-| `publish_tistory.mjs` | 티스토리 전용 발행기 (`--login`, `--check-login`, `--publish-now`, `--dry-run [--rehearse]`, `--selftest`, `--plan`, `--post <id>`) |
+| `publish_tistory.mjs` | 티스토리 전용 발행기 (`--login`, `--check-login`, `--publish-now`, `--dry-run [--rehearse]`, `--update-log=<번호> [--dry-run]`, `--allow-no-images`, `--selftest`, `--plan`, `--post <id>`) |
 | `run_tistory.ps1` | PowerShell 래퍼 (로그 `logs\tistory_run.log`, 다른 자동 작업 실행 중이면 최대 120초 대기 후 안전 SKIP, 프로필 락 사전 점검 → `PROFILE_BUSY` exit 4 + 스크린샷) |
 | `setup_tistory.ps1` | 원클릭 설치기 (위 1줄이 내려받아 실행) |
 | `queue.json` | 티스토리 발행 큐 (오늘 2편: `a1-20261224-npay-cake` 09:30, `b1-20261224-stock-deemed-dividend` 14:30; `minGapHours 4.5`, `minGapHardMinHours 4`, `dailyLimit 2`) |
-| `posts/a1-20261224-npay-cake/post.json` | A1 원고 — Npay 연말 케이크 5곳 결제 조건 (HTML 변환본, 표 1·FAQ 3·기준과 출처) |
-| `posts/b1-20261224-stock-deemed-dividend/post.json` | B1 원고 — 2027 주식매수청구권 의제배당 (HTML 변환본, 표 1·FAQ 3·번호목록·기준과 출처) |
+| `posts/a1-20261224-npay-cake/post.json` | A1 원고 — Npay 연말 케이크 5곳 결제 조건 (HTML 변환본, 표 1·FAQ 3·기준과 출처) + `images[]` 3장 (cover.jpg·table.png·tips.png) |
+| `posts/b1-20261224-stock-deemed-dividend/post.json` | B1 원고 — 2027 주식매수청구권 의제배당 (HTML 변환본, 표 1·FAQ 3·번호목록·기준과 출처) + `images[]` 3장 (cover.jpg·compare.png·exceptions.png) |
 | `tools/md2tistory.mjs` | 마크다운 원고 → 티스토리 HTML(post.json) 변환기 (표 `|` → `<table>`, `##` → `<h2>`, FAQ·기준과 출처 점검) |
+| `tools/build_card_images.py` | 대표(실사 사진 JPG 1200×675)·본문 편집 카드(PNG 1200×800) 생성기 (Playwright HTML→PNG, Pexels License 사진 출처 주석 포함) |
 | `tools/selftest_mock.mjs` + `tools/mock_site.mjs` | 개발용 모의 티스토리 서버 + headless Chromium E2E 테스트 (실제 티스토리에는 접속하지 않음) |
 
 ## 원고 → 큐 변환 (새 글 추가)
@@ -42,7 +43,61 @@ node <pack>\tools\md2tistory.mjs <원고.md> --out posts\<id>\post.json --id <id
 
 - 마크다운 파이프 표는 `| --- |` 분리행이 있는 표만 `<table><thead>…<td><strong>…</strong></td>…</thead><tbody>…</tbody></table>`로 변환합니다.
 - `<th>`·`<caption>`은 티스토리 붙여넣기에서 지워지는 경우가 있어 쓰지 않습니다(`<td><strong>` 통일).
-- `queue.json` 에 `id`·`title`·`category`·`tags`·`publishAfter`·`dir`·`postFile`·`expected` 를 추가하면 됩니다.
+- `queue.json` 에 `id`·`title`·`category`·`tags`·`publishAfter`·`dir`·`postFile`·`expected`·`images`(파일명 배열) 를 추가하면 됩니다. `images` 는 설치기(`setup_tistory.ps1`)가 이미지 파일을 함께 내려받는 데 쓰입니다.
+- `post.json` 에는 `images` 배열을 **반드시** 넣습니다 (아래 "이미지 자동 삽입" 참고).
+
+## 이미지 자동 삽입 (필수)
+
+티스토리 발행기(`publish_tistory.mjs`)는 **모든 글에 이미지 업로드·삽입을 필수**로 합니다.
+
+### post.json 스키마
+
+```json
+"images": [
+  { "file": "cover.jpg", "role": "cover", "position": "start", "width": 1200, "height": 675,
+    "alt": "한국어 SEO 대체텍스트 (8자 이상, 설명형)" },
+  { "file": "table.png", "position": "after-table:1", "width": 1200, "height": 800, "alt": "…" },
+  { "file": "tips.png", "position": "before-h2:계산대 가기 전 자주 묻는 질문", "width": 1200, "height": 800, "alt": "…" }
+]
+```
+
+- `file`: 포스트 폴더(`posts/<id>/`) 안의 파일명 (경로 이동 금지). PNG/JPG/WEBP/GIF 만 허용, 1KB 이상.
+- `alt`: 한국어 SEO 대체텍스트 (8자 이상). 업로드 후 `<img alt="…">` 로 반영됩니다.
+- `position`(본문 앵커):
+  - `start` — 본문 맨 위(첫 `<h2>` 앞) · `end` — 본문 끝
+  - `after-table:N` — N번째 `<table>` 바로 뒤
+  - `before-h2:문장` / `after-h2:문장` / `before-h3:문장` — 해당 문장을 포함한 소제목의 앞/뒤
+  - `before-p:문장` / `after-p:문장` — 해당 문장을 포함한 문단의 앞/뒤
+- 첫 이미지(`role: "cover"`)는 대표이미지로 지정합니다 (에디터에 '대표' 버튼이 있을 때만 — 없으면 `REP_SKIP` 로그 후 계속).
+- `expected.images` 를 넣으면 이미지 개수 불일치도 검사합니다.
+
+### 업로드 흐름 (기본모드 TinyMCE)
+
+1. 본문 입력 후 기본모드로 전환 → 본문에서 앵커를 찾아 커서를 접어 둠
+2. 툴바 `사진` 버튼 클릭 → `filechooser` 이벤트 `setFiles(파일)` (또는 메뉴 항목 → chooser, 또는 숨은 `input[type=file]` 직접 지정)
+3. 새 `kakaocdn.net` / `daumcdn.net` / `tistorycdn.com` 이미지 URL 이 나타날 때까지 대기 (최대 45초)
+4. 업로드된 이미지를 앵커 위치로 이동 (`figure/p` 래퍼 유지) + `alt` 설정 + `input` 이벤트
+5. 첫 이미지는 대표이미지 지정 시도 → 마지막에 TinyMCE 내 CDN 이미지 개수 ≥ `images.length` 검증
+6. 발행 직전 검증에서도 이미지 개수를 다시 확인하고, 부족하면 발행하지 않고 중단
+
+### 필수 가드
+
+- `images` 가 비어 있거나 파일·alt·position 이 잘못되면 **발행하지 않습니다**: `exit 4` (`IMAGES_REQUIRED`) · `--selftest` 도 실패
+- 정말 예외가 필요할 때만 `--allow-no-images` (또는 래퍼 `-AllowNoImages`) 명시
+- 업로드 실패(툴바/파일 입력을 못 찾음, CDN URL 미확인) → `exit 1`, 발행하지 않음
+
+### 기존 글 이미지 보완 (`--update-log=<번호>`)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -UpdateLog 102 -DryRun
+powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -UpdateLog 102
+```
+
+- `https://dodoapple0331.tistory.com/manage/newpost/<번호>` 편집 화면을 열어 **제목이 원고와 일치하는지 확인** → 다르면 중단
+- **멱등성**: 본문에 이미 업로드 이미지가 `images.length` 개 이상 있으면 `SKIP: ALREADY_HAS_IMAGES` (아무것도 저장하지 않음)
+- `--dry-run`: 제목·기존 이미지 수·삽입 예정 수만 출력 (`UPDATE-LOG DRY-RUN OK … published=NO`), 업로드/저장 안 함
+- 라이브: 빠진 이미지만 업로드·배치 → `완료` → `공개` 선택 → `수정/발행` → 라이브 HTML(`https://…/<번호>`)의 본문 이미지 개수 ≥ 기대값 확인 (`UPDATE-LOG UPDATED OK … liveImages=3/3`)
+- 라이브 확인 실패 시 `exit 5` (`UNCONFIRMED`), 수정 내용은 저장됐을 수 있으니 라이브 페이지를 직접 확인
 
 ## 티스토리 에디터 자동화 흐름
 
@@ -74,11 +129,11 @@ node <pack>\tools\md2tistory.mjs <원고.md> --out posts\<id>\post.json --id <id
 - **간격·중복 방지**: `state.json` 발행 이력 + `minGapHours 4.5`(하한 4h) + 하루 2편(`dailyLimit: 2`) 가드. `--publish-now`도 오늘 2편을 이미 발행했으면 SKIP.
 - **발행 직전 잠금**: `logs\pending-publish.json` 을 쓰고 발행 확인 후 삭제. 이전 실행이 도중에 끝났으면 RSS로 결과를 확인해 복구(`rss-recovery`)하고, 확인 안 되면 중복 발행을 막기 위해 멈춤(exit 5).
 - **품질 가드**: 원문 마크다운 표(`| --- |`)·`#` 잔존, `<th>`/`<caption>`, 금지어(`무조건`, `100%`), FAQ·`이 글의 기준과 출처` 누락, 공백 제외 2,000자 미달, 표 없음 → 발행하지 않음.
-- **자동 발행은 새 글만**: 기존 글 열람·수정·삭제 코드 없음.
+- **자동 발행은 새 글만**: 예약 실행은 새 글 작성만 합니다. 기존 글 수정은 명시적인 `--update-log=<번호>` (또는 래퍼 `-UpdateLog`) 로만 동작하며, 해당 글 제목이 원고와 일치할 때만 이미지가 빠진 부분을 채웁니다. 기존 글 삭제 코드는 없습니다.
 
 ## 종료 코드
 
-`0` 정상(발행/SKIP/dry-run/selftest/login OK) · `1` 일반 오류 · `2` 로그인 필요(180초 초과) · `3` 다른 블로그 계정 로그인 · `4` 브라우저 실패/PROFILE_BUSY · `5` 발행 결과 미확인(중복 방지 잠금) · `6` CAPTCHA
+`0` 정상(발행/SKIP/dry-run/update-log/selftest/login OK) · `1` 일반 오류 · `2` 로그인 필요(180초 초과) · `3` 다른 블로그 계정 로그인 · `4` 브라우저 실패/PROFILE_BUSY/**IMAGES_REQUIRED(이미지 없음)** · `5` 발행/라이브 검증 미확인 · `6` CAPTCHA
 
 ## 수동 명령 (C:\tistory-publisher)
 
@@ -88,6 +143,9 @@ powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -D
 powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -DryRun -Rehearse
 powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -Plan
 powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -PublishNow
+powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -UpdateLog 102 -DryRun
+powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -UpdateLog 102
+powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -SelfTest
 ```
 
 ## 문제 해결
@@ -98,3 +156,7 @@ powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -P
 | `LOGIN_REQUIRED` (exit 2) | `run_tistory.ps1 -CheckLogin` 실행 → 열린 Chrome 창에서 카카오 로그인(180초) |
 | `DRY-RUN FAILED` | `C:\tistory-publisher\logs\dom-*\probe.json`·`screen.png` 확인 (에디터 UI가 바뀌면 셀렉터 보정) |
 | `MANUAL_CHECK` (exit 5) | `C:\tistory-publisher\logs\pending-publish.json` 확인 → 티스토리 관리 화면에서 글 게시 여부를 본 뒤, 게시됐으면 `state.json`에 기록하거나 pending 파일 삭제 |
+| `IMAGES_REQUIRED` (exit 4) | post.json 에 `images[{file, alt, position}]` 추가(필수) — 정말 예외일 때만 `-AllowNoImages` |
+| 이미지 업로드 실패 (exit 1) | `logs\diag-*.json`·`error-*.png` 확인. 에디터에 툴바 사진 버튼이 없으면 `S.imageButtons` 셀렉터 보정 필요 (`--dry-run --rehearse` 로 `imgBtn`/`fileInputs` 확인) |
+| `UPDATE-LOG 중단` (exit 1) | 편집 화면 제목이 원고 제목과 다름 — 글 번호와 queue `post.title` 을 확인 |
+| `liveImages=N/M` (exit 5) | 수정은 저장됐을 수 있으나 라이브 HTML 에서 이미지가 덜 보임 — 잠시 후 티스토리 글을 직접 확인 |

@@ -19,7 +19,7 @@
     "keepDefaultIfCategoryMissing": true
   },
   "generatedAt": "2026-12-24T08:20:00+09:00",
-  "note": "티스토리(dodoapple0331.tistory.com) 전용 자동 발행 큐. Windows Task Scheduler 'TistoryAutoPublish' 가 매일 09:30·14:30 두 번 실행한다. publishAfter(KST) 이후이고 마지막 발행 후 minGapHours(4.5h, 하한 4h) 경과 + 오늘(KST) dailyLimit(2편) 미달일 때 미발행 글 중 가장 이른 1편만 발행한다. --publish-now 는 publishAfter/간격을 건너뛰고 바로 발행하지만 '오늘 이미 dailyLimit 편 발행' 중복 방지 가드는 유지한다. 카테고리는 요청값이 블로그에 없으면 categoryFallbacks 순서로 자동 대체하고, 그것도 없으면 기본 카테고리를 유지한다(멈추지 않음).",
+  "note": "티스토리(dodoapple0331.tistory.com) 전용 자동 발행 큐. Windows Task Scheduler 'TistoryAutoPublish' 가 매일 09:30·14:30 두 번 실행한다. publishAfter(KST) 이후이고 마지막 발행 후 minGapHours(4.5h, 하한 4h) 경과 + 오늘(KST) dailyLimit(2편) 미달일 때 미발행 글 중 가장 이른 1편만 발행한다. --publish-now 는 publishAfter/간격을 건너뛰고 바로 발행하지만 '오늘 이미 dailyLimit 편 발행' 중복 방지 가드는 유지한다. 카테고리는 요청값이 블로그에 없으면 categoryFallbacks 순서로 자동 대체하고, 그것도 없으면 기본 카테고리를 유지한다(멈추지 않음). 이미지 자동 삽입이 필수다: 각 글의 post.json images[{file, alt, position}] 를 TinyMCE 본문에 자동 업로드·배치하고 첫 이미지를 대표이미지로 지정한다. images 가 비어 있으면 exit 4(IMAGES_REQUIRED)로 중단하며 --allow-no-images 로만 예외를 허용한다. 기존 글 이미지 보완은 --update-log=<글번호> [--dry-run].",
   "posts": [
     {
       "id": "a1-20261224-npay-cake",
@@ -47,8 +47,14 @@
         "tables": 1,
         "faq": 3,
         "h2": 8,
-        "h3": 3
-      }
+        "h3": 3,
+        "images": 3
+      },
+      "images": [
+        "cover.jpg",
+        "table.png",
+        "tips.png"
+      ]
     },
     {
       "id": "b1-20261224-stock-deemed-dividend",
@@ -76,8 +82,14 @@
         "tables": 1,
         "faq": 3,
         "h2": 7,
-        "h3": 3
-      }
+        "h3": 3,
+        "images": 3
+      },
+      "images": [
+        "cover.jpg",
+        "compare.png",
+        "exceptions.png"
+      ]
     }
   ]
 }
