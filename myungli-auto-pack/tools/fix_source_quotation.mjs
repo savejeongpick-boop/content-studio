@@ -1,31 +1,38 @@
 #!/usr/bin/env node
 // C:\myungli-publisher\tools\fix_source_quotation.mjs
-// myungli 블로그의 이미 발행된 6편에서 Naver SmartEditor ONE 이 '이 글의 기준과 출처' 블록을
+// myungli / savejeong 블로그의 이미 발행된 글에서 Naver SmartEditor ONE 이 '이 글의 기준과 출처' 블록을
 // se-quotation(인용구) 컴포넌트로 감싸버린 것을 차분한 회색 안내 문단(<p>)으로 바꾼다.
 //
-//  대상 (2026-12-24 09:33 KST m.blog.naver.com/myungli/{logNo} 실측):
-//    224525806477  #1 쿠쿠 음식물처리기 (쇼핑커넥트)
-//    224525805169  #2 크룹스 커피머신 (쇼핑커넥트)
-//    224526816478  #3 스파오 웜테크 레깅스·타이즈 (쇼핑커넥트)
-//    224528235348  #4 올지 논슬립 옷걸이 (쇼핑커넥트)
-//    224526131420  프리랜서 원천징수 (정보글)
-//    224527563676  2027년 청년 버팀목 전세대출 (정보글)
+//  대상 (2026-12-24 10:02 KST m.blog.naver.com/{blog}/{logNo} 실측):
+//    --blog=myungli (기본, 7편)
+//      224525806477  #1 쿠쿠 음식물처리기 (쇼핑커넥트)
+//      224525805169  #2 크룹스 커피머신 (쇼핑커넥트)
+//      224526816478  #3 스파오 웜테크 레깅스·타이즈 (쇼핑커넥트)
+//      224528235348  #4 올지 논슬립 옷걸이 (쇼핑커넥트)
+//      224526131420  프리랜서 원천징수 (정보글)
+//      224527563676  2027년 청년 버팀목 전세대출 (정보글)
+//      224528952980  2027년 공모주 청약 (정보글, 2026-12-24 10:00 발행)
+//    --blog=savejeong (2편 · blogId=savejeong · 프로필 C:\savejeong-profile)
+//      224527917825  크리스마스 25일 이마트·백화점 문 열까요?
+//      224526033585  버거킹 2개 6,000원
 //
 //  원칙
 //    - 제목·OG 쇼핑커넥트 카드·태그·카테고리·이미지·대가성 고지·다른 소제목은 건드리지 않는다.
 //    - '기준과 출처'를 담은 se-quotation 이 정확히 1개일 때만 수정한다. 없으면 이미 고친 글(SKIP).
 //    - 저장(수정) 버튼을 누르기 전에 같은 화면에서 [제목][OG 카드 수·링크][다른 컴포넌트 전체 텍스트]를
 //      수정 전 스냅샷과 대조한다. 하나라도 다르면 저장하지 않고 안전 중단(exit 7).
-//    - 저장 후에는 모바일 공개 페이지(m.blog.naver.com/myungli/{logNo})에서 '기준과 출처'가
+//    - 저장 후에는 모바일 공개 페이지(m.blog.naver.com/{blog}/{logNo})에서 '기준과 출처'가
 //      se-quotation 밖으로 나왔는지 확인한다.
 //
 //  사용 (C:\myungli-publisher 에서):
-//    node tools\fix_source_quotation.mjs --selftest            브라우저 없이 정적 점검
+//    node tools\fix_source_quotation.mjs --selftest            브라우저 없이 정적 점검 (기본 myungli 7편)
+//    node tools\fix_source_quotation.mjs --selftest --blog=savejeong   savejeong 2편 점검
 //    node tools\fix_source_quotation.mjs --dry-run             수정 화면만 열어 대상 점검 (편집·저장 안 함)
 //    node tools\fix_source_quotation.mjs --dry-run --limit=1   첫 대상 1편만 점검
 //    node tools\fix_source_quotation.mjs --rehearse --limit=1  편집·검증까지 해 보고 저장은 안 함
 //    node tools\fix_source_quotation.mjs --limit=1             첫 대상 1편 실제 수정
-//    node tools\fix_source_quotation.mjs                        6편 실제 수정 (이미 고친 글은 SKIP)
+//    node tools\fix_source_quotation.mjs                        myungli 7편 실제 수정 (이미 고친 글은 SKIP)
+//    node tools\fix_source_quotation.mjs --blog=savejeong       savejeong 2편 실제 수정 (프로필 C:\savejeong-profile)
 //    node tools\fix_source_quotation.mjs --logno=224525806477  특정 logNo 만
 //
 //  종료 코드: 0 성공/SKIP/dry-run/rehearse/selftest, 1 일반 오류, 2 로그인 필요, 4 브라우저 실패,
@@ -36,25 +43,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // ------------------------------------------------------------------ 설정
-
-const BLOG_ID = "myungli";
-const HOME_DIR = process.env.MYUNGLI_HOME || "C:\\myungli-publisher";
-const PROFILE_DIR = process.env.MYUNGLI_PROFILE || "C:\\myungli-profile";
-const LOG_DIR = path.join(HOME_DIR, "logs");
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-
-const PUBLISHED_HOST = process.env.MYUNGLI_PUBLISHED_HOST || "blog.naver.com";
-
-const RAW_SCALE = Number(process.env.MYUNGLI_TIMEOUT_SCALE || 1);
-const SCALE = Number.isFinite(RAW_SCALE) && RAW_SCALE > 0 ? RAW_SCALE : 1;
-function T(ms) {
-  return Math.max(120, Math.round(ms * SCALE));
-}
-
-const HEADLESS = process.env.MYUNGLI_HEADLESS === "1";
-// 운영 기본값은 항상 true. 로컬 mock 테스트에서만 MYUNGLI_TEST_NO_SANDBOX=1 사용.
-const TEST_NO_SANDBOX = process.env.MYUNGLI_TEST_NO_SANDBOX === "1";
-const CHROMIUM_SANDBOX = !TEST_NO_SANDBOX;
 
 const ARGS = process.argv.slice(2);
 const SELFTEST = ARGS.includes("--selftest");
@@ -84,15 +72,71 @@ const EXIT = {
   SAFE_STOP: 7,
 };
 
-// 수정 대상 6편 — logNo / 구분 / 수정 화면 제목에 반드시 있어야 하는 키워드(다른 글 오수정 방지)
-const TARGETS = [
-  { logNo: "224525806477", kind: "SC #1", expect: "쿠쿠 음식물처리기" },
-  { logNo: "224525805169", kind: "SC #2", expect: "크룹스 초슬림 커피머신" },
-  { logNo: "224526816478", kind: "SC #3", expect: "스파오 웜테크 레깅스" },
-  { logNo: "224528235348", kind: "SC #4", expect: "올지 논슬립 옷걸이" },
-  { logNo: "224526131420", kind: "INFO", expect: "프리랜서 원천징수" },
-  { logNo: "224527563676", kind: "INFO", expect: "청년 버팀목 전세대출" },
-];
+// 블로그별 설정 — --blog=myungli(기본) | savejeong
+//   대상: logNo / 구분 / 수정 화면 제목에 반드시 있어야 하는 키워드(다른 글 오수정 방지)
+const BLOG_DEFS = {
+  myungli: {
+    blogId: "myungli",
+    home: "C:\\myungli-publisher",
+    profile: "C:\\myungli-profile",
+    homeEnv: "MYUNGLI_HOME",
+    profileEnv: "MYUNGLI_PROFILE",
+    targets: [
+      { logNo: "224525806477", kind: "SC #1", expect: "쿠쿠 음식물처리기" },
+      { logNo: "224525805169", kind: "SC #2", expect: "크룹스 초슬림 커피머신" },
+      { logNo: "224526816478", kind: "SC #3", expect: "스파오 웜테크 레깅스" },
+      { logNo: "224528235348", kind: "SC #4", expect: "올지 논슬립 옷걸이" },
+      { logNo: "224526131420", kind: "INFO", expect: "프리랜서 원천징수" },
+      { logNo: "224527563676", kind: "INFO", expect: "청년 버팀목 전세대출" },
+      { logNo: "224528952980", kind: "INFO", expect: "2027년 공모주 청약" },
+    ],
+  },
+  savejeong: {
+    blogId: "savejeong",
+    home: "C:\\savejeong-publisher",
+    profile: "C:\\savejeong-profile",
+    homeEnv: "SAVEJEONG_HOME",
+    profileEnv: "SAVEJEONG_PROFILE",
+    targets: [
+      { logNo: "224527917825", kind: "INFO", expect: "크리스마스 25일 이마트" },
+      { logNo: "224526033585", kind: "INFO", expect: "버거킹 2개" },
+    ],
+  },
+};
+
+const BLOG_KEY = String(argValue("--blog") || process.env.FIX_SOURCE_BLOG || "myungli").trim().toLowerCase();
+const BLOG_DEF = Object.prototype.hasOwnProperty.call(BLOG_DEFS, BLOG_KEY) ? BLOG_DEFS[BLOG_KEY] : null;
+if (!BLOG_DEF) {
+  console.log("[ERROR] 알 수 없는 --blog 값: " + BLOG_KEY + " (가능: " + Object.keys(BLOG_DEFS).join(" | ") + ")");
+  process.exit(EXIT.ERROR);
+}
+const BLOG_ID = BLOG_DEF.blogId;
+const TARGETS = BLOG_DEF.targets.slice();
+
+function envPick(names) {
+  for (const n of names) {
+    if (n && Object.prototype.hasOwnProperty.call(process.env, n) && process.env[n] !== "") return process.env[n];
+  }
+  return "";
+}
+
+const HOME_DIR = envPick([BLOG_DEF.homeEnv, "FIX_SOURCE_HOME"]) || BLOG_DEF.home;
+const PROFILE_DIR = envPick([BLOG_DEF.profileEnv, "FIX_SOURCE_PROFILE"]) || BLOG_DEF.profile;
+const LOG_DIR = path.join(HOME_DIR, "logs");
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+const PUBLISHED_HOST = envPick(["FIX_SOURCE_PUBLISHED_HOST", "MYUNGLI_PUBLISHED_HOST"]) || "blog.naver.com";
+
+const RAW_SCALE = Number(process.env.MYUNGLI_TIMEOUT_SCALE || 1);
+const SCALE = Number.isFinite(RAW_SCALE) && RAW_SCALE > 0 ? RAW_SCALE : 1;
+function T(ms) {
+  return Math.max(120, Math.round(ms * SCALE));
+}
+
+const HEADLESS = process.env.MYUNGLI_HEADLESS === "1";
+// 운영 기본값은 항상 true. 로컬 mock 테스트에서만 MYUNGLI_TEST_NO_SANDBOX=1 사용.
+const TEST_NO_SANDBOX = process.env.MYUNGLI_TEST_NO_SANDBOX === "1";
+const CHROMIUM_SANDBOX = !TEST_NO_SANDBOX;
 
 function editUrlFor(logNo) {
   const tmpl = process.env.MYUNGLI_EDIT_URL || "https://blog.naver.com/PostUpdateForm.naver?blogId=" + BLOG_ID + "&logNo={logNo}";
@@ -631,11 +675,31 @@ function sourceParagraphHtmlFromLines(lines) {
   );
 }
 
+function cleanSourceLine(s) {
+  let out = String(s == null ? "" : s);
+  // 긴 URL(참고 링크)은 화면에서 뺀다 — 기관·문서 이름과 확인일은 원문 그대로 남겨 추적 가능하게 둔다.
+  out = out.replace(/[(<]?\s*(?:https?:\/\/|www\.)[^\s)>]+\)?/gi, " ");
+  out = out.replace(/\s+/g, " ");
+  out = out.replace(/\s+,/g, ",").replace(/,\s*,+/g, ",");
+  out = out.replace(/^[\s,·|-]+|[\s,·|-]+$/g, "");
+  return out.trim();
+}
+
+// 화면에는 차분하고 짧은 블록 하나로: 헤더(■ 제거) + 출처 1줄 + 확인일 1줄 (최대 3줄, 긴 URL 없음).
 function buildExpectedFromLines(lines) {
   const cleaned = (lines || []).map((s) => String(s).trim()).filter((s) => s.length > 0);
   if (!cleaned.length) return null;
-  const head = cleaned[0].replace(/^■\s*/, "");
-  const outLines = [head].concat(cleaned.slice(1));
+  const head = cleanSourceLine(cleaned[0]).replace(/^■\s*/, "").trim();
+  const rest = cleaned
+    .slice(1)
+    .map(cleanSourceLine)
+    .filter((s) => s.length > 0);
+  const isDate = (s) => /^(확인일|기준일|조회일)/.test(s) || s.indexOf("확인일") >= 0;
+  const dateLines = rest.filter(isDate);
+  const srcLines = rest.filter((s) => !isDate(s));
+  const outLines = [head];
+  if (srcLines.length) outLines.push(srcLines.join(", "));
+  if (dateLines.length) outLines.push(dateLines.join(" · "));
   return {
     lines: outLines,
     head: head,
@@ -1740,18 +1804,33 @@ function runSelftest() {
     if (!cond) problems.push(msg);
   };
 
-  // 1) 대상 목록
-  ok(TARGETS.length === 6, "TARGETS length !== 6 (" + TARGETS.length + ")");
+  // 1) 대상 목록 / 블로그 설정 (--blog=myungli 기본 7편 · savejeong 2편)
+  const wantTargets =
+    BLOG_KEY === "savejeong"
+      ? ["224527917825", "224526033585"]
+      : ["224525806477", "224525805169", "224526816478", "224528235348", "224526131420", "224527563676", "224528952980"];
+  ok(TARGETS.length === wantTargets.length, "TARGETS length !== " + wantTargets.length + " (" + TARGETS.length + ", blog=" + BLOG_KEY + ")");
   ok(new Set(TARGETS.map((t) => t.logNo)).size === TARGETS.length, "duplicate target logNo");
-  for (const n of ["224525806477", "224525805169", "224526816478", "224528235348", "224526131420", "224527563676"]) {
+  for (const n of wantTargets) {
     ok(
       TARGETS.some((t) => t.logNo === n),
       "missing target " + n
     );
   }
+  ok(BLOG_ID === BLOG_KEY, "BLOG_ID mismatch: " + BLOG_ID + " vs " + BLOG_KEY);
+  ok(
+    BLOG_DEF.profile === (BLOG_KEY === "savejeong" ? "C:\\savejeong-profile" : "C:\\myungli-profile"),
+    "default profile mismatch (" + BLOG_KEY + "): " + BLOG_DEF.profile
+  );
+  ok(
+    BLOG_DEF.home === (BLOG_KEY === "savejeong" ? "C:\\savejeong-publisher" : "C:\\myungli-publisher"),
+    "default home mismatch (" + BLOG_KEY + "): " + BLOG_DEF.home
+  );
   for (const t of TARGETS) ok(!!t.expect && t.expect.length >= 3, t.logNo + ": expect keyword missing");
   ok(editUrlFor("224525806477").indexOf("logNo=224525806477") >= 0, "editUrlFor must carry logNo");
   ok(liveVerifyUrl("224525806477").indexOf("224525806477") >= 0, "liveVerifyUrl must carry logNo");
+  if (!process.env.MYUNGLI_EDIT_URL) ok(editUrlFor("224525806477").indexOf("blogId=" + BLOG_ID) >= 0, "editUrlFor must carry blogId=" + BLOG_ID);
+  if (!process.env.MYUNGLI_LIVE_VERIFY_URL) ok(liveVerifyUrl("224525806477").indexOf("/" + BLOG_ID + "/") >= 0, "liveVerifyUrl must carry /" + BLOG_ID + "/");
 
   // 2) 문단 HTML 빌더 / 줄 파싱
   const lines1 = quoteLinesFromText("■ 이 글의 기준과 출처\n쿠쿠 공식몰(2026.12.21), 브랜드커넥트 상품 화면\n확인일 2026-12-21");
@@ -1769,6 +1848,27 @@ function runSelftest() {
   ok(lines2.length === 2 && lines2[0] === "■ 기준과 출처 (2026.12.23)", "zero-width/nbsp cleanup: " + JSON.stringify(lines2));
   const exp2 = buildExpectedFromLines(lines2);
   ok(exp2.head === "기준과 출처 (2026.12.23)" && exp2.flat === "기준과출처(2026.12.23)MicrosoftExcel지원문서", "expected #2 mismatch: " + exp2.flat);
+
+  // 2-b) 간결한 출처 블록: 긴 URL 제거 · 출처 이름/확인일 원문 유지 · 헤더 + 최대 2줄
+  const expUrl = buildExpectedFromLines(
+    quoteLinesFromText("■ 이 글의 기준과 출처\n기관 안내(2026.12.23), https://example.com/very/long/path?x=1 , 보도자료\n확인일 2026-12-23")
+  );
+  ok(
+    expUrl.lines.length === 3 &&
+      expUrl.lines[1].indexOf("http") < 0 &&
+      expUrl.lines[1].indexOf("www.") < 0 &&
+      expUrl.lines[1].indexOf("기관 안내(2026.12.23)") >= 0 &&
+      expUrl.lines[1].indexOf("보도자료") >= 0,
+    "URL strip / keep source names: " + JSON.stringify(expUrl.lines)
+  );
+  ok(expUrl.lines[2] === "확인일 2026-12-23" && expUrl.html.indexOf("확인일 2026-12-23") >= 0, "확인일 line must stay verbatim");
+  ok(expUrl.html.indexOf("http") < 0 && expUrl.plain.indexOf("http") < 0, "rendered/plain source block must not carry URLs");
+  const exp4 = buildExpectedFromLines(quoteLinesFromText("■ 기준과 출처\n출처 A\n출처 B\n출처 C\n확인일 2026-12-23"));
+  ok(
+    exp4.lines.length === 3 && exp4.lines[1] === "출처 A, 출처 B, 출처 C" && exp4.lines[2] === "확인일 2026-12-23",
+    "cap to header + 2 lines: " + JSON.stringify(exp4.lines)
+  );
+  ok(exp1.lines.length === 3 && exp1.html.indexOf("border-top") < 0 && exp1.html.indexOf("padding") < 0, "source block must stay concise borderless <p>");
 
   // 3) 공개(모바일) 페이지 분석기 — 실제 마크업 형태 최소 픽스처
   const fxOg = '<div class="se-component se-oglink se-l-default" id="SE-8"><a href="https://naver.me/ABC">브랜드 상품 카드</a></div>';
@@ -1851,6 +1951,12 @@ function runSelftest() {
     "224528235348",
     "224526131420",
     "224527563676",
+    "224528952980",
+    "224527917825",
+    "224526033585",
+    "--blog",
+    "savejeong-profile",
+    "cleanSourceLine",
     "PostUpdateForm.naver",
     ".se-quotation",
     ".se-oglink",
@@ -1879,9 +1985,11 @@ function runSelftest() {
     return EXIT.ERROR;
   }
   console.log(
-    "[SELFTEST OK] targets=" +
+    "[SELFTEST OK] blog=" +
+      BLOG_KEY +
+      " targets=" +
       TARGETS.length +
-      " · quote-lines/html/analyzer/live-check/verifyConverted/sameSnapshot/classify + source checks passed (" +
+      " · quote-lines/html/concise-source/analyzer/live-check/verifyConverted/sameSnapshot/classify + source checks passed (" +
       Buffer.byteLength(src, "utf8") +
       " bytes)"
   );
@@ -1901,7 +2009,7 @@ function printSummary(summary) {
 async function main() {
   ensureLogDir();
   const targets = selectTargets();
-  event("START", "fix_source_quotation mode=" + MODE + " targets=" + targets.map((t) => t.logNo).join(",") + " profile=" + PROFILE_DIR + " home=" + HOME_DIR);
+  event("START", "fix_source_quotation mode=" + MODE + " blog=" + BLOG_ID + " targets=" + targets.map((t) => t.logNo).join(",") + " profile=" + PROFILE_DIR + " home=" + HOME_DIR);
   if (!targets.length) {
     event("WARN", "처리할 대상이 없습니다.");
     return EXIT.OK;
@@ -1957,13 +2065,15 @@ async function main() {
 function printHelp() {
   console.log(
     [
-      "fix_source_quotation.mjs — myungli 6편의 '기준과 출처' se-quotation → 일반 문단(<p>) 교체",
+      "fix_source_quotation.mjs — " + BLOG_ID + " 블로그 '기준과 출처' se-quotation → 짧은 회색 문단(<p>) 교체",
       "",
-      "  node tools\\fix_source_quotation.mjs --selftest",
-      "  node tools\\fix_source_quotation.mjs --dry-run [--limit=N] [--logno=...]",
-      "  node tools\\fix_source_quotation.mjs --rehearse [--limit=N]",
-      "  node tools\\fix_source_quotation.mjs [--limit=N] [--logno=224525806477]",
+      "  node tools\\fix_source_quotation.mjs --selftest [--blog=myungli|savejeong]",
+      "  node tools\\fix_source_quotation.mjs --dry-run [--blog=myungli|savejeong] [--limit=N] [--logno=...]",
+      "  node tools\\fix_source_quotation.mjs --rehearse [--blog=myungli|savejeong] [--limit=N]",
+      "  node tools\\fix_source_quotation.mjs [--blog=myungli|savejeong] [--limit=N] [--logno=224525806477]",
+      "    (--blog 생략 시 myungli. savejeong 은 blogId=savejeong · 프로필 C:\\savejeong-profile 자동 사용)",
       "",
+      "  blog=" + BLOG_ID + " · profile=" + PROFILE_DIR,
       "  대상: " + TARGETS.map((t) => t.logNo + "(" + t.kind + ")").join(", "),
     ].join("\n")
   );
