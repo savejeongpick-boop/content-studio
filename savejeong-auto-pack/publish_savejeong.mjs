@@ -41,6 +41,16 @@ import { chromium } from "playwright-core";
 const BLOG_ID = "savejeong";
 const FORBIDDEN_TAG = "내돈내산";
 const DISCLOSURE_TEXT = "이 포스팅은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다.";
+// 여행 커넥트(Naver Travel Connect) 글 전용: 공식 고지 첫 블록 + 발급된 naver.me 링크 + 비경험 고지.
+const TRAVEL_KIND = "travel-connect";
+const TRAVEL_DISCLOSURE_TEXT = "이 포스팅은 네이버 여행 커넥트 활동의 일환으로, 예약 발생 시 수수료를 제공받습니다.";
+const TRAVEL_HONEST_LINE = "직접 다녀온 후기는 아닙니다";
+const TRAVEL_LINK_ONE_RE = /https:\/\/naver\.me\/[A-Za-z0-9]+/;
+const TRAVEL_LINK_RE = /https:\/\/naver\.me\/[A-Za-z0-9]+/g;
+// 직접 다녀온 듯한 후기·체험 표현은 여행 커넥트 글에서 금지한다(공개 상품 정보만 정리).
+const FAKE_EXPERIENCE_RE = /다녀왔|먹어보니|가보니|체험해보니|직접\s*가본|직접\s*먹어본|실제로\s*가서/;
+// 기준과 출처 블록 헤더: '■ 이 글의 기준과 출처' / '■ 기준과 출처' / '이 글의 기준과 출처' 모두 인식.
+const SOURCE_HEAD_RE = /^■?\s*(이 글의\s*)?기준과 출처/;
 // Windows Chrome 샌드박스: true 여야 Playwright 가 --no-sandbox 를 붙이지 않아
 // "지원되지 않는 명령줄 플래그(--no-sandbox)" 경고 배너가 뜨지 않는다.
 // 운영 기본값은 항상 true. 로컬 모의 테스트에서만 SAVEJEONG_TEST_NO_SANDBOX=1 사용.
@@ -70,6 +80,8 @@ const RAW_AUTO_LOGIN_WAIT_SEC = Number(process.env.SAVEJEONG_AUTO_LOGIN_WAIT_SEC
 const AUTO_LOGIN_WAIT_SEC = Number.isFinite(RAW_AUTO_LOGIN_WAIT_SEC) && RAW_AUTO_LOGIN_WAIT_SEC > 0 ? Math.round(RAW_AUTO_LOGIN_WAIT_SEC) : 180;
 const AUTO_LOGIN_WAIT_MS = T(Math.max(5, AUTO_LOGIN_WAIT_SEC) * 1000);
 // savejeong 은 순수 정보글 전용: 대가성·광고 문구가 본문에 들어가면 발행하지 않는다(애드포스트 보류·쇼핑커넥트 미사용).
+// 예외는 kind="travel-connect" 글 하나뿐 — 첫 블록에 네이버 여행 커넥트 공식 고지(TRAVEL_DISCLOSURE_TEXT)를
+// 정확히 그 문구로 넣은 경우에만 이 문구를 허용하고, 그 밖의 대가성·광고 문구는 여전히 차단한다(loadPost).
 const AD_PHRASE_RE = /수수료를?\s*제공받|대가\s*받고|대가성|광고\s*포함|제휴\s*수수료|내돈내산/;
 
 const EXIT = {
@@ -453,6 +465,11 @@ async function loadPost(entry) {
   if (String(entry.id || doc.id || "").indexOf("shopping-") === 0) {
     throw new StageError("compliance", "savejeong 팩은 순수 정보글 전용입니다 — 쇼핑커넥트(shopping-) 글은 발행하지 않습니다 (" + entry.id + ")", EXIT.ERROR);
   }
+  const kind = String(entry.kind || doc.kind || "").trim();
+  const isTravelConnect = kind === TRAVEL_KIND;
+  if (String(entry.id || doc.id || "").indexOf("travel-") === 0 && !isTravelConnect) {
+    throw new StageError("compliance", "travel- 글로 시작하는 글은 kind=\"" + TRAVEL_KIND + "\" 가 있어야 합니다 (" + entry.id + ")", EXIT.ERROR);
+  }
   const images = blocks.filter((b) => b.type === "image").map((b) => String(b.file || ""));
   for (const f of images) {
     if (!f) throw new StageError("assets", "image block 에 file 이 없습니다 (" + blocksPath + ")", EXIT.ERROR);
@@ -469,7 +486,49 @@ async function loadPost(entry) {
   if (allText.indexOf(FORBIDDEN_TAG) >= 0) {
     throw new StageError("compliance", "FORBIDDEN: #" + FORBIDDEN_TAG + " 문구가 들어 있어 발행하지 않습니다 (" + entry.id + ").", EXIT.ERROR);
   }
-  if (allText.indexOf(DISCLOSURE_TEXT) >= 0 || AD_PHRASE_RE.test(allText)) {
+  const entryAff = String(entry.affiliateUrl || "").trim();
+  const docAff = String(doc.affiliateUrl || "").trim();
+  if (entryAff && docAff && entryAff !== docAff) {
+    throw new StageError("compliance", "affiliateUrl 이 queue 와 post.json 에서 다릅니다 (" + entry.id + ")", EXIT.ERROR);
+  }
+  const affiliateUrl = entryAff || docAff;
+  if (isTravelConnect) {
+    // 1) 공정위·네이버 여행 커넥트 공식 고지: 반드시 첫 블록(notice)에 정확히 이 문구. 다른 notice 블록 금지.
+    const first = blocks[0];
+    if (!first || first.type !== "notice" || String(first.text || "").trim() !== TRAVEL_DISCLOSURE_TEXT) {
+      throw new StageError(
+        "compliance",
+        "여행 커넥트 글은 첫 블록이 공식 고지여야 합니다: \"" + TRAVEL_DISCLOSURE_TEXT + "\" (" + entry.id + ")",
+        EXIT.ERROR
+      );
+    }
+    for (let i = 1; i < blocks.length; i++) {
+      if (blocks[i].type === "notice") throw new StageError("compliance", "notice(고지) 블록은 첫 블록 하나만 둘 수 있습니다 (" + entry.id + ")", EXIT.ERROR);
+    }
+    // 2) 발급된 제휴 링크(naver.me)를 변형 없이 그대로 담아야 하고, 다른 naver.me 링크가 섞이면 안 된다.
+    if (!/^https:\/\/naver\.me\/[A-Za-z0-9]+$/.test(affiliateUrl)) {
+      throw new StageError("compliance", "여행 커넥트 글에는 발급된 https://naver.me/ 링크(affiliateUrl)가 필요합니다 (" + entry.id + ")", EXIT.ERROR);
+    }
+    const links = allText.match(TRAVEL_LINK_RE) || [];
+    if (links.indexOf(affiliateUrl) < 0) {
+      throw new StageError("compliance", "본문에 발급된 제휴 링크가 없습니다: " + affiliateUrl + " (" + entry.id + ")", EXIT.ERROR);
+    }
+    for (const l of links) {
+      if (l !== affiliateUrl) throw new StageError("compliance", "발급 링크 외의 naver.me 링크가 들어 있습니다: " + l + " (" + entry.id + ")", EXIT.ERROR);
+    }
+    // 3) 직접 다녀온 듯한 후기·체험 표현 금지 + 비경험 고지 문구 필수.
+    if (FAKE_EXPERIENCE_RE.test(allText)) {
+      throw new StageError("compliance", "여행 커넥트 글에는 직접 다녀온 듯한 후기·체험 표현을 쓰지 않습니다 (" + entry.id + ")", EXIT.ERROR);
+    }
+    if (allText.indexOf(TRAVEL_HONEST_LINE) < 0) {
+      throw new StageError("compliance", "여행 커넥트 글에는 \"" + TRAVEL_HONEST_LINE + "\" 문구가 필요합니다 (" + entry.id + ")", EXIT.ERROR);
+    }
+    // 4) 공식 고지 문구를 뺀 나머지에는 대가성·광고 문구가 여전히 금지.
+    const restText = allText.split(TRAVEL_DISCLOSURE_TEXT).join("\n");
+    if (restText.indexOf(DISCLOSURE_TEXT) >= 0 || AD_PHRASE_RE.test(restText)) {
+      throw new StageError("compliance", "FORBIDDEN: 여행 커넥트 공식 고지 외의 대가성·광고 문구가 들어 있습니다 (" + entry.id + ")", EXIT.ERROR);
+    }
+  } else if (allText.indexOf(DISCLOSURE_TEXT) >= 0 || AD_PHRASE_RE.test(allText)) {
     throw new StageError("compliance", "FORBIDDEN: savejeong 은 순수 정보글 전용이라 대가성·광고 문구를 넣지 않습니다 (" + entry.id + ").", EXIT.ERROR);
   }
   return {
@@ -481,6 +540,9 @@ async function loadPost(entry) {
     title: title,
     category: String(entry.category || doc.category || "").trim(),
     tags: tags,
+    kind: kind,
+    isTravelConnect: isTravelConnect,
+    affiliateUrl: affiliateUrl,
   };
 }
 
@@ -546,6 +608,35 @@ async function selftest() {
       const st = blocksStatsLocal(post.blocks);
       if (st.charsNoSpace < 300) problems.push(tag + ": text too short (" + st.charsNoSpace + ")");
       if (st.quotes < 1) problems.push(tag + ": no quote blocks");
+      // 네이버 홈판 길이: 공백 제외 1,000~1,300자 (기준과 출처·고지 블록 포함, blocksStatsLocal 과 동일 계산)
+      if (st.charsNoSpace < 1000 || st.charsNoSpace > 1300) problems.push(tag + ": naver length out of 1000~1300 (" + st.charsNoSpace + ")");
+      const html = blocksToHtml(post.blocks);
+      // 기준과 출처 블록은 반드시 차분한 회색 <p> 로만 렌더링된다 (blockquote 금지 · ■ 제거 · 헤더 strong #4b5563)
+      const srcBlocks = post.blocks.filter((b) => b.type !== "image" && SOURCE_HEAD_RE.test(String(b.text || "").trim()));
+      if (srcBlocks.length !== 1) problems.push(tag + ": source block(기준과 출처) must appear exactly once (" + srcBlocks.length + ")");
+      for (const sb of srcBlocks) {
+        const srcHtml = blocksToHtml([sb]);
+        if (srcHtml.indexOf("<blockquote") >= 0) problems.push(tag + ": source block rendered as blockquote");
+        if (srcHtml.indexOf('<p style="margin:26px 0 8px 0;padding-top:14px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:13px;line-height:1.65;">') !== 0) {
+          problems.push(tag + ": source block <p> style mismatch");
+        }
+        if (srcHtml.indexOf('<strong style="color:#4b5563;">') < 0) problems.push(tag + ": source header strong style missing");
+        if (srcHtml.indexOf("■") >= 0) problems.push(tag + ": source block must strip ■ in rendered HTML");
+      }
+      // 기준과 출처를 뺀 모든 인용구(blockquote)는 소제목 용구만 허용 — 기준과 출처가 blockquote 로 섞이면 안 된다.
+      const allQuotes = (html.match(/<blockquote /g) || []).length;
+      if (allQuotes !== st.quotes) problems.push(tag + ": blockquote count mismatch (" + allQuotes + " vs quotes " + st.quotes + ")");
+      if (post.isTravelConnect) {
+        // 여행 커넥트: 최상단 앰버 고지 박스 1개 + 클릭 가능한 발급 링크 + 비경험 고지
+        if (!/^<p style="margin:0 0 18px 0;padding:12px 14px;border:1px solid #e6b450;border-radius:8px;background-color:#fff8e1;"><strong style="color:#9a4d00;font-size:18px;font-weight:700;line-height:1.6;">/.test(html)) {
+          problems.push(tag + ": travel-connect top amber disclosure box missing");
+        }
+        if ((html.match(/background-color:#fff8e1/g) || []).length !== 1) problems.push(tag + ": travel-connect must have exactly one disclosure box");
+        if (html.indexOf('<a href="' + post.affiliateUrl + '"') < 0) problems.push(tag + ": affiliate anchor missing in html");
+        if (html.indexOf("직접 다녀온 후기는 아닙니다") < 0) problems.push(tag + ": honest non-experience line missing in html");
+      } else {
+        if (html.indexOf("#fff8e1") >= 0) problems.push(tag + ": notice/disclosure box only allowed for travel-connect");
+      }
     } catch (e) {
       problems.push(tag + ": " + shortErr(e));
     }
@@ -1300,10 +1391,11 @@ function escHtml(s) {
 // ------------------------------------------------------------------ 매거진 서식 HTML 템플릿
 // 2026-12-21 확정 톤 (publish_sc1_final.mjs 1736ee0 / publish_sc_queue.mjs 4242901 와 동일 계열)
 //   1) notice  : 대가성 고지 전용 앰버 박스 (#fff8e1 / #e6b450 / #9a4d00) — 기존 스타일 그대로 유지
-//   2) quote   : 소제목 인용구 — 딥네이비 좌측 바(#1b365d) + 연한 배경(#eef3f9) + 18px 굵게
-//   3) source  : '■ 이 글의 기준과 출처' — 차분한 회색 카드(#f6f7f9 / #6b7280 / 13px)
-//   4) 체크 포인트(첫째,·둘째,·셋째,) — 연한 카드(#fafbfc) + 앰버 좌측 바(#d97706)
-//   5) 본문    : 16px · line-height 1.85 · 아래 여백 15px + 핵심 숫자 딥네이비 굵게
+//   2) source  : '■ 이 글의 기준과 출처' — 차분한 회색 문단 <p> (#6b7280 / 13px / 상단 구분선 #e5e7eb, 헤더 strong #4b5563, ■ 제거). blockquote 금지!
+//   3) quote   : 소제목 인용구 — 딥네이비 좌측 바(#1b365d) + 연한 배경(#eef3f9) + 18px 굵게
+//   4) link    : 'naver.me/...' 제휴 링크 한 줄 — 연한 파랑 박스 + 클릭 가능한 <a href> (URL 변형 금지)
+//   5) 체크 포인트(첫째,·둘째,·셋째,) — 연한 카드(#fafbfc) + 앰버 좌측 바(#d97706)
+//   6) 본문    : 16px · line-height 1.85 · 아래 여백 15px + 핵심 숫자 딥네이비 굵게
 const HL_NUM = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?";
 const HL_SCALE = "(?:조|억|천|백|십|만)";
 const HL_UNIT = "(?:%p?|원|년|월|일|건|명|세(?!대)|개월|개|시간|호|주(?!택))";
@@ -1336,7 +1428,20 @@ function blocksToHtml(blocks) {
           "</strong></p>"
         );
       }
-      // 2) 소제목 인용구 헤더 (딥네이비 좌측 바)
+      // 2) 기준과 출처: 차분한 회색 문단 <p> (숫자 강조 없음 · blockquote 사용 금지 · 헤더의 ■ 제거)
+      //    ^■?\s*(이 글의\s*)?기준과 출처 — '■ 이 글의 기준과 출처' / '■ 기준과 출처' / '이 글의 기준과 출처' 모두 같은 서식.
+      if (SOURCE_HEAD_RE.test(raw)) {
+        const lines = raw.split("\n");
+        const head = lines[0].replace(/^\s*■\s*/, "").trim();
+        const rest = lines.slice(1).map((ln) => escHtml(ln));
+        const body = ['<strong style="color:#4b5563;">' + escHtml(head) + "</strong>"].concat(rest).join("<br>");
+        return (
+          '<p style="margin:26px 0 8px 0;padding-top:14px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:13px;line-height:1.65;">' +
+          body +
+          "</p>"
+        );
+      }
+      // 3) 소제목 인용구 헤더 (딥네이비 좌측 바)
       if (b.type === "quote") {
         return (
           '<blockquote style="margin:26px 0 12px 0;padding:11px 14px;background:#eef3f9;border-left:4px solid #1b365d;color:#1b365d;font-size:18px;font-weight:700;line-height:1.45;">' +
@@ -1344,16 +1449,25 @@ function blocksToHtml(blocks) {
           "</blockquote>"
         );
       }
-      // 3) 기준과 출처: 차분한 회색 카드 (숫자 강조 없음)
-      if (raw.startsWith("■ 이 글의 기준과 출처")) {
-        const slines = raw.split("\n").map(escHtml);
+      // 4) 제휴 링크 한 줄: 클릭 가능한 링크 박스 (발급된 naver.me URL 은 절대 변형하지 않는다)
+      if (TRAVEL_LINK_ONE_RE.test(raw)) {
+        const ll = raw.split("\n").map((ln) =>
+          ln
+            .split(/(https:\/\/naver\.me\/[A-Za-z0-9]+)/g)
+            .map((seg, i) =>
+              i % 2 === 1
+                ? '<a href="' + seg + '" target="_blank" rel="noopener noreferrer" style="color:#1b365d;font-weight:700;text-decoration:underline;">' + seg + "</a>"
+                : escHtml(seg)
+            )
+            .join("")
+        );
         return (
-          '<blockquote style="margin:24px 0 8px 0;padding:12px 14px;background:#f6f7f9;border-left:3px solid #9ca3af;color:#6b7280;font-size:13px;line-height:1.65;">' +
-          slines.join("<br>") +
-          "</blockquote>"
+          '<p style="margin:20px 0;padding:12px 14px;background:#f0f6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:15px;font-weight:700;color:#1b365d;line-height:1.7;">' +
+          ll.join("<br>") +
+          "</p>"
         );
       }
-      // 4) 체크 포인트 문단 (첫째, / 둘째, / 셋째,)
+      // 5) 체크 포인트 문단 (첫째, / 둘째, / 셋째,)
       if (/^(첫째|둘째|셋째),/.test(raw)) {
         const styled = highlightNums(escHtml(raw)).replace(
           /^(첫째,|둘째,|셋째,)/,

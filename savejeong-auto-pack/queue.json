@@ -14,8 +14,8 @@
     ],
     "keepDefaultIfCategoryMissing": true
   },
-  "generatedAt": "2026-12-23T14:10:00+09:00",
-  "note": "savejeong 전용 자동 발행 큐(순수 정보글 전용 — 애드포스트 보류로 대가성/광고 문구 없음). Windows Task Scheduler 'SavejeongBlogAuto' 가 매일 09:00 1회 실행한다. publishAfter(KST) 이후이고 마지막 발행 후 minGapHours(하한 6h) 경과 + 오늘(KST) dailyLimit(1편) 미달일 때 미발행 글 중 가장 이른 1편만 발행한다. --publish-now 는 publishAfter/간격을 건너뛰고 바로 발행하지만 '오늘 이미 발행' 중복 방지 가드는 유지한다. 카테고리는 요청값(짠테크·가계부)이 블로그에 없으면 categoryFallbacks 순서(생활비·고지서→일상·생각→보험)로 자동 대체하고, 그것도 없으면 기본 카테고리를 유지한다(CATEGORY_NOT_FOUND 로 멈추지 않음).",
+  "generatedAt": "2026-12-24T10:00:00+09:00",
+  "note": "savejeong 전용 자동 발행 큐 — 순수 정보글 + 네이버 여행 커넥트(kind=travel-connect) 글. Windows Task Scheduler 'SavejeongBlogAuto' 가 매일 09:00 1회 실행한다. publishAfter(KST) 이후이고 마지막 발행 후 minGapHours(하한 6h) 경과 + 오늘(KST) dailyLimit(1편) 미달일 때 미발행 글 중 가장 이른 1편만 발행한다. --publish-now 는 publishAfter/간격을 건너뛰고 바로 발행하지만 '오늘 이미 발행' 중복 방지 가드는 유지한다. 카테고리는 요청값이 블로그에 없으면 categoryFallbacks 순서로 자동 대체하고, 그것도 없으면 기본 카테고리를 유지한다. kind=travel-connect 글은 첫 블록에 네이버 여행 커넥트 공식 고지(앰버 박스)를 고정하고, 발급된 naver.me 링크(affiliateUrl)를 변형 없이 클릭 링크로 넣으며, '직접 다녀온 후기는 아닙니다' 문구를 포함한다. 그 밖의 대가성·광고 문구와 내돈내산은 loadPost 에서 차단한다. 이 글의 기준과 출처 블록은 모든 글에서 blockquote 가 아닌 차분한 회색 <p> 로 렌더링된다. 2026-12-24 추가: a1-20261224-npay-cake(12-24 09:00 슬롯·정보글), travel-20270111-fukuoka(12-25 09:00), travel-20270121-tsushima(12-26 09:00), travel-20270131-taiwan(12-27 09:00).",
   "posts": [
     {
       "id": "a1-20261222-burgerking",
@@ -79,6 +79,152 @@
       "expected": {
         "charsNoSpace": 1234,
         "quoteCount": 4,
+        "imageCount": 4
+      }
+    },
+    {
+      "id": "a1-20261224-npay-cake",
+      "title": "뚜레쥬르 3만 원 이상 사면 1만 5,000원 적립? 오늘 마감 한스케익까지 Npay 케이크 5곳 조건",
+      "category": "생활비·고지서",
+      "tags": [
+        "뚜레쥬르네이버페이",
+        "뚜레쥬르15000원",
+        "한스케익50%적립",
+        "파리바게뜨케이크할인",
+        "배스킨라빈스30%할인",
+        "파리크라상홀케이크",
+        "Npay연말케이크",
+        "네이버페이케이크할인",
+        "크리스마스케이크할인",
+        "연말케이크행사",
+        "세픽기획"
+      ],
+      "publishAfter": "2026-12-24T09:00:00+09:00",
+      "minGapHours": 6,
+      "dir": "posts\\a1-20261224-npay-cake",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png",
+        "NV_04.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1082,
+        "quoteCount": 5,
+        "imageCount": 4
+      }
+    },
+    {
+      "id": "travel-20270111-fukuoka",
+      "kind": "travel-connect",
+      "title": "출발확정 후쿠오카 3일 84만 원대? 온천 1박·힐튼 1박에 대게·주류 무제한 (2027.01.11 인천 14:45)",
+      "category": "여행·명소·행사",
+      "tags": [
+        "후쿠오카여행",
+        "후쿠오카패키지",
+        "후쿠오카3일",
+        "노랑풍선",
+        "출발확정",
+        "유후인",
+        "구마모토",
+        "나카스크루즈",
+        "힐튼후쿠오카",
+        "기쿠치온천",
+        "여행커넥트",
+        "세픽기획"
+      ],
+      "affiliateUrl": "https://naver.me/GLhqDRpa",
+      "productCode": "JKP1654TW00-20270111",
+      "departureDate": "2027-01-11",
+      "publishAfter": "2026-12-25T09:00:00+09:00",
+      "minGapHours": 6,
+      "dir": "posts\\travel-20270111-fukuoka",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png",
+        "NV_04.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1145,
+        "quoteCount": 5,
+        "imageCount": 4
+      }
+    },
+    {
+      "id": "travel-20270121-tsushima",
+      "kind": "travel-connect",
+      "title": "출발확정 대마도 2일 13만 원 이하? 씨플라워호·이즈하라 호텔·티아라몰 쇼핑 (2027.01.21 부산)",
+      "category": "여행·명소·행사",
+      "tags": [
+        "대마도여행",
+        "대마도2일",
+        "대마도패키지",
+        "모두투어",
+        "출발확정",
+        "이즈하라",
+        "티아라몰",
+        "씨플라워호",
+        "부산대마도",
+        "여행커넥트",
+        "세픽기획"
+      ],
+      "affiliateUrl": "https://naver.me/FbVDTXly",
+      "productCode": "BJC651SFP1-20270121",
+      "departureDate": "2027-01-21",
+      "publishAfter": "2026-12-26T09:00:00+09:00",
+      "minGapHours": 6,
+      "dir": "posts\\travel-20270121-tsushima",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png",
+        "NV_04.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1109,
+        "quoteCount": 5,
+        "imageCount": 4
+      }
+    },
+    {
+      "id": "travel-20270131-taiwan",
+      "kind": "travel-connect",
+      "title": "노쇼핑 대만 3박 4일 104만 원대? 101전망대·천등체험·특식 4회 (2027.01.31 제주항공 인천 10:40)",
+      "category": "여행·명소·행사",
+      "tags": [
+        "대만여행",
+        "대만패키지",
+        "타이베이여행",
+        "대만3박4일",
+        "모두투어",
+        "제주항공",
+        "지우펀",
+        "스펀천등",
+        "101전망대",
+        "노쇼핑대만",
+        "여행커넥트",
+        "세픽기획"
+      ],
+      "affiliateUrl": "https://naver.me/xvCmkA19",
+      "productCode": "ADE9037CMN-20270131",
+      "departureDate": "2027-01-31",
+      "publishAfter": "2026-12-27T09:00:00+09:00",
+      "minGapHours": 6,
+      "dir": "posts\\travel-20270131-taiwan",
+      "blocksFile": "post.json",
+      "images": [
+        "NV_01.png",
+        "NV_02.png",
+        "NV_03.png",
+        "NV_04.png"
+      ],
+      "expected": {
+        "charsNoSpace": 1124,
+        "quoteCount": 5,
         "imageCount": 4
       }
     }

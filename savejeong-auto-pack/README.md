@@ -15,7 +15,7 @@ $f="$env:TEMP\setup_savejeong.ps1"; iwr "https://raw.githubusercontent.com/savej
 3. `node --check` · `--selftest` · `--plan` 검증
 4. `SavejeongBlogAuto` 작업 스케줄러 등록 — **매일 09:00 1트리거** (`NaverClipAutoUpload`·`MyungliAutoPublish`·`MyungliShoppingAuto`는 읽기만 하고 절대 수정하지 않음)
 5. **지금 로그인 확인** (`-CheckLogin`) — 풀렸으면 눈에 보이는 Chrome 창에 네이버 로그인/QR 화면을 열어 최대 180초 대기, 로그인 확인되면 프로필에 저장하고 계속 진행
-6. **오늘 A1(버거킹) 1편 즉시 발행** (`-PublishNow`) — 오늘 이미 발행했으면 `state.json` 중복 방지 가드로 안전하게 SKIP
+6. **오늘 첫 대기 글 1편 즉시 발행** (`-PublishNow`) — 오늘 이미 발행했으면 `state.json` 중복 방지 가드로 안전하게 SKIP
 
 ## 폴더/파일
 
@@ -24,8 +24,10 @@ $f="$env:TEMP\setup_savejeong.ps1"; iwr "https://raw.githubusercontent.com/savej
 | `publish_savejeong.mjs` | savejeong 전용 발행기 (`--login`, `--check-login`, `--publish-now`, `--dry-run [--rehearse]`, `--selftest`, `--plan`, `--post <id>`) |
 | `run_savejeong.ps1` | PowerShell 래퍼 (로그 `logs\savejeong_run.log`, 클립 작업 실행 중이면 최대 120초 대기 후 안전 SKIP, 프로필 락 사전 점검 → `PROFILE_BUSY` exit 4 + 스크린샷) |
 | `setup_savejeong.ps1` | 원클릭 설치기 (위 1줄이 내려받아 실행) |
-| `queue.json` | savejeong 발행 큐 (첫 항목 `a1-20261222-burgerking`, 매일 1편 `dailyLimit`, 하드 갭 6h, 카테고리 폴백) |
+| `queue.json` | savejeong 발행 큐 — `a1-20261222-burgerking` · `a1-20261223-xmas-mart` · `a1-20261224-npay-cake`(정보글) · `travel-20270111-fukuoka` · `travel-20270121-tsushima` · `travel-20270131-taiwan`(여행 커넥트) · 매일 1편 `dailyLimit`, 하드 갭 6h, 카테고리 폴백 |
 | `posts/a1-20261222-burgerking/` | A1 원고 `post.json` + 카드 이미지 `NV_01.png`~`NV_04.png` |
+| `posts/a1-20261224-npay-cake/` | Npay 연말 케이크 5곳 (정보글 · 2026-12-24 09:00 슬롯) |
+| `posts/travel-2027*/` | 여행 커넥트 3편 (`kind: travel-connect` · 후쿠오카 12-25 · 대마도 12-26 · 대만 12-27 09:00 슬롯) |
 
 ## 안전장치
 
@@ -35,6 +37,9 @@ $f="$env:TEMP\setup_savejeong.ps1"; iwr "https://raw.githubusercontent.com/savej
 - **로그인 풀림**: exit 2로 튕기지 않고 headed 로그인 창을 열어 최대 180초 대기, 실패 시 `logs\login-timeout-*.png` 저장 후 exit 2.
 - **중복 방지**: `state.json` 발행 이력 + 하루 1편(`dailyLimit: 1`) 가드 — `--publish-now`도 오늘 이미 발행했으면 SKIP.
 - **순수 정보글**: `내돈내산`·대가성/광고 문구·`shopping-` 글은 `loadPost`에서 차단 (애드포스트 보류 상태라 광고 문구 미사용).
+- **여행 커넥트 글(`kind: travel-connect`)**: 예외적으로 허용되는 유일한 대가성 글. `loadPost`가 (1) **첫 블록 = 네이버 여행 커넥트 공식 고지**(`notice`, 앰버 박스: "이 포스팅은 네이버 여행 커넥트 활동의 일환으로, 예약 발생 시 수수료를 제공받습니다.")만 그 문구 그대로 허용, (2) 큐의 발급 링크(`affiliateUrl`, `https://naver.me/...`)가 본문에 변형 없이 **클릭 링크(`<a href>`)** 로 1개만 있어야 함, (3) `직접 다녀온 후기는 아닙니다` 문구 필수·직접 방문 후기 표현(`다녀왔`·`먹어보니` 등) 금지, (4) `내돈내산`·그 밖의 대가성 문구는 여전히 차단합니다.
+- **기준과 출처 서식**: 모든 글에서 `■ 이 글의 기준과 출처` 블록은 `blockquote`(se-quotation)가 아니라 **차분한 회색 `<p>`**(상단 구분선 #e5e7eb · #6b7280 · 13px · 헤더 `<strong style="color:#4b5563;">` · 렌더링 시 `■` 제거)로만 렌더링됩니다. `--selftest`가 blockquote 0개·스타일 일치를 검사합니다.
+- **홈판 길이**: `--selftest`가 공백 제외 1,000~1,300자(고지·출처 블록 포함)를 검사합니다.
 - **카테고리 폴백**: 요청 카테고리(`짠테크·가계부`)가 블로그에 없으면 `defaults.categoryFallbacks`(`생활비·고지서 → 일상·생각 → 보험 → 짠테크·가계부`) 순서로 대체, 그래도 없으면 에디터 기본 카테고리 유지(멈추지 않음).
 
 ## 종료 코드
