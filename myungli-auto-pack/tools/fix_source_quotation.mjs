@@ -685,9 +685,21 @@ function cleanSourceLine(s) {
   return out.trim();
 }
 
+// SmartEditor ONE 편집 화면에만 있는 빈 입력 안내 문구(플레이스홀더).
+// 인용구 출처 칸(.se-cite)의 "출처 입력" 이 편집 화면 innerText 에 섞여 들어와
+// 공개(m.blog.naver.com) 페이지와 정확히 +5자(출처입력 4자 + join 쉼표 1자)가 어긋났다 (2026-12-24 실측 9편 전부 +5).
+// 빈 안내 문구 "그 자체"인 줄만 버리고, "출처: OO" 처럼 실제 출처를 담은 줄은 절대 건드리지 않는다.
+const PLACEHOLDER_LINE_RE = /^출처를?\s*입력(?:하세요|해\s*주세요|해주세요)?[.…]?$/;
+function isPlaceholderLine(s) {
+  const t = String(s == null ? "" : s).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  return !!t && PLACEHOLDER_LINE_RE.test(t);
+}
+
 // 화면에는 차분하고 짧은 블록 하나로: 헤더(■ 제거) + 출처 1줄 + 확인일 1줄 (최대 3줄, 긴 URL 없음).
 function buildExpectedFromLines(lines) {
-  const cleaned = (lines || []).map((s) => String(s).trim()).filter((s) => s.length > 0);
+  const cleaned = (lines || [])
+    .map((s) => String(s).trim())
+    .filter((s) => s.length > 0 && !isPlaceholderLine(s));
   if (!cleaned.length) return null;
   const head = cleanSourceLine(cleaned[0]).replace(/^■\s*/, "").trim();
   const rest = cleaned
@@ -747,14 +759,55 @@ function makeSnapshot(titleText, compsRaw) {
   };
 }
 
+// 에디터 화면에는 공개 페이지에 없는 안내 문구(플레이스홀더)가 섞여 있다.
+//   예: 인용구 출처 칸(.se-cite)의 "출처 입력" (span.se-placeholder 등) → 공개 페이지에는 없음
+//   → 스냅샷 텍스트는 복제본(cloneNode)에서 플레이스홀더·빈 출처 칸을 걷어낸 뒤 읽는다.
+//   rawText·flatText·lines·titleText 모두 같은 기준(정리된 텍스트)이라 sigOf/verifyConverted 도 일관된다.
 async function editorSnapshot(frame) {
   try {
     const raw = await frame.evaluate(() => {
       const ZW = /[\u200b-\u200d\ufeff]/g;
-      const txt = (el) => String((el && el.innerText) || "").replace(ZW, "");
+      const PH_SEL = ".se-placeholder, .__se_placeholder, .se-blind, [aria-hidden=\"true\"]";
+      const CITE_SEL = ".se-cite, .se-quotation-cite";
+      const PH_LINE_RE = /^출처를?\s*입력(?:하세요|해\s*주세요|해주세요)?[.…]?$/;
+      const BLOCK_TAG = /^(P|DIV|BLOCKQUOTE|LI|UL|OL|H[1-6]|TR|TD|TH|TABLE|SECTION|ARTICLE|FIGURE|FIGCAPTION|CITE|PRE)$/;
+      // 플레이스홀더(.se-placeholder 등)와, 내용이 플레이스홀더뿐이라 비어 버린 출처 칸(.se-cite)을 뺀 복제본.
+      const cleanClone = (el) => {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll(PH_SEL).forEach((n) => n.remove());
+        clone.querySelectorAll(CITE_SEL).forEach((n) => {
+          const t = String(n.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+          if (t.length === 0 || PH_LINE_RE.test(t)) n.remove();
+        });
+        return clone;
+      };
+      // 문서에 붙어 있지 않은 복제본은 innerText 가 textContent 처럼 동작하므로,
+      // 문단·<br> 경계를 줄바꿈으로 살려 원래 innerText 와 같은 텍스트를 만든다.
+      const nodeText = (root) => {
+        let out = "";
+        const walk = (n) => {
+          if (n.nodeType === 3) {
+            out += String(n.nodeValue || "");
+            return;
+          }
+          if (n.nodeType !== 1) return;
+          const tag = String(n.tagName || "").toUpperCase();
+          if (tag === "BR") {
+            out += "\n";
+            return;
+          }
+          if (tag === "SCRIPT" || tag === "STYLE") return;
+          const block = BLOCK_TAG.test(tag);
+          if (block && out && !/\n$/.test(out)) out += "\n";
+          for (let ch = n.firstChild; ch; ch = ch.nextSibling) walk(ch);
+          if (block && out && !/\n$/.test(out)) out += "\n";
+        };
+        walk(root);
+        return out.replace(/\n{2,}/g, "\n").replace(/^\n+|\n+$/g, "");
+      };
+      const cleanText = (el) => String(nodeText(cleanClone(el)) || "").replace(ZW, "");
       const inTitle = (el) => !!(el && el.closest && (el.closest(".se-documentTitle") || el.closest("[data-a11y-title='제목']")));
       const ogSel = ".se-oglink, [class*='se-oglink']";
-      const isQuot = (c) => c.classList.contains("se-quotation") || !!c.querySelector(".se-quotation-container, blockquote.se-quotation-container, .se-quote");
       const comps = Array.from(document.querySelectorAll(".se-component")).filter((c) => !inTitle(c));
       const list = comps.map((c, i) => {
         let type = "other";
@@ -766,18 +819,27 @@ async function editorSnapshot(frame) {
         else if (c.classList.contains("se-video")) type = "video";
         else if (c.classList.contains("se-document")) type = "document";
         const isOg = (c.matches && c.matches(ogSel)) || !!c.querySelector(ogSel) || (!c.classList.contains("se-text") && !!c.querySelector("a[href*='naver.me']"));
-        const rawText = txt(c);
+        const rawText = cleanText(c);
         const flatText = rawText.replace(/\s+/g, "");
         const hrefs = Array.from(c.querySelectorAll("a[href]")).map((a) => String(a.getAttribute("href") || ""));
         const pEls = Array.from(c.querySelectorAll(".se-text-paragraph"));
-        const lines = pEls.length
-          ? pEls
-              .map((p) => String(p.innerText || "").replace(ZW, "").replace(/\u00a0/g, " ").trim())
-              .filter((s) => s.length > 0)
-          : rawText
-              .split(/\n+/)
-              .map((s) => s.trim())
-              .filter((s) => s.length > 0);
+        const lines = [];
+        if (pEls.length) {
+          pEls.forEach((p) => {
+            String(cleanText(p))
+              .split(/\r?\n/)
+              .forEach((ln) => {
+                const v = ln.replace(/\u00a0/g, " ").trim();
+                if (v.length > 0 && !PH_LINE_RE.test(v)) lines.push(v);
+              });
+          });
+        } else {
+          rawText
+            .split(/\n+/)
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0 && !PH_LINE_RE.test(s))
+            .forEach((s) => lines.push(s));
+        }
         return {
           type: type,
           isOg: !!isOg,
@@ -788,7 +850,7 @@ async function editorSnapshot(frame) {
         };
       });
       const titleEl = document.querySelector(".se-documentTitle, [data-a11y-title='제목']");
-      const titleText = titleEl ? String(titleEl.innerText || "").replace(ZW, "").trim() : "";
+      const titleText = titleEl ? String(cleanText(titleEl)).trim() : "";
       return { titleText: titleText, comps: list };
     });
     return makeSnapshot(raw.titleText, raw.comps);
@@ -1103,15 +1165,31 @@ async function pasteViaClipboard(page, html, plain) {
 }
 
 // 대상 인용구(기준과 출처를 담은 se-quotation 1개)의 텍스트 전체를 선택한다.
+// 인용구 출처 칸(.se-cite)의 플레이스홀더("출처 입력" 등)는 공개 페이지에 없는 편집 화면 전용 문구라
+// 선택 범위·문자 수·대상 판별에서 모두 뺀다 (2026-12-24 +5자 버그).
 async function selectQuoteText(frame) {
   try {
     return await frame.evaluate(() => {
       const ZW = /[\u200b-\u200d\ufeff]/g;
+      const PH_SEL = ".se-placeholder, .__se_placeholder, .se-blind, [aria-hidden=\"true\"]";
+      const CITE_SEL = ".se-cite, .se-quotation-cite";
+      const PH_LINE_RE = /^출처를?\s*입력(?:하세요|해\s*주세요|해주세요)?[.…]?$/;
+      // 플레이스홀더와, 내용이 플레이스홀더뿐이라 비어 버린 출처 칸을 뺀 복제본
+      const cleanClone = (el) => {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll(PH_SEL).forEach((n) => n.remove());
+        clone.querySelectorAll(CITE_SEL).forEach((n) => {
+          const t = String(n.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+          if (t.length === 0 || PH_LINE_RE.test(t)) n.remove();
+        });
+        return clone;
+      };
+      const cleanFlat = (el) => String(cleanClone(el).textContent || "").replace(ZW, "").replace(/\s+/g, "");
       document.querySelectorAll("[data-fsq='1']").forEach((e) => e.removeAttribute("data-fsq"));
       const inTitle = (el) => !!(el && el.closest && (el.closest(".se-documentTitle") || el.closest("[data-a11y-title='제목']")));
       const comps = Array.from(document.querySelectorAll(".se-component")).filter((c) => !inTitle(c));
       const hits = comps.filter(
-        (c) => (c.classList.contains("se-quotation") || !!c.querySelector(".se-quotation-container")) && String(c.innerText || "").replace(/\s+/g, "").indexOf("기준과출처") >= 0
+        (c) => (c.classList.contains("se-quotation") || !!c.querySelector(".se-quotation-container")) && cleanFlat(c).replace(ZW, "").indexOf("기준과출처") >= 0
       );
       if (hits.length !== 1) return { ok: false, reason: "quotation-count=" + hits.length };
       const c = hits[0];
@@ -1121,10 +1199,29 @@ async function selectQuoteText(frame) {
       try {
         ed.focus({ preventScroll: true });
       } catch (e) {}
+      const inSkipped = (node) => {
+        const el = node.parentElement;
+        if (!el || !el.closest) return false;
+        if (el.closest(PH_SEL)) return true;
+        const cite = el.closest(CITE_SEL);
+        if (cite) {
+          const t = String(cleanClone(cite).textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+          return t.length === 0 || PH_LINE_RE.test(t);
+        }
+        return false;
+      };
       const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null);
       const nodes = [];
+      let skipped = 0;
       let n;
-      while ((n = walker.nextNode())) if (String(n.nodeValue || "").replace(ZW, "").length > 0) nodes.push(n);
+      while ((n = walker.nextNode())) {
+        if (String(n.nodeValue || "").replace(ZW, "").length === 0) continue;
+        if (inSkipped(n)) {
+          skipped += 1;
+          continue;
+        }
+        nodes.push(n);
+      }
       if (!nodes.length) return { ok: false, reason: "no-text-nodes" };
       const first = nodes[0];
       const last = nodes[nodes.length - 1];
@@ -1139,6 +1236,7 @@ async function selectQuoteText(frame) {
         chars: range.toString().length,
         inOneHost: ed.contains(range.commonAncestorContainer),
         collapsed: sel.isCollapsed,
+        skipped: skipped,
       };
     });
   } catch (e) {
@@ -1147,15 +1245,29 @@ async function selectQuoteText(frame) {
 }
 
 // 빈 인용구 안에 커서를 둔다 (data-fsq 표식 → 없으면 빈 인용구 1개).
+// 출처 칸(.se-cite)에 플레이스홀더("출처 입력")가 남아 있어도 "빈 인용구"로 본다.
 async function placeCaretInEmptyQuote(frame) {
   try {
     return await frame.evaluate(() => {
+      const WS = /[\s\u200b-\u200d\ufeff\u00a0]+/g;
+      const PH_SEL = ".se-placeholder, .__se_placeholder, .se-blind, [aria-hidden=\"true\"]";
+      const CITE_SEL = ".se-cite, .se-quotation-cite";
+      const PH_LINE_RE = /^출처를?\s*입력(?:하세요|해\s*주세요|해주세요)?[.…]?$/;
+      const cleanFlat = (el) => {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll(PH_SEL).forEach((n) => n.remove());
+        clone.querySelectorAll(CITE_SEL).forEach((n) => {
+          const t = String(n.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+          if (t.length === 0 || PH_LINE_RE.test(t)) n.remove();
+        });
+        return String(clone.textContent || "").replace(WS, "");
+      };
       const inTitle = (el) => !!(el && el.closest && (el.closest(".se-documentTitle") || el.closest("[data-a11y-title='제목']")));
       const isQ = (c) => c.classList.contains("se-quotation") || !!c.querySelector(".se-quotation-container");
       const comps = Array.from(document.querySelectorAll(".se-component")).filter((c) => !inTitle(c));
       let c = document.querySelector("[data-fsq='1']");
       if (!c || !isQ(c)) {
-        const emptyQ = comps.filter((x) => isQ(x) && String(x.innerText || "").replace(/[\u200b-\u200d\ufeff\s]/g, "").length === 0);
+        const emptyQ = comps.filter((x) => isQ(x) && cleanFlat(x).length === 0);
         if (emptyQ.length !== 1) return { ok: false, reason: "empty-quote-count=" + emptyQ.length };
         c = emptyQ[0];
         c.setAttribute("data-fsq", "1");
@@ -1305,7 +1417,7 @@ async function convertSourceQuotation(page, frame, before, expected) {
   {
     const sel = await selectQuoteText(frame);
     if (!sel.ok) throw new StageError("select", "대상 인용구 선택 실패: " + sel.reason, EXIT.SAFE_STOP);
-    log("SELECT", "인용구 텍스트 선택 chars=" + sel.chars + " inOneHost=" + sel.inOneHost);
+    log("SELECT", "인용구 텍스트 선택 chars=" + sel.chars + " inOneHost=" + sel.inOneHost + (sel.skipped ? " (플레이스홀더 " + sel.skipped + "개 제외)" : ""));
     const handled = await pasteViaEvent(frame, expected.html, expected.plain);
     await sleep(700);
     const snap = await editorSnapshot(frame);
@@ -1670,7 +1782,34 @@ async function processTarget(context, page, target, mode) {
   if (expected.flat.indexOf("확인일") < 0) throw new StageError("target", "인용구 안에 '확인일' 줄이 없습니다 — 대상이 맞는지 확인할 수 없어 중단합니다.", EXIT.SAFE_STOP);
   const liveFlat = live.metrics.normalSourceFlat;
   if (liveFlat !== expected.flat) {
-    throw new StageError("target", "수정 화면 인용구 텍스트가 공개 페이지와 다릅니다 — 중단합니다. (화면 " + expected.flat.length + "자 / 공개 " + liveFlat.length + "자)", EXIT.SAFE_STOP);
+    // 차이를 바로 진단할 수 있게 정규화 스니펫과 처음 다른 위치를 함께 남긴다 (예: 편집 화면에만 있는 플레이스홀더 +5자).
+    const clip = (s, n) => (String(s).length > n ? String(s).slice(0, n) + "…" : String(s));
+    let diffAt = 0;
+    const minLen = Math.min(expected.flat.length, liveFlat.length);
+    while (diffAt < minLen && expected.flat[diffAt] === liveFlat[diffAt]) diffAt += 1;
+    const around = (s) => clip(String(s).slice(Math.max(0, diffAt - 12), diffAt + 28), 44);
+    throw new StageError(
+      "target",
+      "수정 화면 인용구 텍스트가 공개 페이지와 다릅니다 — 중단합니다. (화면 " +
+        expected.flat.length +
+        "자 / 공개 " +
+        liveFlat.length +
+        "자 · 차이 " +
+        (expected.flat.length - liveFlat.length >= 0 ? "+" : "") +
+        (expected.flat.length - liveFlat.length) +
+        "자) (화면: \"" +
+        clip(expected.flat, 160) +
+        "\" / 공개: \"" +
+        clip(liveFlat, 160) +
+        "\") · 처음 다른 위치 " +
+        diffAt +
+        " (화면: \"" +
+        around(expected.flat) +
+        "\" / 공개: \"" +
+        around(liveFlat) +
+        "\")",
+      EXIT.SAFE_STOP
+    );
   }
   log("PLAN", "인용구 idx=" + i0 + " · " + expected.lines.length + "줄 → 일반 문단(<p>)으로 교체 예정: " + expected.flat.slice(0, 70) + "…");
 
@@ -1870,6 +2009,24 @@ function runSelftest() {
   );
   ok(exp1.lines.length === 3 && exp1.html.indexOf("border-top") < 0 && exp1.html.indexOf("padding") < 0, "source block must stay concise borderless <p>");
 
+  // 2-c) 편집 화면 전용 빈 출처 안내(플레이스홀더) 줄 제거 — 2026-12-24 실측 9편 전부 +5자 버그
+  //   인용구 출처 칸(.se-cite)의 "출처 입력" 이 line 으로 섞여 들어오면 join 쉼표까지 +5자(출처입력 4 + , 1)가 됐다.
+  ok(isPlaceholderLine("출처 입력") && isPlaceholderLine("출처를 입력하세요") && isPlaceholderLine("출처를 입력해 주세요"), "placeholder line detector must catch 출처 입력 variants");
+  ok(!isPlaceholderLine("출처: 쿠쿠 공식몰") && !isPlaceholderLine("출처를 확인한 기관 안내") && !isPlaceholderLine("정부 출처 보도자료") && !isPlaceholderLine("출처"), "real source lines containing 출처 must never be treated as placeholder");
+  const phRaw = ["■ 이 글의 기준과 출처", "쿠쿠 공식몰(2026.12.21)", "출처 입력", "확인일 2026-12-21"];
+  const expPh = buildExpectedFromLines(phRaw);
+  ok(
+    expPh.lines.length === 3 && expPh.lines[1] === "쿠쿠 공식몰(2026.12.21)" && expPh.lines[2] === "확인일 2026-12-21",
+    "placeholder line must be stripped from expected lines: " + JSON.stringify(expPh.lines)
+  );
+  ok(expPh.flat === "이글의기준과출처쿠쿠공식몰(2026.12.21)확인일2026-12-21", "expected.flat must not grow by +5: " + expPh.flat);
+  ok(expPh.html.indexOf("출처 입력") < 0 && expPh.plain.indexOf("출처 입력") < 0, "placeholder text must not reach rendered source block");
+  const expKeep = buildExpectedFromLines(["■ 기준과 출처", "출처: 쿠쿠 공식몰", "출처를 입력하세요", "확인일 2026-12-21"]);
+  ok(
+    expKeep.lines.length === 3 && expKeep.lines[1].indexOf("출처: 쿠쿠 공식몰") >= 0 && expKeep.lines[1].indexOf("출처를 입력") < 0,
+    "real 출처 line kept while placeholder dropped: " + JSON.stringify(expKeep.lines)
+  );
+
   // 3) 공개(모바일) 페이지 분석기 — 실제 마크업 형태 최소 픽스처
   const fxOg = '<div class="se-component se-oglink se-l-default" id="SE-8"><a href="https://naver.me/ABC">브랜드 상품 카드</a></div>';
   const fxQuot =
@@ -1969,6 +2126,10 @@ function runSelftest() {
     "--limit",
     "--dry-run",
     "m.blog.naver.com",
+    "se-placeholder",
+    "se-cite",
+    "cloneNode",
+    "isPlaceholderLine",
   ];
   for (const r of required) {
     if (src.toLowerCase().indexOf(r.toLowerCase()) < 0) problems.push("required token missing in source: " + r);
