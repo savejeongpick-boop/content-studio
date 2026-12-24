@@ -1505,12 +1505,16 @@ async function fillTitle(page, frame, title) {
   const probe = title.replace(/\s+/g, "").slice(0, 12);
   if (HUMAN_ON) {
     // 사람형: 1자씩 insertText + 50~130ms 랜덤 지연 → 제목 값 정확 일치 검증(불일치 시 안전한 insertText 폴백)
-    try { await page.keyboard.press("Control+A"); } catch (e) {}
-    try { await page.keyboard.press("Backspace"); } catch (e) {}
+    const norm = (s) => String(s || "").replace(/[\s\u200b]+/g, "");
+    const preTitle = norm(await readTitleText(frame));
+    if (preTitle.length > 0) {
+      // 제목칸에 이미 뭔가 들어 있을 때만 비운다 (빈 에디터에서 전체선택/삭제가 에디터로 새지 않게)
+      try { await page.keyboard.press("Control+A"); } catch (e) {}
+      try { await page.keyboard.press("Backspace"); } catch (e) {}
+    }
     const beforeKeys = humanStats.keys;
     await humanTypeText(page, title);
     await sleep(300);
-    const norm = (s) => String(s || "").replace(/[\s\u200b]+/g, "");
     let got = await readTitleText(frame);
     let exact = norm(got) === norm(title);
     if (!exact) {
