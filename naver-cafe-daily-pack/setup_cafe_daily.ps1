@@ -85,28 +85,36 @@ Download-PackFile -RelPath "tools/mock_test.mjs" -DestPath (Join-Path $toolsDir 
 Download-PackFile -RelPath "BENCHMARK-TOP3.md" -DestPath (Join-Path $baseDir "BENCHMARK-TOP3.md")
 Download-PackFile -RelPath "README.md" -DestPath (Join-Path $baseDir "README.md")
 
-Write-Host "[3/8] Checking queue JSON (12 posts each, 4 slots x 3 days)..." -ForegroundColor Cyan
+Write-Host "[3/8] Checking queue JSON (12+ posts, 4 slots/day 19/20/21/22; last day may be shorter 19:00-prefix)..." -ForegroundColor Cyan
+$slotOrder = @("19:00", "20:00", "21:00", "22:00")
 foreach ($jf in @("moneysidejobnote-queue.json", "savejeongins-queue.json")) {
     $jp = Join-Path $dataDir $jf
     $raw = [System.IO.File]::ReadAllText($jp, [System.Text.Encoding]::UTF8)
     $obj = $raw | ConvertFrom-Json
     $cnt = @($obj.posts).Count
-    if ($cnt -ne 12) { throw ("queue " + $jf + " post count is not 12: " + $cnt) }
-    $times = @()
+    if ($cnt -lt 12) { throw ("queue " + $jf + " post count is less than 12: " + $cnt) }
+    $byDate = @{}
     $dates = @()
     foreach ($p in @($obj.posts)) {
-        $times += [string]$p.slotTime
-        if ($dates -notcontains [string]$p.slotDate) { $dates += [string]$p.slotDate }
+        $d = [string]$p.slotDate
+        $t = [string]$p.slotTime
+        if ($dates -notcontains $d) { $dates += $d }
+        if (-not $byDate.ContainsKey($d)) { $byDate[$d] = @() }
+        $byDate[$d] += $t
         if ([string]::IsNullOrWhiteSpace([string]$p.board)) { throw ("queue " + $jf + " has a post without board: " + $p.id) }
         if ([string]::IsNullOrWhiteSpace([string]$p.title)) { throw ("queue " + $jf + " has a post without title: " + $p.id) }
     }
-    if (@($dates).Count -ne 3) { throw ("queue " + $jf + " slot dates are not 3 days") }
-    foreach ($t in @("19:00", "20:00", "21:00", "22:00")) {
-        $n = 0
-        foreach ($x in $times) { if ($x -eq $t) { $n = $n + 1 } }
-        if ($n -ne 3) { throw ("queue " + $jf + " slot " + $t + " count is not 3: " + $n) }
+    $dates = @($dates | Sort-Object)
+    if ($dates.Count -lt 3) { throw ("queue " + $jf + " slot dates are less than 3 days: " + $dates.Count) }
+    for ($di = 0; $di -lt $dates.Count; $di++) {
+        $d = $dates[$di]
+        $times = @($byDate[$d] | Sort-Object)
+        $nSlots = $times.Count
+        $expect = @($slotOrder)
+        if ($di -eq ($dates.Count - 1)) { $expect = @($slotOrder | Select-Object -First $nSlots) }
+        if (($times -join ",") -ne ($expect -join ",")) { throw ("queue " + $jf + " " + $d + " slots are not 19/20/21/22 (last day may be a shorter 19:00-prefix): " + ($times -join ",")) }
     }
-    Write-Host ("  OK " + $jf + ": 12 posts, dates=" + ($dates -join ",")) -ForegroundColor Gray
+    Write-Host ("  OK " + $jf + ": " + $cnt + " posts, dates=" + ($dates -join ",")) -ForegroundColor Gray
 }
 
 Write-Host "[4/8] Checking Node.js / npm / Google Chrome..." -ForegroundColor Cyan
@@ -290,7 +298,7 @@ if (-not $allOk) { throw "Validation failed: see the MISSING items above." }
 
 Write-Host ""
 Write-Host ("ALL READY - naver cafe daily seed pack installed at " + $baseDir) -ForegroundColor Green
-Write-Host ("  Queues: 12 + 12 posts | slots: 19:00 / 20:00 / 21:00 / 22:00 (KST, daily) | 1 post per cafe per run")
+Write-Host ("  Queues: 12 + 22 posts (moneysidejobnote + savejeongins) | slots: 19:00 / 20:00 / 21:00 / 22:00 (KST, daily) | 1 post per cafe per run")
 Write-Host ("  State : " + (Join-Path $baseDir "state.json"))
 Write-Host ("  Logs  : " + (Join-Path $logsDir "cafe_daily_run.log"))
 Write-Host ("  Schedule: " + $taskName + " (daily 19:00, 20:00, 21:00, 22:00)")

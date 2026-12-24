@@ -2195,8 +2195,10 @@ export function runSelftest() {
     if (queue.account !== cafe.account) fail(errors, `[${key}] queue.account 불일치: ${queue.account}`);
     if (JSON.stringify(queue.dailySlots) !== JSON.stringify(SLOTS)) fail(errors, `[${key}] dailySlots 가 ${SLOTS.join("/")} 가 아님`);
     // 3일치 12편 이상, 4일차 이후 큐는 4편(하루) 단위로 이어 붙인다.
-    if (!Array.isArray(queue.posts) || queue.posts.length < 12 || queue.posts.length % 4 !== 0) {
-      fail(errors, `[${key}] 글 수가 12편 이상·4편 단위가 아님: ${queue.posts ? queue.posts.length : 0}`);
+    // 2026-12-24: 4편 단위로 딱 나누어떨어지지 않는 마지막 날(예: 22편 = 4편×5일 + 19/20시 2편)은
+    //   그 날의 슬롯이 19:00 부터 순서대로 남은 편만큼만 있을 때만 허용한다(뒤에 빈 채로 남기지 않음).
+    if (!Array.isArray(queue.posts) || queue.posts.length < 12) {
+      fail(errors, `[${key}] 글 수가 12편 이상이 아님: ${queue.posts ? queue.posts.length : 0}`);
       continue;
     }
     totalPosts += queue.posts.length;
@@ -2205,13 +2207,20 @@ export function runSelftest() {
     const ids = new Set();
     const slotKey = new Set();
     const dates = [...new Set(queue.posts.map((p) => p.slotDate))].sort();
-    if (dates.length * 4 !== queue.posts.length) fail(errors, `[${key}] 슬롯 날짜 수(${dates.length})가 글 수(${queue.posts.length})의 1/4 이 아님`);
     if (dates.length < 3) fail(errors, `[${key}] 슬롯 날짜가 3일 미만: ${dates.join(",")}`);
     if (dates.length > dayCount) dayCount = dates.length;
+    const lastDayTimes = queue.posts.filter((p) => p.slotDate === dates[dates.length - 1]).map((p) => p.slotTime).sort();
+    const fullDays = dates.length - 1;
+    if (fullDays * 4 + lastDayTimes.length !== queue.posts.length) {
+      fail(
+        errors,
+        `[${key}] 슬롯 날짜 수(${dates.length})와 글 수(${queue.posts.length})가 하루 4편 기준과 다름(앞 ${fullDays}일×4 + 마지막 날 ${lastDayTimes.length}편 = ${fullDays * 4 + lastDayTimes.length})`
+      );
+    }
     for (let i = 1; i < dates.length; i++) {
       const a = Date.parse(dates[i - 1] + "T00:00:00Z");
       const b = Date.parse(dates[i] + "T00:00:00Z");
-      if (b - a !== 86400000) fail(errors, `[${key}] 슬롯 날짜가 연속 3일이 아님: ${dates.join(",")}`);
+      if (b - a !== 86400000) fail(errors, `[${key}] 슬롯 날짜가 연속된 날이 아님: ${dates.join(",")}`);
     }
     const boardsInQueue = new Map();
     let totalNonSpace = 0;
@@ -2299,15 +2308,17 @@ export function runSelftest() {
       }
     }
 
-    // 각 날짜마다 4개 슬롯이 한 번씩 있어야 함
-    for (const d of dates) {
+    // 각 날짜마다 4개 슬롯이 한 번씩 있어야 함 — 단, 마지막 날만 19:00 부터 순서대로 남은 슬롯(1~4개)만 있어도 된다.
+    for (let di = 0; di < dates.length; di++) {
+      const d = dates[di];
       const times = queue.posts.filter((p) => p.slotDate === d).map((p) => p.slotTime).sort();
-      if (JSON.stringify(times) !== JSON.stringify(SLOTS)) fail(errors, `[${key}] ${d} 의 슬롯 구성이 19/20/21/22 가 아님: ${times.join(",")}`);
+      const expectedTimes = di === dates.length - 1 ? SLOTS.slice(0, times.length) : SLOTS;
+      if (JSON.stringify(times) !== JSON.stringify(expectedTimes)) fail(errors, `[${key}] ${d} 의 슬롯 구성이 19/20/21/22 가 아님: ${times.join(",")}`);
     }
 
     // 게시판 사용 분포 (요약 출력)
     summaries.push(
-      `${key}: slug=${queue.cafe} posts=${queue.posts.length} dates=${dates.join("/")} totalNonSpace=${totalNonSpace} boards=` +
+      `${key}: slug=${queue.cafe} posts=${queue.posts.length} dates=${dates.join("/")} lastDaySlots=${lastDayTimes.length}/4 totalNonSpace=${totalNonSpace} boards=` +
         [...boardsInQueue.entries()].map(([b, n]) => `${b}:${n}`).join(", ")
     );
   }

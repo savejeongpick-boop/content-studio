@@ -1,13 +1,13 @@
 # 네이버 카페 2종 초기 정보 채우기 — 매일 19:00 / 20:00 / 21:00 / 22:00 자동 발행 팩
 
-원영님 PC에서 **두 카페에 매일 저녁 4편씩(카페당 1시간 간격 1편)** 초기 정보 글을 자동으로 올립니다. 3일치 **24편(카페당 12편)** 이 `data/` 큐에 들어 있고, `NaverCafeDailySeed` 작업 스케줄러가 매일 `19:00 → 20:00 → 21:00 → 22:00` 에 실행되어 **타임슬롯당 카페별 미발행 1편**만 게시합니다.
+원영님 PC에서 **두 카페에 매일 저녁 4편씩(카페당 1시간 간격 1편)** 초기 정보 글을 자동으로 올립니다. `data/` 큐에 **34편(moneysidejobnote 12편 + savejeongins 22편)** 이 들어 있고, `NaverCafeDailySeed` 작업 스케줄러가 매일 `19:00 → 20:00 → 21:00 → 22:00` 에 실행되어 **타임슬롯당 카페별 미발행 1편**만 게시합니다. moneysidejobnote 12편은 12-23~12-25, savejeongins 22편은 12-23~12-25 12편 + **유튜브 자료화 10편(12-26~12-28, 마지막 날 12-28은 19:00·20:00 2편)** 입니다.
 
 > **2026-12-24 변경 — savejeong 계정 통합**: `moneysidejobnote` 매니저 위임(myungli → savejeong)을 시작하면서 **두 카페 모두 `savejeong` 계정·프로필 `C:\savejeong-profile`** 로 글을 씁니다. `myungli` 프로필(`C:\myungli-profile`)은 더 이상 쓰지 않습니다. 한 실행 안에서 두 카페가 같은 프로필을 순서대로 열고 닫습니다(동시 실행 금지).
 
-| 카페 | 주소 | 계정 · 프로필 | 큐(3일치 12편) | 벤치마크 상위 3곳 |
+| 카페 | 주소 | 계정 · 프로필 | 큐 | 벤치마크 상위 3곳 |
 |---|---|---|---|---|
-| 돈이 되는 부업·재테크 노트 | https://cafe.naver.com/moneysidejobnote | `savejeong` · `C:\savejeong-profile` (2026-12-24 통합) | `data/moneysidejobnote-queue.json` | 월재연 · 정가를 거부하는 사람들 · 아프니까 사장이다 |
-| 알면 아끼는 보험·청구 노트 | https://cafe.naver.com/savejeongins | `savejeong` · `C:\savejeong-profile` | `data/savejeongins-queue.json` | 온보카 · 보험읽는방 · 모든보험금청구센터/우리동네 보험문답 |
+| 돈이 되는 부업·재테크 노트 | https://cafe.naver.com/moneysidejobnote | `savejeong` · `C:\savejeong-profile` (2026-12-24 통합) | `data/moneysidejobnote-queue.json` (12편, 3일치) | 월재연 · 정가를 거부하는 사람들 · 아프니까 사장이다 |
+| 알면 아끼는 보험·청구 노트 | https://cafe.naver.com/savejeongins | `savejeong` · `C:\savejeong-profile` | `data/savejeongins-queue.json` (22편, 12-23~12-28) | 온보카 · 보험읽는방 · 모든보험금청구센터/우리동네 보험문답 |
 
 벤치마킹 분석과 24편 게시판·포맷 반영표는 [`BENCHMARK-TOP3.md`](BENCHMARK-TOP3.md) 에 정리했습니다.
 
@@ -39,7 +39,7 @@ naver-cafe-daily-pack/
 ├─ cafe_daily_publish.mjs    ← 본체: 슬롯 게이팅 → 카페 확인 → 글쓰기 → 검증 → state (멱등)
 ├─ data/
 │  ├─ moneysidejobnote-queue.json   ← 12편 (Day1~3 × 19/20/21/22) · 2026-12-24부터 savejeong 계정으로 발행
-│  └─ savejeongins-queue.json       ← 12편 (Day1~3 × 19/20/21/22) · savejeong 계정
+│  └─ savejeongins-queue.json       ← 22편 (12-23~12-25 12편 + 12-26~12-28 유튜브 자료화 10편 sji-yt-01~10; 마지막 날 19:00·20:00 2편) · savejeong 계정
 ├─ tools/
 │  ├─ mock_browser.mjs       ← SmartEditor ONE 실측 구조를 흉내 낸 mock Playwright
 │  └─ mock_test.mjs          ← 브라우저 없는 모의 테스트 A~O
@@ -78,7 +78,7 @@ naver-cafe-daily-pack/
 | `[SLOT …]` → `POSTED` | 1편 게시 성공 (`state.posts[id].status = posted`) | 0 |
 | `[WAIT]` | 아직 슬롯 전. 다음 슬롯 시각(`다음 슬롯: 2026-12-24 19:00`) 안내 | 0 |
 | `[GAP_WAIT]` | 직전 발행 후 최소 간격(50분) 미달 → 이번 실행 건너뜀 | 0 |
-| `[QUEUE_EMPTY]` | 큐 12편 모두 발행. 4일차 이후 큐를 추가하면 이어서 발행 | 0 |
+| `[QUEUE_EMPTY]` | 큐의 글을 모두 발행. 큐 끝에 새 글을 이어 붙이면(4편/일, 마지막 날만 19시부터 짧게 가능) 이어서 발행 | 0 |
 | `[NOT_OPENED]` | 카페 미개설(또는 비공개). 크래시하지 않고 안내 후 종료 | 0 |
 | `[NEEDS_CHECK]` | `unverified`/`publishing` 글 존재(결과 미확인) — 자동 재시도 안 함 | 0 |
 | `BOARD_FALLBACK` | 게시판 이름이 아직 없어 기본 게시판(자유게시판 등)에 올림 | 0 |
@@ -106,7 +106,7 @@ naver-cafe-daily-pack/
 | `node cafe_daily_publish.mjs --cafe moneysidejobnote` / `savejeongins` | 한 카페만 (예전 이름 `myungli` → moneysidejobnote, `savejeong` → savejeongins 도 계속 인식) |
 | `--now "2026-12-23 19:05"` | 시각 지정(테스트·점검용, KST). 미지정 시 현재 시각 |
 | `--plan` | 상태·다음 할 일 출력 (브라우저 안 띄움) |
-| `--selftest` | 큐 12편 구성·슬롯·게시판·금지어·출처·본문 검증 규칙 자체 검사 |
+| `--selftest` | 양쪽 큐 구성(편수·슬롯·게시판·금지어·출처·본문) 검증 규칙 자체 검사 |
 | `--retry-unverified` | `unverified`/`publishing` 글 수동 재시도 |
 | `--retry-skipped` | `skipped_permission`(공지·운영진 전용 게시판 권한 없음) 글 수동 재시도 — 위임 수락·부매니저 지정 뒤 |
 | `--min-gap 50` | 최소 발행 간격(분, 기본 50) |
@@ -138,7 +138,7 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
 
 ## 6. 콘텐츠 안전 기준
 
-- **savejeongins (금소법 제22조 안전선)**: 12편 제목·본문에서 보험회사명, `상담`·`추천`·`무료 점검`·`견적`·`전화`·`카톡`·`오픈채팅`·`이메일`·`연락처`·`쪽지`·`링크`·`설계사`·`무조건`·`100%`·`보장됩니다` **0건**(NFC·공백 제거 정규화 검사 포함). 전화번호 패턴 0건. 모든 글 끝에 `이 글은 일반 정보이며 개별 계약·약관에 따라 다릅니다.`
+- **savejeongins (금소법 제22조 안전선)**: 22편 제목·본문에서 보험회사명, `상담`·`추천`·`무료 점검`·`견적`·`전화`·`카톡`·`오픈채팅`·`이메일`·`연락처`·`쪽지`·`링크`·`설계사`·`무조건`·`100%`·`보장됩니다` **0건**(NFC·공백 제거 정규화 검사 포함). 전화번호 패턴 0건. 모든 글 끝에 `이 글은 일반 정보이며 개별 계약·약관에 따라 다릅니다.`
 - **moneysidejobnote (공정위 표시광고 심사지침 예규 제499호)**: 본인 제작·판매 상품(크몽·검로드·리틀리)을 언급한 글(2편)은 **첫 줄에 고지**. `#내돈내산`·`무조건`·`확정 수익`·`100% 보장`·`절세 보장` 0건.
 - 모든 글: `✔` 0건, `■` 없음, 마지막에 `이 글의 기준과 출처 (YYYY.MM.DD 기준)` + 핵심 기관·법령 2줄(총 3줄, URL 없음, 170자 이하).
 - 본문 공백 제외 600~2,600자. 기존 런칭팩 씨앗 글 3편과 제목·문장이 겹치지 않게 새로 작성(요약·체크리스트·Q&A·핵심 정리형).
@@ -150,15 +150,15 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
 
 1. `data/moneysidejobnote-queue.json`(또는 `savejeongins-queue.json`)의 `posts` 배열 끝에 4일차부터 새 글을 이어 붙입니다 — `id`(고유) · `slotDate`("2026-12-26"…) · `slotTime`(19:00/20:00/21:00/22:00) · `board`(런칭팩 게시판명 그대로) · `format` · `title` · `body` · `sourceSummary`.
 2. `body` 끝에 `이 글의 기준과 출처 (YYYY.MM.DD 기준)` + `·` 2줄을 넣고, `savejeongins` 는 금소법 금지어 0건·`이 글은 일반 정보이며` 1줄을, `moneysidejobnote` 는 상품 언급 시 첫 줄 고지 + `disclosure: true` 를 확인합니다.
-3. PC에서 `node C:\naver-cafe-daily\cafe_daily_publish.mjs --selftest` → `--plan` 이 통과하면 끝 — 새 작업 등록 없이 `NaverCafeDailySeed` 가 19~22시에 이어서 발행합니다(3일치 12편 이상·4편 단위 큐를 받습니다).
+3. PC에서 `node C:\naver-cafe-daily\cafe_daily_publish.mjs --selftest` → `--plan` 이 통과하면 끝 — 새 작업 등록 없이 `NaverCafeDailySeed` 가 19~22시에 이어서 발행합니다(12편 이상, 하루 4편(19/20/21/22시) 단위로 이어 붙이고 마지막 날만 19시부터 남은 편만큼 짧아도 되는 큐). 유튜브 자료화 10편처럼 `youtubeUrl` 같은 부가 메타는 글 필드 밖(별도 키)에 둡니다 — 본문·sourceSummary 에는 URL 금지.
 
 ---
 
 ## 8. 검증 결과
 
 - `node --check cafe_daily_publish.mjs · tools/mock_browser.mjs · tools/mock_test.mjs` 통과
-- `node cafe_daily_publish.mjs --selftest` → `SELFTEST OK: cafes=2 account=savejeong profile=C:\savejeong-profile posts=24 (12+12) slots=4/day x 3days banned(savejeong)=0 sourceBlocks=2~3lines bodyVerify=92~108%`
-- `node tools/mock_test.mjs` → `MOCK TEST OK (A~T 전체 통과)` (155 PASS)
+- `node cafe_daily_publish.mjs --selftest` → `SELFTEST OK: cafes=2 account=savejeong profile=C:\savejeong-profile posts=34 (12+22) slots=4/day x 6days banned(savejeong)=0 sourceBlocks=2~3lines bodyVerify=92~108%`
+- `node tools/mock_test.mjs` → `MOCK TEST OK (A~U 전체 통과)` (167 PASS)
   - A. `--selftest`/`--plan`
   - B. 슬롯 게이팅(15:00 WAIT → 19/20/21/22시 각 1편 → 재실행 0편 → Day2·Day3 → 12편 소진 → `[QUEUE_EMPTY]`) + `publishing` 선기록
   - C. `--cafe all` → moneysidejobnote → savejeongins 순차 2편 (둘 다 savejeong 프로필)
@@ -178,6 +178,7 @@ PowerShell 래퍼: `powershell -ExecutionPolicy Bypass -File C:\naver-cafe-daily
   - R. 공지(운영진 전용) 게시판 글쓰기 화면이 권한 없음으로 막히면 → `[SKIP_MANAGER_ONLY]` 로 건너뛰고 같은 실행에서 다음 일반 글 1편 게시
   - S. 공지 게시판이 메뉴에 안 보여도 기본 게시판으로 옮기지 않고 건너뜀 · 일반 게시판이 없으면 기존처럼 `BOARD_FALLBACK`
   - T. 건너뛴 글은 `--retry-skipped` 로만 다시 시도
+  - U. **유튜브 자료화 10편 편입** — savejeongins Day4~6(12-26~12-28) 이어서 발행: 첫 새 글 `sji-yt-10` 국가건강검진(12-26 19:00), 4편/일 슬롯 순서, 마지막 날 19/20시 2편(22편), 저축성보험 롱폼(01)·쇼츠(08) 다른 날, 새 10편 본문 URL 0건, 소진 뒤 `[QUEUE_EMPTY]`
 
 - 2026-12-23 16:23 진단(`diag_editor_savejeongins_notice_20261223-162312.json` — `hasBody:false, bodySelector:null`) 반영: 제목 제외 셀렉터의 **값 없는 `[data-a11y-title]` → `[data-a11y-title='제목']`**(`SMART_ONE_TITLE_EXCLUDE` + `readSmartOneBody`·`getFocusInfo` 의 `TITLE`, 3곳). SE ONE 은 모든 컴포넌트 래퍼에 `data-a11y-title`(본문=`본문` 등)을 붙여서, 예전에는 본문 문단까지 "제목 영역"으로 걸러져 `findSmartOneBody` 가 null → 40초 타임아웃이 났다. mock 에 `data-a11y-title="본문"` 부모 체인 + `el.closest` 실제 판정 + 회귀 P(제목 decoy) 추가, selftest 가드 추가. 수정 전 코드에서는 mock 이 실제와 같은 `code=7 제목=OK, 본문=없음` 로 실패했고, 수정 후 A~P 전부 통과.
 

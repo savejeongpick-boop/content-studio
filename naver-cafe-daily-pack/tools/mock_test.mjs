@@ -23,6 +23,8 @@
 //   R. 공지(운영진 전용) 게시판 글쓰기 화면이 권한 없음으로 막히면 → [SKIP_MANAGER_ONLY] 로 건너뛰고 같은 실행에서 다음 일반 글 1편 게시
 //   S. 공지 게시판이 메뉴에 안 보여도 → 기본 게시판으로 옮기지 않고 건너뜀 · 일반 게시판이 없으면 기존처럼 BOARD_FALLBACK
 //   T. 건너뛴 글은 --retry-skipped 로만 다시 시도 (권한 생긴 뒤 수동 재시도)
+//   U. 2026-12-24 유튜브 자료화 10편 편입 — savejeongins Day4~6(12-26~12-28) 이어서 발행: 첫 새 글은 국가건강검진(12-26 19:00),
+//      4편/일 슬롯 순서, 마지막 날은 19/20시 2편만(22편), 저축성보험 롱폼(01)·쇼츠(08)는 다른 날, 10편 소진 뒤 [QUEUE_EMPTY]
 //
 // 사용: node tools/mock_test.mjs
 
@@ -92,7 +94,8 @@ const pubs = (r) => r.events.filter((e) => e.type === "publish");
   results.push("[A] --selftest / --plan");
   const s = spawnSync(process.execPath, [SCRIPT, "--selftest"], { encoding: "utf8", timeout: 30000 });
   assert(s.status === 0 && /SELFTEST OK/.test(s.stdout), "--selftest exit 0 + SELFTEST OK");
-  assert(/posts=24 \(12\+12\)/.test(s.stdout), "24편(12+12) 검사");
+  assert(/posts=34 \(12\+22\)/.test(s.stdout), "34편(12+22) 검사");
+  assert(/slots=4\/day x 6days/.test(s.stdout), "6일 슬롯(4편/일, savejeongins 마지막 날은 2편) 검사");
   assert(/banned\(savejeong\)=0/.test(s.stdout), "금소법 금지어 0건");
   assert(/bodyVerify=92~108%/.test(s.stdout), "본문 검증 92~108% 기준 표기");
 
@@ -509,7 +512,66 @@ function tempDataWithNoticeFirst(home) {
   assert(r.state.cafes.savejeongins.posts[q.posts[1].id].status === "posted" && r.state.cafes.savejeongins.posts[q.posts[2].id].status === "posted", "이전에 올린 일반 글 기록 유지");
 }
 
+// ---------------------------------------------------------------- U. 유튜브 자료화 10편 편입 (savejeongins Day4~6)
+{
+  results.push("[U] 유튜브 자료화 10편 편입 — savejeongins 12-26~12-28 슬롯 순서 · 첫 새 글 국가건강검진 · 마지막 날 2편");
+  const home = freshHome("U");
+  const q = dataOf("savejeongins");
+  assert(q.posts.length === 22, `savejeongins 큐 22편 (got ${q.posts.length})`);
+  assert(q.posts.slice(0, 12).every((p) => /^sji-d[123]-/.test(p.id)), "기존 12편(sji-d1~d3)이 앞에 그대로");
+  assert(q.posts.slice(12).every((p) => /^sji-yt-\d\d$/.test(p.id)), "새 10편은 sji-yt-01~10");
+  const first = q.posts[12];
+  assert(first.slotDate === "2026-12-26" && first.slotTime === "19:00" && first.day === 4 && /국가건강검진/.test(first.title), "첫 새 글 = 12-26 19:00 국가건강검진(12/31 마감)");
+  const s01 = q.posts.find((p) => p.id === "sji-yt-01");
+  const s08 = q.posts.find((p) => p.id === "sji-yt-08");
+  assert(!!s01 && !!s08 && s01.slotDate !== s08.slotDate && Date.parse(s01.slotDate) < Date.parse(s08.slotDate), "저축성보험 롱폼(01)·쇼츠(08)는 다른 날, 01 이 먼저");
+  assert(q.posts.slice(12).every((p) => !/https?:\/\/|www\./i.test(p.body) && !/https?:\/\/|www\./i.test(p.sourceSummary)), "새 10편 본문·sourceSummary 에 외부 URL 0건");
+
+  // Day1~3 12편은 이미 게시된 상태로 state.json 준비 → Day4~6 10편만 순서대로 남음
+  const seed = {
+    version: 1,
+    cafes: {
+      savejeongins: {
+        slug: "savejeongins",
+        account: "savejeong",
+        cafeId: "31837305",
+        lastPostedAt: "2026-12-25T13:00:00.000Z",
+        posts: Object.fromEntries(q.posts.slice(0, 12).map((p) => [p.id, { status: "posted", attempts: 1, articleUrl: "u-" + p.id }])),
+      },
+    },
+  };
+  fs.writeFileSync(path.join(home, "state.json"), JSON.stringify(seed, null, 2), "utf8");
+  const plan = [
+    ["2026-12-26 19:00", 12], ["2026-12-26 20:00", 13], ["2026-12-26 21:00", 14], ["2026-12-26 22:00", 15],
+    ["2026-12-27 19:00", 16], ["2026-12-27 20:00", 17], ["2026-12-27 21:00", 18], ["2026-12-27 22:00", 19],
+    ["2026-12-28 19:00", 20], ["2026-12-28 20:00", 21],
+  ];
+  let allOk = true;
+  let r = null;
+  for (let i = 0; i < plan.length; i++) {
+    const [now, idx] = plan[i];
+    r = runCase("u_" + i, { args: ["--cafe", "savejeongins", "--now", now], home });
+    const p = pubs(r);
+    const exp = q.posts[idx];
+    const good = r.status === 0 && p.length === 1 && p[0].title === exp.title && p[0].board === exp.board && p[0].slug === "savejeongins";
+    if (!good) {
+      allOk = false;
+      assert(false, `${now} → ${exp.id} 1편 게시 (got ${p.length}건 ${p[0] ? p[0].title : ""})`);
+      break;
+    }
+  }
+  assert(allOk, "12-26 19:00 ~ 12-28 20:00, 10편이 19/20/21/22 슬롯 순서대로 1편씩 게시");
+  if (allOk && r) {
+    assert(q.posts.slice(12).every((p) => r.state.cafes.savejeongins.posts[p.id] && r.state.cafes.savejeongins.posts[p.id].status === "posted"), "새 10편 모두 state posted");
+    assert(q.posts.slice(0, 12).every((p) => r.state.cafes.savejeongins.posts[p.id].articleUrl === "u-" + p.id), "기존 12편 발행 기록 유지");
+  }
+  // 12-28 22:00 슬롯은 글 없음 — 21:00 에 돌려도 큐가 비어 [QUEUE_EMPTY] (브라우저 미실행)
+  r = runCase("u_empty", { args: ["--cafe", "savejeongins", "--now", "2026-12-28 21:00"], home });
+  assert(r.status === 0 && /\[QUEUE_EMPTY\]/.test(r.stdout), "10편 소진 뒤 → [QUEUE_EMPTY] exit 0");
+  assert(pubs(r).length === 0 && r.events.filter((e) => e.type === "launch").length === 0, "소진 뒤 게시·브라우저 0");
+}
+
 console.log(results.join("\n"));
 console.log("");
-console.log(failures === 0 ? "MOCK TEST OK (A~T 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
+console.log(failures === 0 ? "MOCK TEST OK (A~U 전체 통과)" : `MOCK TEST FAILED: ${failures}건`);
 process.exit(failures === 0 ? 0 : 1);
