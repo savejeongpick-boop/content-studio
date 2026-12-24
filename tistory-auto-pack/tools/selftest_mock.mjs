@@ -214,6 +214,8 @@ function baseEnv(home, site, extra = {}) {
     TISTORY_AUTO_LOGIN_WAIT_SEC: "20",
     TISTORY_LOGIN_TIMEOUT_SEC: "60",
     TISTORY_TEST_NO_SANDBOX: "1",
+    // 기존 E2E 는 즉시 입력(fast) 경로로 빠르게 돌리고, 사람형 입력 모드는 아래 D 섹션에서 따로 검증한다.
+    HUMAN_TYPING: "0",
   });
   return Object.assign(env, extra);
 }
@@ -707,11 +709,77 @@ async function testMockE2E() {
   }
 }
 
+// ------------------------------------------------------------------ D. 사람형 입력 모드 (Human-like typing & pacing)
+async function testHumanMode() {
+  section("D. 사람형 입력 모드 (Human-like typing & pacing) — HUMAN_TYPING=1");
+  const site = await startMockSite({ breakHtmlMode: false, breakClipboard: false, draftPrompt: false });
+  try {
+    const loginHome = freshHome("human-login");
+    let r = await runScript(["--check-login"], baseEnv(loginHome, site));
+    assert(r.code === 0, "D0 모의 로그인 세션 준비 exit 0");
+
+    // D1) 사람형 ON + dry-run --rehearse: 제목(1자씩 insertText) · 본문(블록 단위 순차 삽입) · 이미지까지
+    const homeH = freshHome("human-rehearse", { base: loginHome });
+    const envHuman = baseEnv(homeH, site, { HUMAN_TYPING: "1", HUMAN_TYPING_SCALE: "0.002" });
+    r = await runScript(["--dry-run", "--rehearse"], envHuman);
+    assert(r.code === 0 && r.all.includes("rehearse=TITLE+BODY+IMAGES OK"), "D1 사람형 모드 --dry-run --rehearse exit 0 + TITLE+BODY+IMAGES OK" + (r.code !== 0 ? " :: " + r.all.slice(-300) : ""));
+    assert(r.all.includes("[HUMAN] enabled=true"), "D1 dry-run 로그에 [HUMAN] enabled=true 한 줄 출력");
+    assert(r.all.includes("[HUMAN] title typed chars=") && r.all.includes("exact=OK"), "D1 제목 1자씩 입력 + 값 정확 일치(exact=OK)");
+    assert(r.all.includes("[HUMAN] body html-mode blocks=") && /body html-mode blocks=(\d+) chunks=\1 exact=OK/.test(r.all), "D1 본문 블록 단위 순차 삽입 + 전체 HTML 공백제외 100% 일치(exact=OK)");
+    const mBlocks = r.all.match(/body html-mode blocks=(\d+) chunks=(\d+) exact=OK/);
+    assert(mBlocks && Number(mBlocks[1]) >= 8, "D1 본문 블록 수 ≥ 8 (실제 " + (mBlocks ? mBlocks[1] : "?") + "개 블록)");
+    assert(r.all.includes("[HUMAN] images uploaded=3/3"), "D1 이미지 3장 사람형 페이싱으로 업로드(3/3)");
+    const mDone = r.all.match(/\[HUMAN\] rehearse .*chars=(\d+) spaces=(\d+) thinks=(\d+) keys=(\d+) keysMin=(\d+) keysMax=(\d+) blocks=(\d+) chunks=(\d+) images=(\d+) .*fallbacks=(\d+)/);
+    const a1 = readJson(POST_A1);
+    assert(!!mDone, "D1 사람형 통계 로그(rehearse) 존재");
+    if (mDone) {
+      assert(Number(mDone[1]) === a1.title.length, "D1 사람형으로 친 글자 수 = 제목 글자 수 (" + mDone[1] + " = " + a1.title.length + ")");
+      assert(Number(mDone[2]) >= 1 && Number(mDone[4]) === a1.title.length, "D1 띄어쓰기 미세 멈춤 기록 (spaces=" + mDone[2] + ")");
+      assert(Number(mDone[5]) >= 50 && Number(mDone[6]) <= 350, "D1 문자별 지연 원값 범위 50~350ms (min=" + mDone[5] + " max=" + mDone[6] + ")");
+      assert(Number(mDone[8]) >= 8, "D1 사람형 본문 블록/청크 수 기록 (" + mDone[8] + ")");
+      assert(Number(mDone[9]) === 3, "D1 사람형 이미지 수 3");
+      assert(Number(mDone[10]) === 0, "D1 사람형 폴백 0건 (fill/insertText 폴백 미사용)");
+    }
+    let dumpDirs = fs.readdirSync(path.join(homeH, "logs")).filter((d) => d.startsWith("dom-"));
+    let probe = null;
+    try {
+      probe = readJson(path.join(homeH, "logs", dumpDirs[dumpDirs.length - 1], "probe.json"));
+    } catch (e) {}
+    const rb = probe && probe.rehearseBody;
+    assert(rb && rb.charsNoSpace >= 2200 && rb.tables === 1 && rb.imgs === 3, "D1 리허설 본문 검증: charsNoSpace=" + (rb ? rb.charsNoSpace : "?") + " tables=" + (rb ? rb.tables : "?") + " imgs=" + (rb ? rb.imgs : "?"));
+    assert(site.published().length === 0, "D1 리허설은 발행하지 않음 (published=0)");
+
+    // D2) 사람형 ON 실제 발행 — 제목·태그·본문 HTML 이 fast 경로 실행 결과와 동일한지 비교
+    site.reset();
+    const homeFast = freshHome("human-ref-fast", { base: loginHome });
+    r = await runScript([], baseEnv(homeFast, site, { TISTORY_FAKE_NOW: "2026-12-24T09:30:00+09:00" }));
+    assert(r.code === 0 && site.published().length === 1, "D2a 기준(fast) 발행 exit 0");
+    const pFast = site.published()[0] || {};
+    site.reset();
+    const homeH2 = freshHome("human-live", { base: loginHome });
+    r = await runScript([], baseEnv(homeH2, site, { TISTORY_FAKE_NOW: "2026-12-24T09:30:00+09:00", HUMAN_TYPING: "1", HUMAN_TYPING_SCALE: "0.002" }));
+    assert(r.code === 0 && site.published().length === 1, "D2b 사람형 ON 실제 발행 exit 0" + (r.code !== 0 ? " :: " + r.all.slice(-300) : ""));
+    const pH = site.published()[0] || {};
+    assert(pH.title === a1.title, "D2b 사람형 발행 제목 == 원고 제목 (1자씩 insertText 결과 일치)");
+    assert(JSON.stringify(pH.tags) === JSON.stringify(a1.tags), "D2b 사람형 발행 태그 == 원고 태그 10개 (순서·문자 일치)");
+    const normMock = (h) => String(h || "").replace(/mock\/\d+\//g, "mock/N/");
+    assert(normMock(pH.html) === normMock(pFast.html), "D2b 사람형 본문 HTML == fast 본문 HTML (블록 순차 삽입으로 표·FAQ·이미지·대표이미지 그대로)");
+    assert((pH.html.match(/<table\b/g) || []).length === 1 && (pH.html.match(/<img\b/g) || []).length === 3 && pH.html.includes("data-representative=\"1\""), "D2b 사람형 발행 본문: 표 1·이미지 3·대표이미지 유지");
+    assert(r.all.includes("human=1 blocks=") && r.all.includes("[HUMAN] review wait=") && r.all.includes("[HUMAN] publish wait="), "D2b 사람형 로그: 본문 human=1 blocks / 발행 전 검토·발행 버튼 대기 기록");
+    const mDone2 = r.all.match(/\[HUMAN\] done .*chars=(\d+) spaces=(\d+) thinks=(\d+) keys=(\d+) .*fallbacks=(\d+)/);
+    assert(mDone2 && Number(mDone2[1]) === a1.title.length + a1.tags.slice(0, 10).join("").length, "D2b 사람형 발행 글자 수 = 제목+태그10 글자 수 (" + (mDone2 ? mDone2[1] : "?") + ")");
+    assert(mDone2 && Number(mDone2[5]) === 0, "D2b 사람형 발행 폴백 0건");
+  } finally {
+    await site.close();
+  }
+}
+
 // node 의 --check (문법) 는 별도 스텝에서 실행; 여기서는 전체 테스트만
 async function main() {
   testHtml();
   await testQueueLogic();
   await testMockE2E();
+  await testHumanMode();
   console.log(results.join("\n"));
   console.log("\n=======================================");
   console.log("TISTORY MOCK SELFTEST: " + passCount + " PASS / " + failures + " FAIL");

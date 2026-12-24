@@ -25,10 +25,15 @@
 //   5 = 발행 결과가 확인되지 않음(중복 방지용 잠금) → 수동 확인 필요
 //   6 = CAPTCHA 감지 → 수동 확인 필요
 //
+// 사람형 입력 모드 (기본 ON): 제목·태그는 1자씩 insertText(한글 깨짐 없음) + 50~130ms 랜덤 지연,
+//   본문은 문단 청크(4블록/~420자) 단위로 붙여넣기 + 청크 사이 0.8~2.2s 휴지 + 미세 스크롤,
+//   이미지 사이 1.5~3.0s, 최종 발행 버튼 클릭 전 2.0~4.0s 검토 대기. HUMAN_TYPING=0 으로 끄면 기존 즉시 입력 경로.
+//   HUMAN_TYPING_SCALE (기본 1) 은 대기 배율(테스트에서 0.01 등으로 축소).
+//
 // 테스트용 환경변수(운영에서는 쓰지 않음): SAVEJEONG_HOME, SAVEJEONG_PROFILE, SAVEJEONG_HEADLESS, SAVEJEONG_CHANNEL,
 //   SAVEJEONG_WRITE_URL, SAVEJEONG_PROBE_URL, SAVEJEONG_LOGIN_URL, SAVEJEONG_LOGOUT_URL, SAVEJEONG_COOKIE_URL,
 //   SAVEJEONG_RSS_URL, SAVEJEONG_PUBLISHED_HOST, SAVEJEONG_FAKE_NOW, SAVEJEONG_TIMEOUT_SCALE, SAVEJEONG_LOGIN_TIMEOUT_SEC,
-//   SAVEJEONG_AUTO_LOGIN_WAIT_SEC
+//   SAVEJEONG_AUTO_LOGIN_WAIT_SEC, HUMAN_TYPING, HUMAN_TYPING_SCALE
 
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -177,6 +182,161 @@ function event(code, message) {
     ensureLogsDir();
     fs.appendFileSync(path.join(HOME_DIR, "logs", "savejeong_events.log"), line + "\n", "utf8");
   } catch (e) {}
+}
+// ------------------------------------------------------------------ 사람형 입력 모드 (Human-like typing & pacing)
+// 사람이 직접 쓴 것처럼 1자/문단 청크 단위로 나눠 넣고 사이마다 랜덤한 호흡을 둔다.
+//   - 기본값 ON. HUMAN_TYPING=0 이면 예전 fast 경로 그대로(테스트/응급용).
+//   - HUMAN_TYPING_SCALE (기본 1): 대기 시간 일괄 배율. 1 = 실제 사람 속도, 0.01 = 테스트용.
+//   - 한글은 keyboard.type 대신 insertText(1자) — Playwright IME 조합 깨짐 없이 값이 그대로 들어간다.
+//   - 새 외부 모듈 없이 이 파일 안에 내장 (PC 설치 폴더에 파일 교체만으로 동작).
+const HUMAN_ON = process.env.HUMAN_TYPING !== "0";
+const RAW_HUMAN_SCALE = Number(process.env.HUMAN_TYPING_SCALE || 1);
+const HUMAN_SCALE = Number.isFinite(RAW_HUMAN_SCALE) && RAW_HUMAN_SCALE >= 0 ? RAW_HUMAN_SCALE : 1;
+const HUMAN_CFG = {
+  char: [50, 130], // 한 글자 기본 간격
+  space: [80, 180], // 띄어쓰기 뒤 미세 멈춤
+  think: [200, 350], // ~10% 확률로 생각하듯 멈춤
+  thinkPct: 10,
+  dwell: [1200, 2500], // 본문 붙여넣기 전 체류 대기
+  block: [800, 2200], // 본문 청크 사이 휴지
+  image: [1500, 3000], // 이미지 업로드 사이 대기
+  review: [2000, 4000], // 발행 버튼 클릭 전 최종 검토 대기
+  chunkBlocks: 4, // 한 청크 최대 문단(블록) 수
+  chunkChars: 420, // 한 청크 최대 글자 수(대략)
+};
+const humanStats = {
+  chars: 0, spaces: 0, thinks: 0, keys: 0, keysMin: null, keysMax: 0,
+  delays: 0, delayMs: 0, delayMin: null, delayMax: 0,
+  blocks: 0, chunks: 0, images: 0, fallbacks: 0,
+};
+
+// 랜덤 균등값을 살짝 삼각분포(중앙 근처가 조금 더 자주)로
+function humanDelay(minMs, maxMs) {
+  const a = Math.min(minMs, maxMs);
+  const b = Math.max(minMs, maxMs);
+  const raw = a + (b - a) * ((Math.random() + Math.random()) / 2);
+  humanStats.delays += 1;
+  humanStats.delayMs += raw;
+  humanStats.delayMin = humanStats.delayMin == null ? raw : Math.min(humanStats.delayMin, raw);
+  humanStats.delayMax = Math.max(humanStats.delayMax, raw);
+  return raw;
+}
+function humanJitter() {
+  return 0.8 + Math.random() * 0.4; // 0.8 ~ 1.2
+}
+async function humanSleep(minMs, maxMs) {
+  if (!HUMAN_ON) return 0;
+  const raw = humanDelay(minMs, maxMs);
+  const ms = Math.max(0, Math.round(raw * HUMAN_SCALE));
+  if (ms > 0) await sleep(ms);
+  return raw;
+}
+function humanModeLine() {
+  return (
+    "enabled=" + HUMAN_ON + " scale=" + HUMAN_SCALE +
+    " char=" + HUMAN_CFG.char[0] + "~" + HUMAN_CFG.char[1] + "ms space=" + HUMAN_CFG.space[0] + "~" + HUMAN_CFG.space[1] + "ms think=" + HUMAN_CFG.thinkPct + "%@" + HUMAN_CFG.think[0] + "~" + HUMAN_CFG.think[1] + "ms" +
+    " chunk=" + HUMAN_CFG.chunkBlocks + "blocks/" + HUMAN_CFG.chunkChars + "chars pause=" + HUMAN_CFG.block[0] + "~" + HUMAN_CFG.block[1] + "ms dwell=" + HUMAN_CFG.dwell[0] + "~" + HUMAN_CFG.dwell[1] + "ms image=" + HUMAN_CFG.image[0] + "~" + HUMAN_CFG.image[1] + "ms review=" + HUMAN_CFG.review[0] + "~" + HUMAN_CFG.review[1] + "ms"
+  );
+}
+function logHumanMode() {
+  event("HUMAN", humanModeLine());
+}
+function humanStatsLine(label) {
+  const r = (n) => (n == null ? "-" : Math.round(n));
+  return (
+    label + " chars=" + humanStats.chars + " spaces=" + humanStats.spaces + " thinks=" + humanStats.thinks +
+    " keys=" + humanStats.keys + " keysMin=" + r(humanStats.keysMin) + " keysMax=" + r(humanStats.keysMax) +
+    " blocks=" + humanStats.blocks + " chunks=" + humanStats.chunks + " images=" + humanStats.images +
+    " delays=" + humanStats.delays + " delayMin=" + r(humanStats.delayMin) + " delayMax=" + r(humanStats.delayMax) + " fallbacks=" + humanStats.fallbacks
+  );
+}
+
+// 사람처럼 1자씩 입력: 한글 IME 깨짐 없는 insertText(ch) + 문자별 랜덤 지연
+//  - 기본 50~130ms, 띄어쓰기 뒤 80~180ms, ~10% 확률로 200~350ms '생각 멈춤'
+async function humanTypeText(page, text) {
+  const s = String(text == null ? "" : text);
+  let typed = 0;
+  for (const ch of s) {
+    if (HUMAN_ON && /[\r\n]/.test(ch)) {
+      await page.keyboard.press("Enter").catch(() => {});
+      await humanSleep(HUMAN_CFG.space[0], HUMAN_CFG.space[1]);
+      continue;
+    }
+    await page.keyboard.insertText(ch);
+    typed += 1;
+    if (!HUMAN_ON) continue;
+    let raw;
+    if (/\s/.test(ch)) {
+      humanStats.spaces += 1;
+      raw = humanDelay(HUMAN_CFG.space[0], HUMAN_CFG.space[1]);
+    } else if (Math.random() * 100 < HUMAN_CFG.thinkPct) {
+      humanStats.thinks += 1;
+      raw = humanDelay(HUMAN_CFG.think[0], HUMAN_CFG.think[1]);
+    } else {
+      raw = humanDelay(HUMAN_CFG.char[0], HUMAN_CFG.char[1]);
+    }
+    humanStats.chars += 1;
+    humanStats.keys += 1;
+    humanStats.keysMin = humanStats.keysMin == null ? raw : Math.min(humanStats.keysMin, raw);
+    humanStats.keysMax = Math.max(humanStats.keysMax, raw);
+    const ms = Math.max(0, Math.round(raw * HUMAN_SCALE));
+    if (ms > 0) await sleep(ms);
+  }
+  return typed;
+}
+
+// 사람이 화면을 살짝 훑어 내리는 듯한 미세 스크롤 (에디터 iframe 안 포함)
+async function humanMicroScroll(page, frame) {
+  if (!HUMAN_ON) return;
+  const dy = Math.round(humanDelay(120, 420)) * (Math.random() < 0.15 ? -1 : 1);
+  try {
+    const vp = page.viewportSize ? page.viewportSize() : null;
+    if (vp) await page.mouse.move(Math.round(vp.width * 0.5), Math.round(vp.height * 0.55));
+    await page.mouse.wheel(0, dy);
+  } catch (e) {}
+  try {
+    await frame.evaluate((d) => { try { window.scrollBy(0, d); } catch (e) {} }, Math.round(dy / 2));
+  } catch (e) {}
+}
+
+// 본문 블록을 사람이 한 섹션씩 쓰듯 안전한 청크로 나눈다 (4블록 또는 ~420자 단위).
+function chunkBlocksHuman(blocks) {
+  const chunks = [];
+  let cur = [];
+  let len = 0;
+  for (const b of blocks) {
+    const bl = String(b.text || "").length + 30;
+    if (cur.length && (cur.length >= HUMAN_CFG.chunkBlocks || len + bl > HUMAN_CFG.chunkChars)) {
+      chunks.push(cur);
+      cur = [];
+      len = 0;
+    }
+    cur.push(b);
+    len += bl;
+  }
+  if (cur.length) chunks.push(cur);
+  return chunks;
+}
+
+// 사람형 본문 삽입: 청크 단위 pasteRich → 청크 사이 0.8~2.2s 휴지 + 가벼운 미세 스크롤.
+// 다음 청크는 직전에 붙여넣은 마지막 문단 끝으로 커서를 옮긴 뒤 이어 쓴다.
+async function pasteBlocksHuman(page, frame, blocks, label) {
+  const chunks = chunkBlocksHuman(blocks);
+  for (let ci = 0; ci < chunks.length; ci++) {
+    if (ci > 0) {
+      const placed = await placeCaretAtEndOfLastParagraph(frame);
+      if (!placed) await focusTail(page, frame);
+      await sleep(120);
+    }
+    await pasteRich(page, frame, chunks[ci], label + "-chunk-" + (ci + 1) + "/" + chunks.length);
+    humanStats.chunks += 1;
+    humanStats.blocks += chunks[ci].length;
+    if (ci < chunks.length - 1) {
+      await humanMicroScroll(page, frame);
+      await humanSleep(HUMAN_CFG.block[0], HUMAN_CFG.block[1]);
+    }
+  }
+  return chunks.length;
 }
 
 async function writeJsonAtomic(file, obj) {
@@ -1492,7 +1652,8 @@ function blocksToPlain(blocks) {
 
 function probeOfBlocks(blocks) {
   for (const b of blocks) {
-    const flat = String(b.text || "").replace(/\s+/g, "");
+    // 기준과 출처 블록은 렌더링 때 맨 앞 '■' 가 제거되므로 probe 에서도 빼고 확인한다.
+    const flat = String(b.text || "").replace(/^\s*■\s*/, "").replace(/\s+/g, "");
     if (flat.length >= 6) return flat.slice(0, 12);
   }
   return "";
@@ -1606,14 +1767,61 @@ async function pasteRich(page, frame, blocks, label) {
   );
 }
 
+async function readTitleText(frame) {
+  try {
+    return await frame.evaluate(() => {
+      const els = document.querySelectorAll("[data-a11y-title='제목'], .se-documentTitle .se-text-paragraph");
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        if (r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden") return String(el.innerText || el.textContent || "");
+      }
+      return "";
+    });
+  } catch (e) {
+    return "";
+  }
+}
+
 async function fillTitle(page, frame, title) {
   const t = await firstVisible(frame, S.title, T(30000));
   if (!t) throw new StageError("title", "제목 입력 영역을 찾지 못했습니다 ([data-a11y-title='제목']).", EXIT.ERROR);
   await clickLoc(t.loc);
   await sleep(300);
+  const probe = title.replace(/\s+/g, "").slice(0, 12);
+  if (HUMAN_ON) {
+    // 사람형: 1자씩 insertText + 50~130ms 랜덤 지연 → 제목 값 정확 일치 검증(불일치 시 안전한 insertText 폴백)
+    try { await page.keyboard.press("Control+A"); } catch (e) {}
+    try { await page.keyboard.press("Backspace"); } catch (e) {}
+    const beforeKeys = humanStats.keys;
+    await humanTypeText(page, title);
+    await sleep(300);
+    const norm = (s) => String(s || "").replace(/[\s\u200b]+/g, "");
+    let got = await readTitleText(frame);
+    let exact = norm(got) === norm(title);
+    if (!exact) {
+      humanStats.fallbacks += 1;
+      event("HUMAN", "title mismatch → insertText fallback (got=" + norm(got).length + " want=" + norm(title).length + ")");
+      await clickLoc(t.loc);
+      await page.keyboard.press("Control+A").catch(() => {});
+      await page.keyboard.press("Backspace").catch(() => {});
+      await page.keyboard.insertText(title).catch(() => {});
+      await sleep(600);
+      got = await readTitleText(frame);
+      exact = norm(got) === norm(title);
+    }
+    let ok = exact || (await frameContains(frame, probe));
+    for (let i = 0; i < 8 && !ok; i++) {
+      await sleep(400);
+      ok = await frameContains(frame, probe);
+    }
+    if (!ok) throw new StageError("title", "제목을 입력했지만 에디터에서 확인되지 않았습니다.", EXIT.ERROR);
+    event("HUMAN", "title typed chars=" + (humanStats.keys - beforeKeys) + " exact=" + (exact ? "OK" : "NG") + " valueLen=" + norm(got).length);
+    event("TITLE", "filled len=" + title.length + " human=1 exact=" + (exact ? "OK" : "NG"));
+    return;
+  }
   await page.keyboard.type(title, { delay: 15 });
   await sleep(600);
-  const probe = title.replace(/\s+/g, "").slice(0, 12);
   let ok = await frameContains(frame, probe);
   for (let i = 0; i < 8 && !ok; i++) {
     await sleep(400);
@@ -1680,23 +1888,40 @@ async function fillBodyAndImages(page, frame, post) {
   event("BODY", "matched=" + first.selector + " textLen=" + first.text.length);
   await clickLoc(first.loc);
   await sleep(350);
+  if (HUMAN_ON) await humanSleep(HUMAN_CFG.dwell[0], HUMAN_CFG.dwell[1]); // 제목 뒤 본문으로 넘어가기 전 체류 대기
   let imgDone = 0;
   let textSegs = 0;
+  let humanChunks = 0;
   for (let i = 0; i < ops.length; i++) {
     const op = ops[i];
     if (op.kind === "image") {
       const abs = path.join(post.dir, op.file);
+      if (HUMAN_ON) await humanSleep(700, 1500); // 사진 버튼 누르기 전 숨 고르기
       await insertImage(page, frame, abs, expectedImages, imgDone + 1);
       imgDone += 1;
+      if (HUMAN_ON) {
+        humanStats.images += 1;
+        await humanMicroScroll(page, frame);
+        if (i < ops.length - 1) await humanSleep(HUMAN_CFG.image[0], HUMAN_CFG.image[1]); // 이미지 업로드 사이 1.5~3.0s
+      }
     } else {
       textSegs += 1;
-      await pasteRich(page, frame, op.blocks, "segment-" + textSegs);
+      if (HUMAN_ON) {
+        // 사람형: 섹션/문단 청크 단위로 나눠 붙여넣고 청크 사이 0.8~2.2s 휴지 + 미세 스크롤
+        const n = await pasteBlocksHuman(page, frame, op.blocks, "segment-" + textSegs);
+        humanChunks += n;
+        event("HUMAN", "body textSegment=" + textSegs + " blocks=" + op.blocks.length + " chunks=" + n);
+        if (i < ops.length - 1) await humanSleep(HUMAN_CFG.block[0], HUMAN_CFG.block[1]);
+      } else {
+        await pasteRich(page, frame, op.blocks, "segment-" + textSegs);
+      }
     }
   }
   const st = await docState(frame);
+  if (HUMAN_ON) event("HUMAN", "images uploaded=" + imgDone + "/" + expectedImages + " chunks=" + humanChunks);
   event(
     "BODY",
-    "ops=" + ops.length + " images=" + imgDone + "/" + expectedImages + " textSegments=" + textSegs + " doc=" + JSON.stringify(st)
+    "ops=" + ops.length + " images=" + imgDone + "/" + expectedImages + " textSegments=" + textSegs + (HUMAN_ON ? " humanChunks=" + humanChunks : "") + " doc=" + JSON.stringify(st)
   );
   if (!st || st.images < expectedImages) {
     throw new StageError("body", "본문 이미지 개수가 부족합니다 (" + (st ? st.images : "?") + "/" + expectedImages + ").", EXIT.ERROR);
@@ -1858,20 +2083,43 @@ async function setTags(page, frame, tags) {
   }
   let n = 0;
   const entered = [];
+  const beforeKeys = humanStats.keys;
   for (const raw of tags.slice(0, 30)) {
     const t = String(raw).trim().replace(/^#/, "");
     if (!t) continue;
     try {
       await ti.loc.click();
-      await ti.loc.pressSequentially(t, { delay: 20 });
+      if (HUMAN_ON) {
+        // 사람형: 태그도 1자씩 insertText + 랜덤 지연, 입력값 일치 확인(불일치 시 fill 폴백)
+        try {
+          await ti.loc.fill("");
+        } catch (e) {}
+        await humanTypeText(page, t);
+        let val = "";
+        try {
+          val = await ti.loc.inputValue();
+        } catch (e) {}
+        if (String(val).trim() !== t) {
+          humanStats.fallbacks += 1;
+          event("HUMAN", "tag mismatch → fill fallback (" + t + ")");
+          try {
+            await ti.loc.fill(t, { timeout: T(2000) });
+          } catch (e) {}
+        }
+        await humanSleep(140, 360);
+      } else {
+        await ti.loc.pressSequentially(t, { delay: 20 });
+      }
       await page.keyboard.press("Enter");
       await sleep(350);
+      if (HUMAN_ON) await humanSleep(220, 520);
       n += 1;
       entered.push(t);
     } catch (e) {
       event("WARN", "태그 입력 실패 (" + t + "): " + shortErr(e));
     }
   }
+  if (HUMAN_ON) event("HUMAN", "tags entered=" + n + "/" + tags.length + " keys=" + (humanStats.keys - beforeKeys));
   let visible = 0;
   try {
     const txt = await frame.evaluate(() => (document.body ? document.body.innerText || "" : ""));
@@ -2024,6 +2272,11 @@ async function titleIsEmpty(frame) {
 async function clickPublishAndWait(page, frame, post) {
   const btn = await firstVisible(frame, S.publishConfirm, T(10000));
   if (!btn) throw new StageError("publish", "최종 발행 버튼(seOnePublishBtn / confirm_btn)을 찾지 못했습니다.", EXIT.ERROR);
+  if (HUMAN_ON) {
+    // 사람형: 최종 발행 버튼 클릭 전 2.0~4.0s 최종 검토 대기
+    const rv = await humanSleep(HUMAN_CFG.review[0], HUMAN_CFG.review[1]);
+    event("HUMAN", "review wait=" + Math.round(rv) + "ms before 최종 발행 클릭");
+  }
   event("PUBLISH", "clicking final publish button (" + btn.selector + ")");
   await clickLoc(btn.loc, T(6000));
   const deadline = Date.now() + T(90000);
@@ -2192,7 +2445,15 @@ async function rehearseTitleBody(page, frame, post) {
   await sleep(300);
   const blocks = post.blocks.filter((x) => x.type !== "image");
   const before = await docState(frame);
-  const how = await pasteRich(page, frame, blocks, "rehearse-all");
+  let how;
+  if (HUMAN_ON) {
+    await humanSleep(HUMAN_CFG.dwell[0], HUMAN_CFG.dwell[1]);
+    const n = await pasteBlocksHuman(page, frame, blocks, "rehearse-all");
+    event("HUMAN", "rehearse body blocks=" + blocks.length + " chunks=" + n);
+    how = "chunks-" + n;
+  } else {
+    how = await pasteRich(page, frame, blocks, "rehearse-all");
+  }
   const after = await docState(frame);
   event(
     "REHEARSE",
@@ -2201,6 +2462,7 @@ async function rehearseTitleBody(page, frame, post) {
 }
 
 async function doDryRun(ctx, page, frame, post, sel, args) {
+  logHumanMode();
   const probe = await probeEditorDom(frame);
   // SmartEditor ONE 은 제목·본문이 비어 있는 화면에서 발행 버튼을 눌러도 발행 설정 패널(layer_publish)을 열지 않는다.
   // 그래서 --dry-run 단독 실행에서는 패널 점검을 건너뛰고(panel=skipped(empty-editor)),
@@ -2268,6 +2530,8 @@ async function doDryRun(ctx, page, frame, post, sel, args) {
     panelSummary +
     " | images=" +
     post.images.length +
+    " | human=" +
+    (HUMAN_ON ? "on" : "off") +
     " | sandbox=" +
     (CHROMIUM_SANDBOX ? "on" : "off") +
     rehearse +
@@ -2281,9 +2545,12 @@ async function doDryRun(ctx, page, frame, post, sel, args) {
 // ------------------------------------------------------------------ 실제 발행
 
 async function doLive(ctx, page, frame, post, queue, state) {
+  logHumanMode();
   await fillTitle(page, frame, post.title);
   const docAfter = await fillBodyAndImages(page, frame, post);
 
+  // 사람형: 본문을 다 쓴 뒤 발행 설정을 열기 전 잠깐 화면을 훑는 호흡
+  if (HUMAN_ON) await humanSleep(1200, 2400);
   await openPublishPanel(page, frame);
   await setVisibilityPublic(frame);
   const catFallbacks = queue && queue.defaults && Array.isArray(queue.defaults.categoryFallbacks) ? queue.defaults.categoryFallbacks : null;
@@ -2302,6 +2569,7 @@ async function doLive(ctx, page, frame, post, queue, state) {
     throw new StageError("verify", "발행 전 검증 실패: 이미지 " + (pre ? pre.images : "?") + "/" + post.images.length, EXIT.ERROR);
   }
   event("VERIFY", "pre-publish doc=" + JSON.stringify(pre) + " (afterBody=" + JSON.stringify(docAfter) + ")");
+  if (HUMAN_ON) event("HUMAN", humanStatsLine("done"));
 
   const pendingFile = path.join(HOME_DIR, "logs", "pending-publish.json");
   await writeJsonAtomic(pendingFile, { id: post.entry.id, title: post.title, startedAt: isoKst(Date.now()) });

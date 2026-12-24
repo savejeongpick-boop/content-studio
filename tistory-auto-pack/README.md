@@ -32,7 +32,7 @@ $f="$env:TEMP\setup_tistory.ps1"; iwr "https://raw.githubusercontent.com/savejeo
 | `posts/b1-20261224-stock-deemed-dividend/post.json` | B1 원고 — 2027 주식매수청구권 의제배당 (HTML 변환본, 표 1·FAQ 3·번호목록·기준과 출처) + `images[]` 3장 (cover.jpg·compare.png·exceptions.png) |
 | `tools/md2tistory.mjs` | 마크다운 원고 → 티스토리 HTML(post.json) 변환기 (표 `|` → `<table>`, `##` → `<h2>`, FAQ·기준과 출처 점검) |
 | `tools/build_card_images.py` | 대표(실사 사진 JPG 1200×675)·본문 편집 카드(PNG 1200×800) 생성기 (Playwright HTML→PNG, Pexels License 사진 출처 주석 포함) |
-| `tools/selftest_mock.mjs` + `tools/mock_site.mjs` | 개발용 모의 티스토리 서버 + headless Chromium E2E 테스트 (실제 티스토리에는 접속하지 않음) |
+| `tools/selftest_mock.mjs` + `tools/mock_site.mjs` | 개발용 모의 티스토리 서버 + headless Chromium E2E 테스트 (실제 티스토리에는 접속하지 않음) · D 섹션: 사람형 입력 모드(HUMAN_TYPING=1) 검증 |
 
 ## 원고 → 큐 변환 (새 글 추가)
 
@@ -160,3 +160,5 @@ powershell -ExecutionPolicy Bypass -File C:\tistory-publisher\run_tistory.ps1 -S
 | 이미지 업로드 실패 (exit 1) | `logs\diag-*.json`·`error-*.png` 확인. 에디터에 툴바 사진 버튼이 없으면 `S.imageButtons` 셀렉터 보정 필요 (`--dry-run --rehearse` 로 `imgBtn`/`fileInputs` 확인) |
 | `UPDATE-LOG 중단` (exit 1) | 편집 화면 제목이 원고 제목과 다름 — 글 번호와 queue `post.title` 을 확인 |
 | `liveImages=N/M` (exit 5) | 수정은 저장됐을 수 있으나 라이브 HTML 에서 이미지가 덜 보임 — 잠시 후 티스토리 글을 직접 확인 |
+
+- **사람형 입력 모드(기본 ON)**: 제목·태그는 1자씩 `insertText` + 50~130ms 랜덤 지연(띄어쓰기 80~180ms, ~10% 200~350ms 생각 멈춤, 값 정확 일치 검증·불일치 시 fill 폴백), 본문은 HTML 모드에서 최상위 블록 단위로 순차 삽입 + 블록 사이 0.7~1.8s 대기 + 간헐적 미세 스크롤(끝나면 전체 HTML 공백제외 100% 일치 검증, 어긋나면 기존 full replace 폴백), 이미지 사이 1.5~3.0s, 발행 전 최종 검토 2.0~4.0s. `HUMAN_TYPING=0` 이면 기존 즉시 입력 경로, `HUMAN_TYPING_SCALE` 로 대기 배율 조정. `--dry-run` 로그에 `[HUMAN] enabled=true ...` 한 줄을 남긴다.

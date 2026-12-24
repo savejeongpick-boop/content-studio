@@ -146,9 +146,26 @@ const EDITOR_HTML = (opts) => `<!doctype html>
     lastLine: function(){ return Math.max(0, cmVal.split("\\n").length - 1); },
     getLine: function(n){ return cmVal.split("\\n")[n] || ""; },
     replaceRange: function(text, from, to, origin){
-      if (text === "" && to && from && from.line === 0 && from.ch === 0) { cmVal = ""; return; }
-      if (from && from.line === 0 && from.ch === 0 && !to) { cmVal = String(text) + cmVal; }
-      else { cmVal = String(text); }
+      // 실제 CodeMirror 5 처럼 위치(from~to) 기준으로 치환/삽입한다. (to 생략 + (0,0) 이면 기존처럼 맨 앞부터)
+      var ls = String(cmVal).split("\\n");
+      var off = function(p){
+        if (!p) return 0;
+        var o = 0;
+        for (var i = 0; i < p.line && i < ls.length; i++) o += (ls[i] || "").length + 1;
+        if (p.line >= ls.length) o = String(cmVal).length;
+        return Math.min(String(cmVal).length, o + (p.ch || 0));
+      };
+      var f = from || { line: 0, ch: 0 };
+      if (to) {
+        var a = off(f);
+        var b = off(to);
+        if (b < a) b = a;
+        cmVal = String(cmVal).slice(0, a) + String(text) + String(cmVal).slice(b);
+      } else if (f.line === 0 && f.ch === 0) {
+        cmVal = String(text) + cmVal;
+      } else {
+        cmVal = String(text);
+      }
       if (origin === "+input") state.html = cmVal;
     },
     focus: function(){}

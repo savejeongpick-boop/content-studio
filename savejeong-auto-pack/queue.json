@@ -3,9 +3,9 @@
   "blogId": "savejeong",
   "timezone": "Asia/Seoul",
   "defaults": {
-    "minGapHours": 6,
-    "minGapHardMinHours": 6,
-    "dailyLimit": 1,
+    "minGapHours": 3,
+    "minGapHardMinHours": 3,
+    "dailyLimit": 3,
     "categoryFallbacks": [
       "생활비·고지서",
       "일상·생각",
@@ -15,7 +15,7 @@
     "keepDefaultIfCategoryMissing": true
   },
   "generatedAt": "2026-12-24T10:00:00+09:00",
-  "note": "savejeong 전용 자동 발행 큐 — 순수 정보글 + 네이버 여행 커넥트(kind=travel-connect) 글. Windows Task Scheduler 'SavejeongBlogAuto' 가 매일 09:00 1회 실행한다. publishAfter(KST) 이후이고 마지막 발행 후 minGapHours(하한 6h) 경과 + 오늘(KST) dailyLimit(1편) 미달일 때 미발행 글 중 가장 이른 1편만 발행한다. --publish-now 는 publishAfter/간격을 건너뛰고 바로 발행하지만 '오늘 이미 발행' 중복 방지 가드는 유지한다. 카테고리는 요청값이 블로그에 없으면 categoryFallbacks 순서로 자동 대체하고, 그것도 없으면 기본 카테고리를 유지한다. kind=travel-connect 글은 첫 블록에 네이버 여행 커넥트 공식 고지(앰버 박스)를 고정하고, 발급된 naver.me 링크(affiliateUrl)를 변형 없이 클릭 링크로 넣으며, '직접 다녀온 후기는 아닙니다' 문구를 포함한다. 그 밖의 대가성·광고 문구와 내돈내산은 loadPost 에서 차단한다. 이 글의 기준과 출처 블록은 모든 글에서 blockquote 가 아닌 차분한 회색 <p> 로 렌더링된다. 2026-12-24 추가: a1-20261224-npay-cake(12-24 09:00 슬롯·정보글), travel-20270111-fukuoka(12-25 09:00), travel-20270121-tsushima(12-26 09:00), travel-20270131-taiwan(12-27 09:00).",
+  "note": "savejeong 전용 자동 발행 큐 — 순수 정보글 + 네이버 여행 커넥트(kind=travel-connect) 글. Windows Task Scheduler 'SavejeongBlogAuto' 가 매일 09:00 1회 실행한다. publishAfter(KST) 이후이고 마지막 발행 후 minGapHours(하한 6h) 경과 + 오늘(KST) dailyLimit(1편) 미달일 때 미발행 글 중 가장 이른 1편만 발행한다. --publish-now 는 publishAfter/간격을 건너뛰고 바로 발행하지만 '오늘 이미 발행' 중복 방지 가드는 유지한다. 카테고리는 요청값이 블로그에 없으면 categoryFallbacks 순서로 자동 대체하고, 그것도 없으면 기본 카테고리를 유지한다. kind=travel-connect 글은 첫 블록에 네이버 여행 커넥트 공식 고지(앰버 박스)를 고정하고, 발급된 naver.me 링크(affiliateUrl)를 변형 없이 클릭 링크로 넣으며, '직접 다녀온 후기는 아닙니다' 문구를 포함한다. 그 밖의 대가성·광고 문구와 내돈내산은 loadPost 에서 차단한다. 이 글의 기준과 출처 블록은 모든 글에서 blockquote 가 아닌 차분한 회색 <p> 로 렌더링된다. 2026-12-24 추가: a1-20261224-npay-cake(12-24 09:00 슬롯·정보글), travel-20270111-fukuoka(12-25 09:00), travel-20270121-tsushima(12-26 09:00), travel-20270131-taiwan(12-27 09:00). 2026-12-24 17시 추가: 오늘 여행 커넥트 2편(fukuoka 17:30, tsushima 20:30)을 3시간 간격으로 올리기 위해 defaults.minGapHours=3/hard=3/dailyLimit=3 으로 조정. fukuoka publishAfter=2026-12-24T17:30+09:00, tsushima publishAfter=2026-12-24T20:30+09:00(1편 후 정확히 3시간), taiwan publishAfter=2026-12-25T09:00+09:00, 여행 커넥트 3편 minGapHours=3. 기존 a1 글들은 minGapHours=6 유지. 오늘 dailyLimit 3(npay-cake 이미 1편 + 여행 커넥트 2편).",
   "posts": [
     {
       "id": "a1-20261222-burgerking",
@@ -137,8 +137,8 @@
       "affiliateUrl": "https://naver.me/GLhqDRpa",
       "productCode": "JKP1654TW00-20270111",
       "departureDate": "2027-01-11",
-      "publishAfter": "2026-12-25T09:00:00+09:00",
-      "minGapHours": 6,
+      "publishAfter": "2026-12-24T17:30:00+09:00",
+      "minGapHours": 3,
       "dir": "posts\\travel-20270111-fukuoka",
       "blocksFile": "post.json",
       "images": [
@@ -174,8 +174,8 @@
       "affiliateUrl": "https://naver.me/FbVDTXly",
       "productCode": "BJC651SFP1-20270121",
       "departureDate": "2027-01-21",
-      "publishAfter": "2026-12-26T09:00:00+09:00",
-      "minGapHours": 6,
+      "publishAfter": "2026-12-24T20:30:00+09:00",
+      "minGapHours": 3,
       "dir": "posts\\travel-20270121-tsushima",
       "blocksFile": "post.json",
       "images": [
@@ -212,8 +212,8 @@
       "affiliateUrl": "https://naver.me/xvCmkA19",
       "productCode": "ADE9037CMN-20270131",
       "departureDate": "2027-01-31",
-      "publishAfter": "2026-12-27T09:00:00+09:00",
-      "minGapHours": 6,
+      "publishAfter": "2026-12-25T09:00:00+09:00",
+      "minGapHours": 3,
       "dir": "posts\\travel-20270131-taiwan",
       "blocksFile": "post.json",
       "images": [

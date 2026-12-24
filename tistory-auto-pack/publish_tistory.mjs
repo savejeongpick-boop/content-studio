@@ -35,10 +35,15 @@
 //   5 = 발행 결과가 확인되지 않음(중복 방지용 잠금) → 수동 확인 필요
 //   6 = CAPTCHA 감지 → 수동 확인 필요
 //
+// 사람형 입력 모드 (기본 ON): 제목·태그는 1자씩 insertText(한글 깨짐 없음) + 50~130ms 랜덤 지연,
+//   본문은 HTML 모드에서 최상위 블록 단위로 순차 삽입 + 블록 사이 0.7~1.8s 대기 + 간헐적 미세 스크롤,
+//   이미지 사이 1.5~3.0s, 발행 전 최종 검토 2.0~4.0s. HUMAN_TYPING=0 으로 끄면 기존 즉시 입력 경로.
+//   HUMAN_TYPING_SCALE (기본 1) 은 대기 배율(테스트에서 0.01 등으로 축소).
+//
 // 테스트용 환경변수(운영에서는 쓰지 않음): TISTORY_HOME, TISTORY_PROFILE, TISTORY_HEADLESS, TISTORY_CHANNEL,
 //   TISTORY_WRITE_URL, TISTORY_WRITE_FALLBACK_URL, TISTORY_PROBE_URL, TISTORY_LOGIN_URL, TISTORY_RSS_URL,
 //   TISTORY_BLOG_HOST, TISTORY_FAKE_NOW, TISTORY_TIMEOUT_SCALE, TISTORY_LOGIN_TIMEOUT_SEC,
-//   TISTORY_AUTO_LOGIN_WAIT_SEC, TISTORY_TEST_NO_SANDBOX
+//   TISTORY_AUTO_LOGIN_WAIT_SEC, TISTORY_TEST_NO_SANDBOX, HUMAN_TYPING, HUMAN_TYPING_SCALE
 
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -252,6 +257,117 @@ function event(code, message) {
   try {
     ensureLogsDir();
     fs.appendFileSync(path.join(HOME_DIR, "logs", "tistory_events.log"), line + "\n", "utf8");
+  } catch (e) {}
+}
+
+// ------------------------------------------------------------------ 사람형 입력 모드 (Human-like typing & pacing)
+// 사람이 직접 쓴 것처럼 1자/블록 단위로 나눠 넣고 사이마다 랜덤한 호흡을 둔다.
+//   - 기본값 ON. HUMAN_TYPING=0 이면 예전 fast 경로 그대로(테스트/응급용).
+//   - HUMAN_TYPING_SCALE (기본 1): 대기 시간 일괄 배율. 1 = 실제 사람 속도, 0.01 = 테스트용.
+//   - 한글은 keyboard.type 대신 insertText(1자) — Playwright IME 조합 깨짐 없이 값이 그대로 들어간다.
+//   - 새 외부 모듈 없이 이 파일 안에 내장 (PC 설치 폴더에 파일 교체만으로 동작).
+const HUMAN_ON = process.env.HUMAN_TYPING !== "0";
+const RAW_HUMAN_SCALE = Number(process.env.HUMAN_TYPING_SCALE || 1);
+const HUMAN_SCALE = Number.isFinite(RAW_HUMAN_SCALE) && RAW_HUMAN_SCALE >= 0 ? RAW_HUMAN_SCALE : 1;
+const HUMAN_CFG = {
+  char: [50, 130], // 한 글자 기본 간격
+  space: [80, 180], // 띄어쓰기 뒤 미세 멈춤
+  think: [200, 350], // ~10% 확률로 생각하듯 멈춤
+  thinkPct: 10,
+  dwell: [1200, 2500], // HTML 삽입 전후 체류 대기
+  block: [700, 1800], // 최상위 블록 사이 대기
+  image: [1500, 3000], // 이미지 업로드 사이 대기
+  review: [2000, 4000], // 발행 전 최종 검토 대기
+};
+const humanStats = {
+  chars: 0, spaces: 0, thinks: 0, keys: 0, keysMin: null, keysMax: 0,
+  delays: 0, delayMs: 0, delayMin: null, delayMax: 0,
+  blocks: 0, chunks: 0, images: 0, fallbacks: 0,
+};
+
+// 랜덤 균등값을 살짝 삼각분포(중앙 근처가 조금 더 자주)로
+function humanDelay(minMs, maxMs) {
+  const a = Math.min(minMs, maxMs);
+  const b = Math.max(minMs, maxMs);
+  const raw = a + (b - a) * ((Math.random() + Math.random()) / 2);
+  humanStats.delays += 1;
+  humanStats.delayMs += raw;
+  humanStats.delayMin = humanStats.delayMin == null ? raw : Math.min(humanStats.delayMin, raw);
+  humanStats.delayMax = Math.max(humanStats.delayMax, raw);
+  return raw;
+}
+function humanJitter() {
+  return 0.8 + Math.random() * 0.4; // 0.8 ~ 1.2
+}
+async function humanSleep(minMs, maxMs) {
+  if (!HUMAN_ON) return 0;
+  const raw = humanDelay(minMs, maxMs);
+  const ms = Math.max(0, Math.round(raw * HUMAN_SCALE));
+  if (ms > 0) await sleep(ms);
+  return raw;
+}
+function humanModeLine() {
+  return (
+    "enabled=" + HUMAN_ON + " scale=" + HUMAN_SCALE +
+    " char=" + HUMAN_CFG.char[0] + "~" + HUMAN_CFG.char[1] + "ms space=" + HUMAN_CFG.space[0] + "~" + HUMAN_CFG.space[1] + "ms think=" + HUMAN_CFG.thinkPct + "%@" + HUMAN_CFG.think[0] + "~" + HUMAN_CFG.think[1] + "ms" +
+    " block=" + HUMAN_CFG.block[0] + "~" + HUMAN_CFG.block[1] + "ms dwell=" + HUMAN_CFG.dwell[0] + "~" + HUMAN_CFG.dwell[1] + "ms image=" + HUMAN_CFG.image[0] + "~" + HUMAN_CFG.image[1] + "ms review=" + HUMAN_CFG.review[0] + "~" + HUMAN_CFG.review[1] + "ms"
+  );
+}
+function logHumanMode() {
+  event("HUMAN", humanModeLine());
+}
+function humanStatsLine(label) {
+  const r = (n) => (n == null ? "-" : Math.round(n));
+  return (
+    label + " chars=" + humanStats.chars + " spaces=" + humanStats.spaces + " thinks=" + humanStats.thinks +
+    " keys=" + humanStats.keys + " keysMin=" + r(humanStats.keysMin) + " keysMax=" + r(humanStats.keysMax) +
+    " blocks=" + humanStats.blocks + " chunks=" + humanStats.chunks + " images=" + humanStats.images +
+    " delays=" + humanStats.delays + " delayMin=" + r(humanStats.delayMin) + " delayMax=" + r(humanStats.delayMax) + " fallbacks=" + humanStats.fallbacks
+  );
+}
+
+// 사람처럼 1자씩 입력: 한글 IME 깨짐 없는 insertText(ch) + 문자별 랜덤 지연
+//  - 기본 50~130ms, 띄어쓰기 뒤 80~180ms, ~10% 확률로 200~350ms '생각 멈춤'
+async function humanTypeText(page, text) {
+  const s = String(text == null ? "" : text);
+  let typed = 0;
+  for (const ch of s) {
+    if (HUMAN_ON && /[\r\n]/.test(ch)) {
+      await page.keyboard.press("Enter").catch(() => {});
+      await humanSleep(HUMAN_CFG.space[0], HUMAN_CFG.space[1]);
+      continue;
+    }
+    await page.keyboard.insertText(ch);
+    typed += 1;
+    if (!HUMAN_ON) continue;
+    let raw;
+    if (/\s/.test(ch)) {
+      humanStats.spaces += 1;
+      raw = humanDelay(HUMAN_CFG.space[0], HUMAN_CFG.space[1]);
+    } else if (Math.random() * 100 < HUMAN_CFG.thinkPct) {
+      humanStats.thinks += 1;
+      raw = humanDelay(HUMAN_CFG.think[0], HUMAN_CFG.think[1]);
+    } else {
+      raw = humanDelay(HUMAN_CFG.char[0], HUMAN_CFG.char[1]);
+    }
+    humanStats.chars += 1;
+    humanStats.keys += 1;
+    humanStats.keysMin = humanStats.keysMin == null ? raw : Math.min(humanStats.keysMin, raw);
+    humanStats.keysMax = Math.max(humanStats.keysMax, raw);
+    const ms = Math.max(0, Math.round(raw * HUMAN_SCALE));
+    if (ms > 0) await sleep(ms);
+  }
+  return typed;
+}
+
+// 사람이 화면을 살짝 훑어 내리는 듯한 미세 스크롤
+async function humanMicroScroll(page) {
+  if (!HUMAN_ON) return;
+  try {
+    const vp = page.viewportSize ? page.viewportSize() : null;
+    if (vp) await page.mouse.move(Math.round(vp.width * 0.5), Math.round(vp.height * 0.55));
+    const dy = Math.round(humanDelay(120, 420));
+    await page.mouse.wheel(0, dy);
   } catch (e) {}
 }
 
@@ -1421,6 +1537,49 @@ async function fillTitle(page, title) {
   try {
     await hit.loc.click({ timeout: T(4000) });
   } catch (e) {}
+  const norm = (s) => String(s || "").replace(/\s+/g, "");
+  const readVal = async () => {
+    let got = "";
+    try {
+      got = await hit.loc.inputValue();
+    } catch (e) {
+      try {
+        got = await page.evaluate((sel) => {
+          const el = document.querySelector(sel);
+          return el ? String(el.value || "") : "";
+        }, hit.selector);
+      } catch (e2) {}
+    }
+    return got;
+  };
+  if (HUMAN_ON) {
+    // 사람형: 기존 값을 비우고 1자씩 insertText + 50~130ms 랜덤 지연 → 값 정확 일치 검증
+    try {
+      await page.keyboard.press("Control+A");
+      await page.keyboard.press("Backspace");
+    } catch (e) {}
+    const beforeKeys = humanStats.keys;
+    await humanTypeText(page, title);
+    let got = await readVal();
+    let exact = norm(got) === norm(title);
+    if (!exact) {
+      // 불일치 → 안전한 fill 폴백 (값 전체를 한 번에 넣고 다시 검증)
+      humanStats.fallbacks += 1;
+      event("HUMAN", "title mismatch → fill fallback (got=" + norm(got).length + " want=" + norm(title).length + ")");
+      try {
+        await hit.loc.fill(title, { timeout: T(5000) });
+      } catch (e) {}
+      got = await readVal();
+      exact = norm(got) === norm(title);
+    }
+    await sleep(T(300));
+    if (!exact) {
+      throw new StageError("title", "제목 입력 검증 실패: 입력값 길이 " + norm(got).length + " / 기대 " + norm(title).length, EXIT.ERROR);
+    }
+    event("HUMAN", "title typed chars=" + (humanStats.keys - beforeKeys) + " exact=OK valueLen=" + norm(got).length);
+    event("TITLE", "OK len=" + norm(got).length + " human=1 : " + title.slice(0, 60));
+    return { len: norm(got).length, human: true };
+  }
   let filled = false;
   try {
     await hit.loc.fill(title, { timeout: T(5000) });
@@ -1444,18 +1603,7 @@ async function fillTitle(page, title) {
     );
   }
   await sleep(300);
-  let got = "";
-  try {
-    got = await hit.loc.inputValue();
-  } catch (e) {
-    try {
-      got = await page.evaluate((sel) => {
-        const el = document.querySelector(sel);
-        return el ? String(el.value || "") : "";
-      }, hit.selector);
-    } catch (e2) {}
-  }
-  const norm = (s) => String(s || "").replace(/\s+/g, "");
+  const got = await readVal();
   const gotLen = norm(got).length;
   const wantLen = norm(title).length;
   if (!gotLen || gotLen < wantLen - 2) {
@@ -1553,6 +1701,148 @@ async function injectHtmlMode(page, html) {
     },
     { cmSel: S.htmlCodeMirror, taSel: S.htmlTextarea, html }
   );
+}
+
+// ------------------------------------------------------------------ 사람형 본문 삽입 (HTML 모드 블록 단위)
+// 최상위 블록(p·h2·h3·table·ul·ol·blockquote·figure·div·hr·img ...) 단위로 HTML 문자열을 자른다.
+// 이어 붙이면 원문과 100% 동일(문자열 슬라이스). 마크다운 표/HTML 구조는 건드리지 않는다.
+const HTML_VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+function splitTopLevelHtmlBlocks(html) {
+  const s = String(html || "");
+  const raw = [];
+  const tagRe = /<!--[\s\S]*?-->|<\/?([a-zA-Z][a-zA-Z0-9-]*)(?:\s+(?:[^>"']|"[^"]*"|'[^']*')*)?\s*\/?>/g;
+  let depth = 0;
+  let blockStart = 0;
+  let m;
+  while ((m = tagRe.exec(s)) !== null) {
+    const tok = m[0];
+    if (tok.startsWith("<!--")) continue;
+    const name = (m[1] || "").toLowerCase();
+    const closing = tok.startsWith("</");
+    const selfClosing = /\/\s*>$/.test(tok) || HTML_VOID_TAGS.has(name);
+    if (closing) {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) {
+        raw.push(s.slice(blockStart, tagRe.lastIndex));
+        blockStart = tagRe.lastIndex;
+      }
+    } else if (selfClosing) {
+      if (depth === 0) {
+        raw.push(s.slice(blockStart, tagRe.lastIndex));
+        blockStart = tagRe.lastIndex;
+      }
+    } else {
+      depth += 1;
+    }
+  }
+  if (blockStart < s.length) raw.push(s.slice(blockStart));
+  const blocks = [];
+  for (const b of raw) {
+    if (!b) continue;
+    const textOnly = b.replace(/<[^>]*>/g, "");
+    if (!/\S/.test(textOnly) && !/<(img|table|hr)\b/i.test(b) && blocks.length) blocks[blocks.length - 1] += b;
+    else blocks.push(b);
+  }
+  return blocks;
+}
+
+// HTML 모드 CodeMirror 끝에 chunk 를 이어 넣는다(첫 조각이면 기존 값 비우고 시작). origin '+input' → React 저장 상태 갱신.
+async function cmAppendChunk(page, chunk, first) {
+  return await page.evaluate(
+    ({ cmSel, chunk, first }) => {
+      const vis = (el) => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden";
+      };
+      let cm = null;
+      for (const s of cmSel) {
+        for (const el of Array.from(document.querySelectorAll(s))) {
+          if (!vis(el)) continue;
+          const obj = el.CodeMirror || (el.closest && el.closest(".CodeMirror") ? el.closest(".CodeMirror").CodeMirror : null);
+          if (obj) {
+            cm = obj;
+            break;
+          }
+        }
+        if (cm) break;
+      }
+      if (!cm || typeof cm.getValue !== "function" || typeof cm.replaceRange !== "function") return { ok: false, reason: "no-cm" };
+      try {
+        if (first) {
+          const last = cm.lastLine();
+          const endCh = cm.getLine(last).length;
+          if (last > 0 || endCh > 0) cm.replaceRange("", { line: 0, ch: 0 }, { line: last, ch: endCh });
+        }
+        const v = String(cm.getValue());
+        const lines = v.split("\n");
+        const pos = { line: lines.length - 1, ch: lines[lines.length - 1].length };
+        cm.replaceRange(chunk, pos, pos, "+input");
+        if (cm.focus) cm.focus();
+        return { ok: true, len: String(cm.getValue()).length };
+      } catch (e) {
+        return { ok: false, error: String(e && e.message ? e.message : e).slice(0, 160) };
+      }
+    },
+    { cmSel: S.htmlCodeMirror, chunk, first }
+  );
+}
+
+async function readHtmlModeValue(page) {
+  try {
+    return await page.evaluate((cmSel) => {
+      const vis = (el) => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden";
+      };
+      for (const s of cmSel) {
+        for (const el of Array.from(document.querySelectorAll(s))) {
+          if (!vis(el)) continue;
+          const obj = el.CodeMirror || (el.closest && el.closest(".CodeMirror") ? el.closest(".CodeMirror").CodeMirror : null);
+          if (obj && typeof obj.getValue === "function") return String(obj.getValue());
+        }
+      }
+      return null;
+    }, S.htmlCodeMirror);
+  } catch (e) {
+    return null;
+  }
+}
+
+// 사람형 HTML 모드 삽입: 블록 단위로 이어 넣고 블록 사이 0.7~1.8s 랜덤 대기 + 간헐적 미세 스크롤.
+// 끝나면 전체 값이 원문 HTML 과 공백 제외 100% 일치하는지 검증하고, 어긋나면 기존 full replace 로 폴백한다.
+async function injectHtmlModeHuman(page, html) {
+  const blocks = splitTopLevelHtmlBlocks(html);
+  if (blocks.length < 2) return await injectHtmlMode(page, html);
+  const expected = String(html).replace(/\s+/g, "");
+  for (let i = 0; i < blocks.length; i++) {
+    const r = await cmAppendChunk(page, blocks[i], i === 0);
+    if (!r.ok) {
+      humanStats.fallbacks += 1;
+      event("HUMAN", "html-mode block insert failed at " + (i + 1) + "/" + blocks.length + " (" + (r.reason || r.error || "?") + ") → full replace fallback");
+      return await injectHtmlMode(page, html);
+    }
+    if (i === 0) await humanSleep(HUMAN_CFG.block[0], HUMAN_CFG.block[1]);
+    if (i < blocks.length - 1) {
+      await humanSleep(HUMAN_CFG.block[0], HUMAN_CFG.block[1]);
+      if (i % 2 === 1) await humanMicroScroll(page);
+    }
+  }
+  const got = await readHtmlModeValue(page);
+  const exact = typeof got === "string" && got.replace(/\s+/g, "") === expected;
+  if (!exact) {
+    humanStats.fallbacks += 1;
+    event("HUMAN", "html-mode exact mismatch (got=" + (typeof got === "string" ? got.replace(/\s+/g, "").length : "?") + " want=" + expected.length + ") → full replace fallback");
+    return await injectHtmlMode(page, html);
+  }
+  const v = String(got);
+  humanStats.blocks += blocks.length;
+  humanStats.chunks += blocks.length;
+  event("HUMAN", "body html-mode blocks=" + blocks.length + " chunks=" + blocks.length + " exact=OK len=" + v.length);
+  return { ok: true, via: "codemirror-human", len: v.length, blocks: blocks.length, sample: v.slice(0, 80) };
 }
 
 async function readTinyState(page) {
@@ -1695,11 +1985,14 @@ async function fillBodyAndVerify(page, post) {
   const wantTables = Math.max(1, Number(exp.tables) || post.stats.tables || 1);
   const attempts = [];
 
+  // 사람형: 본문 입력 전 잠깐 화면을 보고 호흡을 가다듬는 체류 대기 (1.2~2.5s)
+  if (HUMAN_ON) await humanSleep(HUMAN_CFG.dwell[0], HUMAN_CFG.dwell[1]);
+
   // ① HTML 모드
   try {
     const moved = await switchMode(page, "html");
     if (moved) {
-      const inj = await injectHtmlMode(page, html);
+      const inj = HUMAN_ON ? await injectHtmlModeHuman(page, html) : await injectHtmlMode(page, html);
       attempts.push("html-mode:" + JSON.stringify({ ok: inj.ok, via: inj.via, len: inj.len, error: inj.error || inj.reason || "" }));
       if (inj.ok) {
         let st = await readBodyState(page);
@@ -1709,13 +2002,14 @@ async function fillBodyAndVerify(page, post) {
           back = await switchMode(page, "basic");
         } catch (e) {}
         await sleep(700);
+        if (HUMAN_ON) await humanSleep(600, 1400);
         if (back) {
           const ts = await readTinyState(page);
           if (ts) st = ts;
         }
         if (st && st.charsNoSpace >= wantMin && st.tables >= wantTables) {
-          event("BODY", "OK via html-mode (back-to-basic=" + back + ") charsNoSpace=" + st.charsNoSpace + " tables=" + st.tables + " h2=" + st.h2 + " h3=" + st.h3);
-          return { path: "html-mode", state: st, attempts: attempts };
+          event("BODY", "OK via html-mode (back-to-basic=" + back + (inj.via === "codemirror-human" ? " human=1 blocks=" + inj.blocks : "") + ") charsNoSpace=" + st.charsNoSpace + " tables=" + st.tables + " h2=" + st.h2 + " h3=" + st.h3);
+          return { path: "html-mode", state: st, attempts: attempts, human: inj.via === "codemirror-human" };
         }
         attempts.push("html-mode-verify:" + JSON.stringify(st));
       }
@@ -1730,9 +2024,11 @@ async function fillBodyAndVerify(page, post) {
   try {
     await switchMode(page, "basic");
     await sleep(400);
+    if (HUMAN_ON) await humanSleep(HUMAN_CFG.dwell[0], HUMAN_CFG.dwell[1]);
     const paste = await pasteHtmlIntoTiny(page, html, post.plainText);
     attempts.push("tinymce-paste:" + JSON.stringify({ ok: paste.ok, reason: paste.reason || "" }));
     if (paste.ok) {
+      if (HUMAN_ON) await humanSleep(700, 1600);
       const st = await readTinyState(page);
       if (st && st.charsNoSpace >= wantMin && st.tables >= wantTables) {
         event("BODY", "OK via tinymce-paste charsNoSpace=" + st.charsNoSpace + " tables=" + st.tables + " h2=" + st.h2 + " h3=" + st.h3);
@@ -1748,6 +2044,7 @@ async function fillBodyAndVerify(page, post) {
   try {
     await switchMode(page, "basic");
     await sleep(300);
+    if (HUMAN_ON) await humanSleep(700, 1500);
     const inj = await injectTinyDirect(page, html);
     await sleep(600);
     const st = await readTinyState(page);
@@ -1849,6 +2146,7 @@ async function selectCategory(page, category, fallbacks) {
 async function setTags(page, tags, maxTags) {
   const list = (tags || []).slice(0, maxTags || 10);
   let entered = 0;
+  const beforeKeys = humanStats.keys;
   for (const tag of list) {
     const inp = await firstVisible(page, S.tagInput, T(2000));
     if (!inp) break;
@@ -1858,12 +2156,29 @@ async function setTags(page, tags, maxTags) {
     try {
       await inp.loc.fill("", { timeout: T(2000) });
     } catch (e) {}
-    try {
-      await inp.loc.fill(tag, { timeout: T(2000) });
-    } catch (e) {
+    if (HUMAN_ON) {
+      // 사람형: 태그도 1자씩 insertText + 랜덤 지연, 입력값이 정확한지 확인(불일치 시 fill 폴백)
+      await humanTypeText(page, tag);
+      let val = "";
       try {
-        await page.keyboard.insertText(tag);
-      } catch (e2) {}
+        val = await inp.loc.inputValue();
+      } catch (e) {}
+      if (String(val).replace(/\s+/g, "") !== String(tag).replace(/\s+/g, "")) {
+        humanStats.fallbacks += 1;
+        event("HUMAN", "tag mismatch → fill fallback (" + tag + ")");
+        try {
+          await inp.loc.fill(tag, { timeout: T(2000) });
+        } catch (e) {}
+      }
+      await humanSleep(140, 360);
+    } else {
+      try {
+        await inp.loc.fill(tag, { timeout: T(2000) });
+      } catch (e) {
+        try {
+          await page.keyboard.insertText(tag);
+        } catch (e2) {}
+      }
     }
     await sleep(150);
     try {
@@ -1874,8 +2189,10 @@ async function setTags(page, tags, maxTags) {
       } catch (e2) {}
     }
     await sleep(250);
+    if (HUMAN_ON) await humanSleep(220, 520);
     entered += 1;
   }
+  if (HUMAN_ON) event("HUMAN", "tags entered=" + entered + "/" + list.length + " keys=" + (humanStats.keys - beforeKeys));
   let chips = 0;
   try {
     chips = await page.evaluate((sels) => {
@@ -2066,6 +2383,10 @@ async function findTitleInRss(title) {
 async function clickPublishAndWait(page, post) {
   const btn = await firstVisible(page, S.publishBtn, T(8000));
   if (!btn) throw new StageError("publish", "최종 발행 버튼(#publish-btn)을 찾지 못했습니다.", EXIT.ERROR);
+  if (HUMAN_ON) {
+    const rv = await humanSleep(1500, 3000);
+    event("HUMAN", "publish wait=" + Math.round(rv) + "ms before 발행 버튼 클릭");
+  }
   event("PUBLISH", "clicking final publish button (" + btn.selector + ")");
   await clickLoc(btn.loc, T(6000));
   const t0 = Date.now();
@@ -2210,6 +2531,7 @@ async function probeEditorDom(page) {
 }
 
 async function doDryRun(ctx, page, post, sel, args) {
+  logHumanMode();
   const probe = await probeEditorDom(page);
   let rehearse = "";
   let bodySt = null;
@@ -2222,6 +2544,7 @@ async function doDryRun(ctx, page, post, sel, args) {
       const st2 = await readTinyState(page);
       if (st2) bodySt = st2;
       const imgNote = " images=" + imgRes.total + "/" + (post.images.length) + " rep=" + (imgRes.rep ? "set" : "none") + " inserted=" + imgRes.inserted.length;
+      if (HUMAN_ON) event("HUMAN", humanStatsLine("rehearse"));
       rehearse = " | rehearse=TITLE+BODY+IMAGES OK via=" + res.path + " charsNoSpace=" + res.state.charsNoSpace + " tables=" + res.state.tables + imgNote;
       event("DRY-RUN", "REHEARSE OK via=" + res.path + " state=" + JSON.stringify(res.state) + imgNote);
     } catch (e) {
@@ -2283,6 +2606,7 @@ async function doDryRun(ctx, page, post, sel, args) {
     " | sandbox=" +
     (CHROMIUM_SANDBOX ? "on" : "off") +
     " | published=NO" +
+    " | human=" + (HUMAN_ON ? "on" : "off") +
     rehearse +
     " | dump=" +
     dumpDir;
@@ -2567,8 +2891,10 @@ async function uploadPostImages(page, post) {
   const existingAlts = new Set(before.cdnImages.map((x) => String(x.alt || "").trim()).filter(Boolean));
   const inserted = [];
   let repDone = before.cdnImages.some((x) => x.rep);
+  if (HUMAN_ON) await humanSleep(800, 1600);
 
-  for (const spec of specs) {
+  for (let si = 0; si < specs.length; si++) {
+    const spec = specs[si];
     if (existingAlts.has(spec.alt.trim())) {
       event("IMAGES", "SKIP existing alt: " + spec.file);
       continue;
@@ -2600,7 +2926,14 @@ async function uploadPostImages(page, post) {
     inserted.push({ file: spec.file, alt: spec.alt, position: spec.position, src: fresh.src, via: up.via, placed: !!placed.ok });
     event("IMAGES", "UPLOADED " + spec.file + " via=" + up.via + " placed=" + placed.ok + " tag=" + placed.tag + " src=" + String(fresh.src).slice(0, 90));
     await sleep(400);
+    if (HUMAN_ON) {
+      humanStats.images += 1;
+      await humanMicroScroll(page);
+      if (si < specs.length - 1) await humanSleep(HUMAN_CFG.image[0], HUMAN_CFG.image[1]); // 이미지 삽입 사이 1.5~3.0s
+    }
   }
+
+  if (HUMAN_ON) event("HUMAN", "images uploaded=" + inserted.length + "/" + specs.length);
 
   const after = await tinyImageStats(page);
   const missingAlt = inserted.filter((x) => !after.cdnImages.some((y) => String(y.alt || "").trim() === x.alt.trim()));
@@ -2620,6 +2953,7 @@ async function uploadPostImages(page, post) {
 // ------------------------------------------------------------------ 실제 발행
 
 async function doLive(ctx, page, post, queue, state, nowMs) {
+  logHumanMode();
   await fillTitle(page, post.title);
   const bodyRes = await fillBodyAndVerify(page, post);
   const imgRes = await uploadPostImages(page, post);
@@ -2659,6 +2993,13 @@ async function doLive(ctx, page, post, queue, state, nowMs) {
     throw new StageError("verify", "발행 전 검증 실패: 업로드 이미지 " + imgNow.cdn + "개 < 기대 " + wantImgs + "개", EXIT.ERROR);
   }
   event("VERIFY", "pre-publish title=OK body=" + JSON.stringify(st) + " via=" + bodyRes.path + " images=" + imgNow.cdn + "/" + wantImgs + " category=" + catResult + " tags=" + JSON.stringify(tagRes));
+  if (HUMAN_ON) event("HUMAN", humanStatsLine("done"));
+
+  // 사람형: 발행 전 최종 검토 대기 (2.0~4.0s) — 완료 버튼 누르기 전 화면을 한 번 더 훑는다
+  if (HUMAN_ON) {
+    const rv = await humanSleep(HUMAN_CFG.review[0], HUMAN_CFG.review[1]);
+    event("HUMAN", "review wait=" + Math.round(rv) + "ms before 완료");
+  }
 
   const pendingFile = path.join(HOME_DIR, "logs", "pending-publish.json");
   await writeJsonAtomic(pendingFile, { id: post.entry.id, title: post.title, startedAt: isoKst(Date.now()) });
@@ -2915,6 +3256,7 @@ function matchPostByTitle(queue, title) {
 }
 
 async function doUpdateLog(ctx, args, queue, state, nowMs) {
+  logHumanMode();
   const logNo = String(args.updateLog || "").replace(/[^0-9]/g, "");
   if (!logNo) throw new StageError("update-log", "--update-log 에 글 번호가 필요합니다 (예: --update-log=102)", EXIT.ERROR);
   const liveUrl = livePostUrlFor(logNo);
@@ -3022,6 +3364,10 @@ async function doUpdateLog(ctx, args, queue, state, nowMs) {
     let saveBtn = await firstVisible(page, S.publishBtn, T(4000));
     if (!saveBtn) saveBtn = await firstVisible(page, S.updateSaveButtons, T(4000));
     if (!saveBtn) throw new StageError("update-log", "저장(수정/발행) 버튼을 찾지 못했습니다.", EXIT.ERROR);
+    if (HUMAN_ON) {
+      const rv = await humanSleep(HUMAN_CFG.review[0], HUMAN_CFG.review[1]);
+      event("HUMAN", "review wait=" + Math.round(rv) + "ms before 수정 저장");
+    }
     event("UPDATE-LOG", "clicking save button (" + saveBtn.selector + ")");
     await clickLoc(saveBtn.loc, T(6000));
 
