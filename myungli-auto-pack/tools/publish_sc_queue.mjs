@@ -5,6 +5,7 @@
 //  근거: 2026-12-22 00:18 KST 실발행에 성공한 publish_sc1_final.mjs(1736ee0)의 안전장치·발행 흐름을 그대로 재사용.
 //  바뀐 점: 제목/태그/원고/링크를 코드에 박지 않고 sc_queue.json 에서 읽는다.
 //    - 카드마다 "naver.me 한 줄 + Enter" → 공식 OG 카드(.se-oglink) 생성 (카드 2장 연속도 지원: #3 레깅스)
+//    - 공식 링크 박스의 naver.me 주소 텍스트도 클릭 가능한 <a href>(se-link)로 붙여넣는다 (2026-12-25 — 이전에는 평문이라 이미지만 링크됐음)
 //    - 매거진 서식: 앰버 대가성 고지 박스 · 딥네이비 소제목 인용구 · '한눈에 보는 스펙' 표(specRows)
 //                  · 핵심 숫자 컬러 강조 · 첫째/둘째/셋째 체크 포인트 · 출처 안내 문단(인용구 아님, <p>)
 //    - sc_state.json 에 발행 기록(id/url/logNo/publishedAt) → 재발행 방지 + state.json(10:00 정보글)과 minGapHours 6h 준수
@@ -540,6 +541,30 @@ function linkLineText(b, ogUrls) {
   return text + " → " + url;
 }
 
+// 2026-12-25 수정 — 링크 박스의 주소 텍스트가 평문으로만 나가던 문제.
+//   기존: escHtml(linkLineText(...)) 그대로 붙여넣어 발행 글에서 "제품명 → https://naver.me/..." 의
+//         주소가 링크 없이 글자로만 보였다(OG 카드 이미지만 클릭 가능).
+//   수정: savejeong 여행커넥트 글에서 실측 성공한 방식과 동일하게 URL 을 <a href> 로 감싸 붙여넣는다.
+//         SE ONE 은 붙여넣은 <a href> 를 se-link 텍스트 링크로 유지한다(같은 paste 이벤트 경로).
+//         URL 문자열은 절대 변형하지 않는다(발급된 naver.me 링크 그대로).
+const LINK_BOX_URL_RE = /(https?:\/\/naver\.me\/[A-Za-z0-9]+)/g;
+function linkAnchorHtml(url) {
+  const safe = escHtml(url);
+  return (
+    '<a href="' +
+    safe +
+    '" target="_blank" rel="noopener noreferrer" style="color:#1b365d;font-weight:700;text-decoration:underline;">' +
+    safe +
+    "</a>"
+  );
+}
+function linkLineHtml(b, ogUrls) {
+  return linkLineText(b, ogUrls)
+    .split(LINK_BOX_URL_RE)
+    .map((seg, i) => (i % 2 === 1 ? linkAnchorHtml(seg) : escHtml(seg)))
+    .join("");
+}
+
 function buildSpecTableHtml(post) {
   const rows = post && Array.isArray(post.specRows) ? post.specRows : [];
   if (!rows.length) return "";
@@ -629,11 +654,11 @@ function blocksToHtml(blocks, ctx) {
       );
       continue;
     }
-    // 4) 공식 링크 강조 박스
+    // 4) 공식 링크 강조 박스 — 주소 텍스트도 클릭 가능한 <a href> 로 (2026-12-25)
     if (type === "link") {
       out.push(
         '<p style="margin:22px 0;padding:12px 14px;background:#f0f6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:15px;font-weight:700;color:#1b365d;line-height:1.6;">' +
-          escHtml(linkLineText(b, ogUrls)) +
+          linkLineHtml(b, ogUrls) +
           "</p>"
       );
       continue;
@@ -1059,6 +1084,23 @@ async function verifyEditorContent(frame, cfg) {
         seenModal.add(key);
         blockers.push({ kind: "popup", cls: String(el.className || "").slice(0, 100), text: String(el.innerText || "").replace(/\s+/g, " ").slice(0, 70) });
       }
+      // 링크 박스의 naver.me 주소가 평문이 아니라 클릭 가능한 <a href> 로 들어갔는지 확인
+      // (OG 카드 컴포넌트는 제외 — 카드 안 링크는 따로 cardLinksOk 로 검사한다)
+      const linkBoxes = Array.isArray(c.linkBoxes) ? c.linkBoxes : [];
+      const linkBoxMissing = [];
+      for (const lb of linkBoxes) {
+        const slug = String(lb.slug || "").toLowerCase();
+        const probe = String(lb.probe || "").toLowerCase();
+        const found = comps.some((x) => {
+          const isOg = x.matches(ogSel) || !!x.querySelector(ogSel);
+          if (isOg) return false;
+          const tt = f(x.innerText || "").toLowerCase();
+          if (!probe || tt.indexOf(probe) < 0 || tt.indexOf(slug) < 0) return false;
+          const hs = Array.from(x.querySelectorAll("a[href]")).map((a) => String(a.getAttribute("href") || "").toLowerCase());
+          return hs.some((h) => h.indexOf(slug) >= 0);
+        });
+        if (!found) linkBoxMissing.push(lb.slug);
+      }
       let cardLinksOk = true;
       if (ogIdxs.length === c.cardCount) {
         for (let i = 0; i < ogIdxs.length; i++) {
@@ -1074,6 +1116,9 @@ async function verifyEditorContent(frame, cfg) {
         cardCount: ogIdxs.length,
         cardInfo: cardInfo,
         cardLinksOk: cardLinksOk,
+        linkBoxCount: linkBoxes.length,
+        linkBoxOk: linkBoxMissing.length === 0,
+        linkBoxMissing: linkBoxMissing,
         beforeHead: beforeText.includes(c.beforeHead),
         beforeTail: beforeText.includes(c.beforeTail),
         afterHead: afterText.includes(c.afterHead),
@@ -1100,6 +1145,7 @@ function contentProblems(v, probes) {
   if (!v.beforeTail) out.push("BODY_BEFORE tail missing");
   if (v.cardCount !== probes.cardCount) out.push("OG card count " + v.cardCount + "/" + probes.cardCount);
   else if (!v.cardLinksOk) out.push("OG card naver.me link mismatch");
+  if (!v.linkBoxOk) out.push("링크 박스 주소가 클릭 가능한 링크(<a>) 아님: " + (v.linkBoxMissing || []).join(","));
   if (!v.afterHead) out.push("BODY_AFTER head missing/before card");
   if (!v.afterMid) out.push("BODY_AFTER mid missing");
   if (!v.afterTail) out.push("BODY_AFTER tail/date missing");
@@ -2018,12 +2064,26 @@ function buildProbes(post, ogUrls) {
   });
   const before = cardIdxs.length ? blocks.slice(0, cardIdxs[0]) : blocks.slice();
   const after = cardIdxs.length ? blocks.slice(cardIdxs[cardIdxs.length - 1] + 1) : [];
-  const txt = (b) => (b && b.type === "link" ? linkLineText(b, ogUrls || []) : String((b && b.text) || ""));
+  // '기준과 출처' 블록은 화면에 맨 앞 '■ ' 를 떼고 출력하므로(sourceParagraphHtml, 2026-12-24 80453ac)
+  // probe 에서도 같은 모양으로 맞춘다 — 안 그러면 발행 전 verify 의 afterTail 검사가 어긋난다 (2026-12-25).
+  const txt = (b) => (b && b.type === "link" ? linkLineText(b, ogUrls || []) : String((b && b.text) || "").replace(/^\s*■\s*/, ""));
   const firstText = before.find((b) => b && b.type === "paragraph") || before.find((b) => b && b.type !== "notice") || before[0] || { text: "" };
   const lastBefore = before[before.length - 1] || { text: "" };
   const firstAfter = after[0] || { text: "" };
   const midAfter = after[Math.floor(Math.max(0, after.length - 1) / 2)] || { text: "" };
   const lastAfter = after[after.length - 1] || { text: "" };
+  // 링크 박스(공식 링크 한 줄)마다 그 주소가 본문에서 실제 <a href> 로 걸려 있는지 확인용
+  const linkBoxes = blocks
+    .filter((b) => b && b.type === "link")
+    .map((b) => {
+      const line = linkLineText(b, ogUrls || []);
+      const m = line.match(/https?:\/\/naver\.me\/[A-Za-z0-9]+/i);
+      const name = String((b && b.text) || "").trim().split(/\r?\n/)[0];
+      return { probe: flat(name).slice(0, 14), slug: m ? urlSlug(m[0]).toLowerCase() : "" };
+    })
+    .filter((x) => x.slug && x.probe);
+  // 확인일은 출처 블록에 적힌 날짜를 그대로 probe 로 쓴다(하드코딩 '확인일2026-12-21' 은 확인일이 바뀌면 어긋남).
+  const dateM = flat(txt(lastAfter)).match(/확인일[0-9.\-]+/);
   return {
     titleProbe: flat(post.title).slice(0, 12),
     beforeHead: flat(txt(firstText)).slice(0, 20),
@@ -2031,9 +2091,10 @@ function buildProbes(post, ogUrls) {
     afterHead: flat(txt(firstAfter)).slice(0, 14),
     afterMid: flat(txt(midAfter)).slice(0, 14),
     afterTail: flat(txt(lastAfter)).slice(0, 14),
-    afterDate: "확인일2026-12-21",
+    afterDate: dateM ? dateM[0] : "확인일2026-12-21",
     cardCount: cardIdxs.length,
     cardSlugs: (ogUrls || []).map((u) => urlSlug(u)),
+    linkBoxes: linkBoxes,
   };
 }
 
@@ -2479,6 +2540,17 @@ function runSelftest() {
     ok(html.indexOf('style="color:#1b365d;font-weight:700;"') >= 0, id + ": number highlight missing in HTML");
     const plain = blocksToPlain(blocks, { ogUrls: ogUrls });
     ok(plain.indexOf("→ https://naver.me/") >= 0, id + ": link line missing in plain text");
+    // 2026-12-25: 링크 박스의 주소 텍스트가 클릭 가능한 <a href> 로 감싸져야 한다(평문 주소 금지)
+    const linkBoxCount = blocks.filter((b) => b && b.type === "link").length;
+    ok(linkBoxCount >= 1, id + ": link box missing");
+    const linkBoxHtmls = html.match(/<p style="margin:22px 0;padding:12px 14px;background:#f0f6ff;[^"]*">[\s\S]*?<\/p>/g) || [];
+    ok(linkBoxHtmls.length === linkBoxCount, id + ": link box html count " + linkBoxHtmls.length + " !== " + linkBoxCount);
+    for (const seg of linkBoxHtmls) {
+      ok(/<a href="https:\/\/naver\.me\/[A-Za-z0-9]+" target="_blank" rel="noopener noreferrer"[^>]*>https:\/\/naver\.me\/[A-Za-z0-9]+<\/a>/.test(seg), id + ": link box URL is not a clickable anchor");
+    }
+    ok((html.match(/<a href="https:\/\/naver\.me\//g) || []).length >= linkBoxCount, id + ": link box anchor count too low");
+    const htmlNoAnchors = html.replace(/<a\b[^>]*>[\s\S]*?<\/a>/g, "");
+    ok(htmlNoAnchors.indexOf("naver.me/") < 0, id + ": plain (non-clickable) naver.me URL left in HTML");
     const expectChars = p.expected && p.expected.charsNoSpace ? p.expected.charsNoSpace : 0;
     const gotChars = flat(plain).length;
     if (expectChars) ok(Math.abs(gotChars - expectChars) <= 2, id + ": charsNoSpace expected " + expectChars + " got " + gotChars);
@@ -2501,7 +2573,7 @@ function runSelftest() {
   for (const b of bannedFragments) {
     if (lowerSrc.indexOf(b.toLowerCase()) >= 0) problems.push("banned token present in source: " + b);
   }
-  const required = [".se-oglink", "naver.me", "open_public", "tag-input", "layer_publish", "chromiumSandbox", "se-flayer", "specRows", "pending_draft", "#fff8e1", "#eef3f9", "#1b365d", "#b45309", "#6b7280", "#4b5563"];
+  const required = [".se-oglink", "naver.me", "open_public", "tag-input", "layer_publish", "chromiumSandbox", "se-flayer", "specRows", "pending_draft", "#fff8e1", "#eef3f9", "#1b365d", "#b45309", "#6b7280", "#4b5563", "linkLineHtml", "linkBoxOk"];
   for (const r of required) {
     if (lowerSrc.indexOf(r.toLowerCase()) < 0) problems.push("required token missing in source: " + r);
   }
