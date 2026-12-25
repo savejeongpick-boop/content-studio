@@ -2449,8 +2449,12 @@ function runSelftest() {
   ok(JSON.stringify(posts.map((p) => p.no)) === JSON.stringify([1, 2, 3, 4, 5, 6]), "post order no !== 1..6");
   for (const s of stubPosts) ok(!isPostReady(s) && !!s.id, "pending_draft stub must never be publishable: " + (s && s.id));
 
-  const EXPECTED_AFTER = ["2026-12-22T18:00", "2026-12-23T18:00", "2026-12-24T18:00", "2026-12-25T18:00", "2026-12-26T18:00"];
-  let readyIdx = 0;
+  // 2026-12-25: PC 라이브 큐처럼 실제 발행이 진행된 뒤에는 발행 완료 항목 수·url·logNo·남은 일정 날짜가
+  // repo 사본과 달라진다. 상태를 고정값으로 가정하지 않고 "published 면 형식이 유효한지",
+  // "ready 면 publishAfter 가 유효한 날짜이고 앞선 ready 글보다 뒤인지"를 일반 검사한다.
+  const PUBLISHED_URL_RE = /^https:\/\/blog\.naver\.com\/myungli\/\d+\/?$/;
+  const LOG_NO_RE = /^\d+$/;
+  let prevReadyAfterMs = 0;
   for (const p of posts) {
     const id = p.id || "?";
     ok(!!p.title && String(p.title).trim().length >= 15, id + ": title missing/short");
@@ -2481,15 +2485,20 @@ function runSelftest() {
 
     ok(p.status === "published" || p.status === "ready" || p.status === "pending_draft", id + ": unknown status " + p.status);
     if (p.status === "published") {
-      ok(p.id === "sc6-01-food-waste", id + ": only sc6-01 may be marked published");
-      ok(p.url === "https://blog.naver.com/myungli/224525805169", id + ": published url mismatch");
-      ok(String(p.logNo) === "224525805169", id + ": published logNo mismatch");
+      const pubUrl = String(p.url || "");
+      const pubLogNo = p.logNo != null ? String(p.logNo) : "";
+      ok(PUBLISHED_URL_RE.test(pubUrl), id + ": published url must be https://blog.naver.com/myungli/<digits> (got " + pubUrl + ")");
+      ok(LOG_NO_RE.test(pubLogNo), id + ": published logNo must be digits (got " + p.logNo + ")");
+      const urlLog = (pubUrl.match(/\/(\d+)\/?$/) || [])[1] || "";
+      ok(!PUBLISHED_URL_RE.test(pubUrl) || !LOG_NO_RE.test(pubLogNo) || urlLog === pubLogNo, id + ": published url logNo !== logNo (" + urlLog + " vs " + pubLogNo + ")");
       ok(Number.isFinite(Date.parse(p.publishedAt || "")), id + ": publishedAt invalid");
     } else {
-      ok(Number.isFinite(Date.parse(p.publishAfter || "")), id + ": publishAfter invalid");
-      const want = EXPECTED_AFTER[readyIdx] || "";
-      ok(String(p.publishAfter || "").indexOf(want) === 0, id + ": publishAfter should start with " + want + " (got " + p.publishAfter + ")");
-      readyIdx += 1;
+      const afterMs = Date.parse(p.publishAfter || "");
+      ok(Number.isFinite(afterMs), id + ": publishAfter invalid");
+      if (Number.isFinite(afterMs)) {
+        ok(afterMs > prevReadyAfterMs, id + ": publishAfter must be later than the previous ready post (got " + p.publishAfter + ")");
+        prevReadyAfterMs = afterMs;
+      }
     }
 
     if (p.status === "ready") {
