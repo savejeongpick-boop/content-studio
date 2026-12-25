@@ -25,9 +25,14 @@
 //    - 공개 페이지를 먼저 읽어 링크 박스 수·slug 를 확인하고, 이미 <a> 가 걸린 편은 ALREADY_FIXED 로 SKIP.
 //    - 수정 화면(PostUpdateForm.naver)에서 링크 박스는 se-table 컴포넌트(td style #bfdbfe/#f0f6ff + naver.me →)로 찾는다.
 //    - 편집은 실제 SE ONE(무-contenteditable) 실측 패턴: 링크 박스 문단을 클릭 → 포커스 iframe#input_buffer →
-//      URL 글자만 선택(Shift+←, 실패 시 마우스 드래그) → <a href> HTML 을 paste 이벤트(또는 Ctrl+V)로 덮어쓰기.
-//      - 선택 글자 검증(getSelection) → 붙여넣기 직전/직후 스냅샷 비교 → 어긋나면 Ctrl+Z 로 원복하고 다음 방법,
-//        모든 방법 실패 시 저장하지 않고 SAFE_STOP(exit 7) + 진단 덤프·스크린샷.
+//      URL 글자만 선택(Shift+←, 실패 시 마우스 드래그) → 링크 적용.
+//      2026-12-25 PC 실측: 합성 paste-event 는 SE ONE 표 셀에서 handled=true 만 받고 링크를 못 걸었고,
+//      기본 도구막대 '링크'(se-oglink-toolbar-button)는 OG 카드용이라 선택 글자에 링크를 걸지 못한다.
+//      공식 안내대로 선택한 글자에 링크를 거는 것은 속성 도구 막대의 [링크] 버튼(또는 Ctrl+K)이다.
+//      → 적용 순서: ① 선택 직후 속성 도구막대 [링크] 버튼 다이얼로그(mousedown 기본동작 차단으로 선택 유지) →
+//                    ② Ctrl+K 링크 팝업 → ③ 실제 클립보드 Ctrl+V → ④ 합성 paste-event.
+//      - 선택 글자 검증(getSelection) → 적용 직전/직후 스냅샷 비교 → 어긋나면 다이얼로그를 닫고 Ctrl+Z 로 원복·재선택 후 다음 방법,
+//        모든 방법 실패 시 저장하지 않고 SAFE_STOP(exit 7) + 진단 덤프(툴바 버튼·입력칸·레이어 후보 포함)·스크린샷.
 //      - 실패한 선택으로 인한 중복 텍스트(URL 2번)나 다른 컴포넌트 변화는 즉시 잡아 원복한다.
 //    - 저장(수정) 버튼을 누르기 전에 같은 화면에서 [제목][컴포넌트 수/종류][다른 컴포넌트 전체 글자·링크]
 //      [OG 카드][이미지 src]가 수정 전과 같은지, 바뀐 것이 '링크 박스 href 추가'뿐인지 대조한다.
@@ -186,7 +191,7 @@ function normTitle(s) {
 
 function shortErr(e) {
   const s = String(e && e.message ? e.message : e);
-  return s.split("\n")[0].slice(0, 280);
+  return s.split("\n")[0].slice(0, 480);
 }
 
 class StageError extends Error {
@@ -1129,154 +1134,639 @@ async function undoToSnapshot(page, frame, snap, maxTries) {
   return false;
 }
 
-// 선택된 URL 위에 <a href> HTML 을 붙여넣고, 스냅샷으로 결과를 검증한다. 실패 시 원복.
-async function pasteAnchorAndVerify(page, frame, snapBefore, boxIdx, url) {
+// 선택 범위 백업/복원 — 속성 도구 막대 [링크] 버튼을 클릭할 때 포커스가 옮겨가며 선택이 풀리는 것을 막고,
+// 혹시 풀렸으면 저장해 둔 Range 로 되살린다.
+async function captureSelection(frame) {
+  try {
+    return await frame.evaluate(() => {
+      const clean = (s) => String(s || "").replace(/[\u200b-\u200d\ufeff]/g, "");
+      const firstRange = (sel) => (sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null);
+      try {
+        const sel = window.getSelection ? window.getSelection() : null;
+        const r = firstRange(sel);
+        if (r && clean(sel.toString())) {
+          window.__fslSel = { where: "doc", range: r.cloneRange(), text: clean(sel.toString()) };
+          return { where: "doc", text: window.__fslSel.text, len: window.__fslSel.text.length };
+        }
+      } catch (e) {}
+      try {
+        const ifrs = Array.from(document.querySelectorAll("iframe"));
+        for (const f of ifrs) {
+          try {
+            const d = f.contentDocument;
+            if (!d || !d.getSelection) continue;
+            const s = d.getSelection();
+            const r = firstRange(s);
+            if (r && clean(s.toString())) {
+              window.__fslSel = { where: "iframe", range: r.cloneRange(), text: clean(s.toString()) };
+              window.__fslSelWin = f.contentWindow;
+              window.__fslSelIfr = f;
+              return { where: "iframe", id: f.id || "", text: window.__fslSel.text, len: window.__fslSel.text.length };
+            }
+          } catch (e) {}
+        }
+      } catch (e) {}
+      return { where: "none", text: "", len: 0 };
+    });
+  } catch (e) {
+    return { where: "error", text: "", len: 0, error: shortErr(e) };
+  }
+}
+
+async function selectionAlive(frame, url) {
+  try {
+    return await frame.evaluate((want) => {
+      const clean = (s) => String(s || "").replace(/[\u200b-\u200d\ufeff]/g, "");
+      const saved = window.__fslSel;
+      if (!saved || !saved.range) return { connected: false, text: "", exact: false };
+      let connected = false;
+      let text = "";
+      try {
+        const c = saved.range.commonAncestorContainer;
+        connected = !!(c && c.isConnected);
+        text = clean(saved.range.toString());
+      } catch (e) {}
+      return { connected: connected, text: text.slice(0, 80), exact: text === want };
+    }, url);
+  } catch (e) {
+    return { connected: false, text: "", exact: false };
+  }
+}
+
+async function restoreSelection(frame) {
+  try {
+    return await frame.evaluate(() => {
+      const saved = window.__fslSel;
+      if (!saved || !saved.range) return { ok: false, reason: "no-saved" };
+      try {
+        if (saved.where === "doc") {
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(saved.range);
+          return { ok: true, where: "doc", text: String(sel.toString()).slice(0, 60) };
+        }
+        if (saved.where === "iframe" && window.__fslSelWin) {
+          try {
+            if (window.__fslSelIfr && window.__fslSelIfr.focus) window.__fslSelIfr.focus();
+          } catch (e) {}
+          const sel = window.__fslSelWin.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(saved.range);
+          return { ok: true, where: "iframe", text: String(sel.toString()).slice(0, 60) };
+        }
+      } catch (e) {
+        return { ok: false, reason: String(e && e.message ? e.message : e).slice(0, 80) };
+      }
+      return { ok: false, reason: "bad-saved" };
+    });
+  } catch (e) {
+    return { ok: false, reason: shortErr(e) };
+  }
+}
+
+// 선택된 URL 위에 <a href> HTML 을 붙여넣기(클립보드 Ctrl+V 또는 합성 paste-event)로 덮어쓰고 스냅샷으로 검증.
+async function tryPasteMethod(page, frame, method, snapBefore, boxIdx, url) {
   const target = new Set([boxIdx]);
   const expected = [url];
   const html = linkAnchorHtml(url);
-  const plain = url;
   const results = [];
-
-  for (const method of ["event", "clipboard"]) {
-    let did = false;
-    if (method === "event") {
-      did = await pasteViaEvent(frame, html, plain);
-      results.push("paste-event handled=" + did);
-    } else {
-      await humanSleep(HUMAN_CFG.beforePaste[0], HUMAN_CFG.beforePaste[1]);
-      did = await pasteViaClipboard(page, html, plain);
-      results.push("clipboard ctrlV=" + did);
-    }
-    await humanSleep(HUMAN_CFG.afterPaste[0], HUMAN_CFG.afterPaste[1]);
-    await sleep(T(350));
-    const after = await editorSnapshot(frame);
-    if (!after || !after.ok) {
-      results.push(method + " snapshot-failed");
-      continue;
-    }
-    const probs = verifyBoxFix(snapBefore, after, target, expected);
-    if (!probs.length) return { ok: true, how: "paste-" + method, after: after, results: results };
-    results.push(method + " verify: " + probs.join(" / ").slice(0, 220));
-    // 결과가 어긋났으면 원복 — 원복 확인 후 다음 방법.
-    if (!sameSnapshotCore(after, snapBefore)) {
-      const undone = await undoToSnapshot(page, frame, snapBefore, 10);
-      results.push(method + " undo=" + undone);
-      if (!undone) return { ok: false, how: "undo-failed", after: after, results: results };
-    }
-    if (method === "event" && !did) continue;
+  let did = false;
+  if (method === "clipboard") {
+    await humanSleep(HUMAN_CFG.beforePaste[0], HUMAN_CFG.beforePaste[1]);
+    did = await pasteViaClipboard(page, html, url);
+    results.push("clipboard ctrlV=" + did);
+  } else {
+    did = await pasteViaEvent(frame, html, url);
+    results.push("paste-event handled=" + did);
   }
-  return { ok: false, how: "paste-failed", results: results };
+  await humanSleep(HUMAN_CFG.afterPaste[0], HUMAN_CFG.afterPaste[1]);
+  await sleep(T(350));
+  const after = await editorSnapshot(frame);
+  if (!after || !after.ok) {
+    results.push(method + " snapshot-failed");
+    return { ok: false, how: "paste-" + method, results: results, after: after };
+  }
+  const probs = verifyBoxFix(snapBefore, after, target, expected);
+  if (!probs.length) return { ok: true, how: "paste-" + method, after: after, results: results };
+  results.push(method + " verify: " + probs.join(" / ").slice(0, 220));
+  if (!sameSnapshotCore(after, snapBefore)) {
+    const undone = await undoToSnapshot(page, frame, snapBefore, 10);
+    results.push(method + " undo=" + undone);
+    if (!undone) return { ok: false, how: "undo-failed", after: after, results: results, fatal: true };
+  }
+  return { ok: false, how: "paste-" + method, after: after, results: results };
 }
 
-// SE ONE 상단 툴바 '링크' 기능으로 선택 글자에 링크 걸기 (마지막 폴백 — 확인 못 하면 저장하지 않고 중단)
-async function tryToolbarLink(page, frame, snapBefore, boxIdx, url) {
-  const res = [];
+// Ctrl+Z 원복 — 다이얼로그 버튼 클릭으로 포커스가 옮겨가 Ctrl+Z 가 안 먹는 경우 URL 끝을 한 번 클릭해 포커스를 되돌린 뒤 재시도.
+async function safeUndo(page, frame, snapBefore, geom, maxTries) {
+  let done = await undoToSnapshot(page, frame, snapBefore, maxTries || 10);
+  if (!done && geom && geom.end) {
+    try {
+      await humanClick(page, geom.end.x, geom.end.y);
+      await sleep(T(250));
+    } catch (e) {}
+    done = await undoToSnapshot(page, frame, snapBefore, maxTries || 10);
+  }
+  return done;
+}
+
+// SE ONE 속성 도구 막대의 '링크' 버튼 찾기.
+//  - 공식 안내: 기본 도구 막대의 '링크'(se-oglink-toolbar-button)는 OG 링크 카드, 속성 도구 막대의 '링크'가 선택한 글자에 링크를 건다.
+//  - 따라서 oglink/document-toolbar 버튼은 절대 누르지 않는다(점수 -1000/-300). 속성 도구 막대 쪽 후보를 고른다.
+async function findLinkButton(frame, anchorY) {
   try {
-    const tagged = await frame.evaluate(() => {
+    return await frame.evaluate((anchor) => {
+      const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 3 && r.height > 3 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+      };
       document.querySelectorAll("[data-fsl-linkbtn]").forEach((e) => e.removeAttribute("data-fsl-linkbtn"));
-      const btns = Array.from(document.querySelectorAll("button, [role='button']"));
-      for (const b of btns) {
+      const LINK_RE = /^(링크|하이퍼링크)(\s*(추가|걸기|삽입|링크|링크\s*추가|링크\s*걸기))?$/;
+      const all = Array.from(document.querySelectorAll("button, [role='button']"));
+      const cands = [];
+      let bestEl = null;
+      let best = null;
+      for (const b of all) {
+        if (!vis(b)) continue;
+        const inner = norm(b.innerText || "");
+        const aria = norm(b.getAttribute("aria-label") || "");
+        const title = norm(b.getAttribute("title") || "");
+        const labels = [inner, aria, title].filter(Boolean);
+        if (!labels.some((t) => LINK_RE.test(t))) continue;
+        const cls = String(b.className || "");
         const r = b.getBoundingClientRect();
-        const cs = getComputedStyle(b);
-        if (r.width < 4 || r.height < 4 || cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
-        const t = String(b.innerText || b.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
-        if (/^링크(\s*링크\s*추가)?$/.test(t)) {
-          b.setAttribute("data-fsl-linkbtn", "1");
-          return { label: t, cls: String(b.className || "").slice(0, 80) };
+        const near = anchor == null ? 9999 : Math.abs(r.top + r.height / 2 - anchor);
+        const why = [];
+        let sc = 0;
+        if (/oglink/i.test(cls + " " + aria)) {
+          sc -= 1000;
+          why.push("제외:oglink(기본 도구막대=OG 카드)");
+        }
+        if (b.closest && b.closest(".se-document-toolbar, [class*='document-toolbar']")) {
+          sc -= 300;
+          why.push("제외:document-toolbar");
+        }
+        if (/property|context|floating|selection/i.test(cls) || (b.closest && b.closest("[class*='property-toolbar'], [class*='context-toolbar'], [class*='selection-toolbar']"))) {
+          sc += 120;
+          why.push("속성 도구막대");
+        }
+        if (/link/i.test(cls) && !/oglink/i.test(cls)) {
+          sc += 40;
+          why.push("class*link");
+        }
+        if (labels.some((t) => /^링크$|^하이퍼링크$/.test(t))) {
+          sc += 20;
+          why.push("label=링크");
+        }
+        if (near < 300) {
+          sc += 25;
+          why.push("near=" + Math.round(near));
+        }
+        const info = { label: (inner || aria || title).slice(0, 24), aria: aria.slice(0, 24), cls: cls.slice(0, 80), top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height), score: sc, why: why.join(",") };
+        cands.push(info);
+        if (sc > -100 && (!best || sc > best.score)) {
+          best = info;
+          bestEl = b;
         }
       }
-      return null;
+      if (bestEl) bestEl.setAttribute("data-fsl-linkbtn", "1");
+      cands.sort((a, b) => b.score - a.score);
+      return { best: best, candidates: cands.slice(0, 10) };
+    }, anchorY == null ? null : anchorY);
+  } catch (e) {
+    return { best: null, candidates: [], error: shortErr(e) };
+  }
+}
+
+// 링크 버튼·다이얼로그 확인 버튼을 누를 때 mousedown 기본동작(포커스 이동 → input_buffer 선택 해제)을 막는다.
+// window 캡처 단계에 등록해야 버튼 자체 리스너보다 먼저 preventDefault 가 걸린다.
+async function armNoFocusGuard(frame) {
+  try {
+    return await frame.evaluate(() => {
+      if (!window.__fslMdownGuard) {
+        window.__fslMdownGuard = (e) => {
+          const t = e.target && e.target.closest ? e.target.closest("[data-fsl-linkbtn='1'], [data-fsl-dlgconfirm='1'], [data-fsl-dlgcancel='1']") : null;
+          if (t) {
+            e.preventDefault();
+            window.__fslGuardHits = (window.__fslGuardHits || 0) + 1;
+          }
+        };
+        window.addEventListener("mousedown", window.__fslMdownGuard, true);
+      }
+      return true;
     });
-    if (!tagged) return { ok: false, reason: "no-link-button", res: res };
-    res.push("button=" + tagged.label + " (" + tagged.cls + ")");
-    await frame.locator("[data-fsl-linkbtn='1']").first().click({ timeout: T(4000) }).catch(() => {});
-    await sleep(T(900));
-    // 열린 팝업/레이어 안의 URL 입력칸 찾기
-    const inputTag = await frame.evaluate(() => {
-      document.querySelectorAll("[data-fsl-urlinput]").forEach((e) => e.removeAttribute("data-fsl-urlinput"));
-      const inputs = Array.from(document.querySelectorAll("input[type='text'], input[type='url'], input:not([type])"));
-      for (const inp of inputs) {
+  } catch (e) {
+    return false;
+  }
+}
+
+async function clickTagged(frame, selector, timeoutMs) {
+  let err = "";
+  try {
+    await frame.locator(selector).first().click({ timeout: timeoutMs || T(4000) });
+    return { ok: true, err: "" };
+  } catch (e) {
+    err = shortErr(e);
+  }
+  try {
+    await frame.locator(selector).first().click({ timeout: T(2500), force: true });
+    return { ok: true, err: "" };
+  } catch (e2) {
+    err += " | " + shortErr(e2);
+  }
+  return { ok: false, err: err };
+}
+
+// 링크 다이얼로그 UI 탐색: 보이는 URL 입력칸(data-fsl-dlginput) · 확인 버튼(data-fsl-dlgconfirm) ·
+// 취소 버튼(data-fsl-dlgcancel) · 다이얼로그 레이어(data-fsl-dlg) 를 태그하고 요약을 돌려준다.
+async function linkDialogProbe(frame) {
+  try {
+    return await frame.evaluate(() => {
+      const ZW = /[\u200b-\u200d\ufeff]/g;
+      const clean = (s) => String(s || "").replace(ZW, "");
+      const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 2 && r.height > 2 && cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+      };
+      let sel = "";
+      try {
+        sel = clean(window.getSelection ? window.getSelection().toString() : "");
+      } catch (e) {}
+      if (!sel) {
+        try {
+          const ae = document.activeElement;
+          if (ae && ae.tagName === "IFRAME" && ae.contentDocument && ae.contentDocument.getSelection) sel = clean(ae.contentDocument.getSelection().toString() || "");
+        } catch (e) {}
+      }
+      const LAYER_SEL = ".se-flayer, [class*='se-popup'], [class*='flayer'], [role='dialog'], [role='alertdialog'], [class*='layer']";
+      const layerOf = (el) => {
+        let n = el;
+        for (let d = 0; n && d < 12; d++, n = n.parentElement) {
+          if (n === document.body || n === document.documentElement) return null;
+          const c = String(n.className || "");
+          if (n.matches && n.matches(LAYER_SEL)) return n;
+          if (/popup|layer|dialog|flayer/i.test(c)) return n;
+        }
+        return null;
+      };
+      const isBadLayer = (el) => {
+        const c = String(el.className || "");
+        if (/layer_publish|publish_layer/i.test(c)) return true;
+        if (el.closest && el.closest(".layer_publish")) return true;
+        if (/se-help|help-layer/i.test(c)) return true;
+        return false;
+      };
+      document.querySelectorAll("[data-fsl-dlginput]").forEach((e) => e.removeAttribute("data-fsl-dlginput"));
+      document.querySelectorAll("[data-fsl-dlgconfirm]").forEach((e) => e.removeAttribute("data-fsl-dlgconfirm"));
+      document.querySelectorAll("[data-fsl-dlgcancel]").forEach((e) => e.removeAttribute("data-fsl-dlgcancel"));
+      document.querySelectorAll("[data-fsl-dlg]").forEach((e) => e.removeAttribute("data-fsl-dlg"));
+
+      const inputs = [];
+      let bestInput = null;
+      let bestInputInfo = null;
+      const inps = Array.from(document.querySelectorAll("input, textarea"));
+      for (const inp of inps) {
+        const type = String(inp.getAttribute("type") || (inp.tagName === "TEXTAREA" ? "textarea" : "text")).toLowerCase();
+        if (/^(hidden|checkbox|radio|file|submit|button|image|password)$/.test(type)) continue;
+        if (!vis(inp)) continue;
+        const ph = norm(inp.getAttribute("placeholder") || "");
+        const nm = String(inp.getAttribute("name") || "");
+        const id = String(inp.id || "");
+        const cls = String(inp.className || "");
+        if (/검색|search|글감/i.test(ph + " " + cls + " " + id)) continue;
+        const layerEl = layerOf(inp);
+        if (layerEl && isBadLayer(layerEl)) continue;
+        const layerCls = layerEl ? String(layerEl.className || "").slice(0, 80) : "";
+        const layerText = layerEl ? norm(layerEl.innerText || "").slice(0, 120) : "";
         const r = inp.getBoundingClientRect();
-        const cs = getComputedStyle(inp);
-        if (r.width < 40 || r.height < 12 || cs.display === "none" || cs.visibility === "hidden") continue;
-        const near = inp.closest(".se-flayer, [class*='popup'], [role='dialog'], [class*='layer']");
-        if (!near) continue;
-        inp.setAttribute("data-fsl-urlinput", "1");
-        return { ph: String(inp.getAttribute("placeholder") || "").slice(0, 40), cls: String(inp.className || "").slice(0, 60) };
+        let sc = 10;
+        if (type === "url") sc += 60;
+        if (/https?:|http|url|링크|주소/i.test(ph)) sc += 50;
+        if (/url|link/i.test(nm + " " + id + " " + cls)) sc += 30;
+        if (layerEl) sc += 15;
+        if (/link|링크/i.test(layerCls)) sc += 25;
+        if (/링크|http|url|주소/i.test(layerText)) sc += 15;
+        const info = { k: inputs.length, type: type, ph: ph.slice(0, 40), name: nm.slice(0, 30), id: id.slice(0, 40), cls: cls.slice(0, 60), value: String(inp.value || "").slice(0, 80), layerCls: layerCls, layerText: layerText, top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height), score: sc };
+        inputs.push(info);
+        const accept = sc >= 40 || (!!layerEl && sc >= 25);
+        if (accept && (!bestInputInfo || sc > bestInputInfo.score)) {
+          bestInput = inp;
+          bestInputInfo = info;
+        }
       }
-      return null;
+      let bestLayerEl = null;
+      if (bestInput) {
+        bestInput.setAttribute("data-fsl-dlginput", "1");
+        bestLayerEl = layerOf(bestInput);
+        if (bestLayerEl) bestLayerEl.setAttribute("data-fsl-dlg", "1");
+      }
+      const scopeEl = bestLayerEl || document;
+      const buttons = [];
+      let bestConfirmEl = null;
+      let bestConfirmInfo = null;
+      let cancelEl = null;
+      const CONFIRM_RE = /^(확인|적용|완료|저장|등록|추가|삽입|링크\s*추가|링크\s*적용|적용하기|넣기|ok)$/i;
+      const CANCEL_RE = /^(취소|닫기|×|x)$/i;
+      if (bestInput) {
+        const btns = Array.from(scopeEl.querySelectorAll("button, [role='button'], input[type='button'], input[type='submit'], a[role='button']"));
+        for (const b of btns) {
+          if (!vis(b)) continue;
+          const t = norm(b.innerText || b.value || b.getAttribute("aria-label") || b.getAttribute("title") || "");
+          const cls = String(b.className || "");
+          const r = b.getBoundingClientRect();
+          let sc = 0;
+          if (CONFIRM_RE.test(t)) sc += 40;
+          if (/popup-button-confirm|(^|[^a-z])confirm|ok_btn|btn_?(ok|confirm)/i.test(cls)) sc += 45;
+          if (t && CANCEL_RE.test(t)) sc -= 100;
+          const info = { t: t.slice(0, 20), cls: cls.slice(0, 70), top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height), score: sc };
+          buttons.push(info);
+          if (sc >= 40 && (!bestConfirmInfo || sc > bestConfirmInfo.score)) {
+            bestConfirmEl = b;
+            bestConfirmInfo = info;
+          }
+          if (!cancelEl && (CANCEL_RE.test(t) || /popup-button-cancel/i.test(cls))) cancelEl = b;
+        }
+      }
+      if (bestConfirmEl) bestConfirmEl.setAttribute("data-fsl-dlgconfirm", "1");
+      if (cancelEl) cancelEl.setAttribute("data-fsl-dlgcancel", "1");
+
+      const layers = [];
+      try {
+        const ls = Array.from(document.querySelectorAll(LAYER_SEL));
+        for (const l of ls) {
+          if (!vis(l) || isBadLayer(l)) continue;
+          const r = l.getBoundingClientRect();
+          if (r.width < 40 || r.height < 20) continue;
+          layers.push({ cls: String(l.className || "").slice(0, 80), top: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), inputs: l.querySelectorAll("input:not([type='hidden']), textarea").length, text: norm(l.innerText || "").slice(0, 80) });
+          if (layers.length >= 8) break;
+        }
+      } catch (e) {}
+
+      const linkBtns = [];
+      try {
+        const bs = Array.from(document.querySelectorAll("button, [role='button']"));
+        for (const b of bs) {
+          if (!vis(b)) continue;
+          const t = norm(b.innerText || "");
+          const aria = norm(b.getAttribute("aria-label") || "");
+          const title = norm(b.getAttribute("title") || "");
+          if (!/링크|link|url/i.test(t + " " + aria + " " + title + " " + String(b.className || ""))) continue;
+          const r = b.getBoundingClientRect();
+          linkBtns.push({ t: (t || aria || title).slice(0, 24), aria: aria.slice(0, 24), cls: String(b.className || "").slice(0, 70), top: Math.round(r.top), left: Math.round(r.left), inDocToolbar: !!(b.closest && b.closest(".se-document-toolbar, [class*='document-toolbar']")) });
+          if (linkBtns.length >= 12) break;
+        }
+      } catch (e) {}
+
+      return {
+        sel: sel.slice(0, 80),
+        selLen: sel.length,
+        active: (() => {
+          const ae = document.activeElement;
+          return ae ? ae.tagName + "#" + (ae.id || "") : "";
+        })(),
+        hasDialog: !!bestInputInfo,
+        bestInput: bestInputInfo,
+        inputs: inputs.slice(0, 10),
+        bestConfirm: bestConfirmInfo,
+        buttons: buttons.slice(0, 10),
+        layers: layers,
+        linkBtns: linkBtns,
+      };
     });
-    if (!inputTag) return { ok: false, reason: "no-url-input", res: res };
-    res.push("input=" + JSON.stringify(inputTag));
-    const inp = frame.locator("[data-fsl-urlinput='1']").first();
-    await inp.click({ timeout: T(3000) }).catch(() => {});
-    await sleep(T(200));
-    await page.keyboard.press("Control+A").catch(() => {});
-    await page.keyboard.type(url, { delay: 12 });
+  } catch (e) {
+    return { hasDialog: false, error: shortErr(e), inputs: [], buttons: [], layers: [], linkBtns: [], sel: "", selLen: 0 };
+  }
+}
+
+async function waitForLinkDialog(frame, timeoutMs) {
+  const deadline = Date.now() + Math.max(0, timeoutMs || 0);
+  let last = null;
+  for (;;) {
+    last = await linkDialogProbe(frame);
+    if (last && last.hasDialog) return last;
+    if (Date.now() >= deadline) return last || { hasDialog: false, inputs: [], buttons: [], layers: [], linkBtns: [], sel: "", selLen: 0 };
+    await sleep(T(220));
+  }
+}
+
+async function closeLinkDialog(page, frame) {
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("Escape").catch(() => {});
+    await sleep(T(250));
+    let p = await linkDialogProbe(frame);
+    if (!p.hasDialog) return true;
+    try {
+      await armNoFocusGuard(frame);
+      const hasCancel = await frame.evaluate(() => !!document.querySelector("[data-fsl-dlgcancel='1']"));
+      if (hasCancel) {
+        await clickTagged(frame, "[data-fsl-dlgcancel='1']", T(2000));
+        await sleep(T(250));
+      }
+    } catch (e) {}
+  }
+  const p = await linkDialogProbe(frame);
+  return !p.hasDialog;
+}
+
+// 선택한 URL 글자에 SE ONE '링크' 다이얼로그로 링크를 건다.
+//   opener: "toolbar" = 속성 도구 막대의 [링크] 버튼 / "ctrl+k" = Ctrl+K 단축키 팝업
+// 다이얼로그가 안 열리거나 검증이 어긋나면 다이얼로그를 닫고 (바뀐 게 있으면) 원복한 뒤 실패를 돌려준다.
+async function applyViaLinkDialog(page, frame, snapBefore, boxIdx, url, opener, geom) {
+  const res = [];
+  try {
+    if (opener === "toolbar") {
+      const fb = await findLinkButton(frame, geom && geom.end ? geom.end.y : null);
+      if (!fb || !fb.best) {
+        res.push("link-button=none candidates=" + JSON.stringify((fb && fb.candidates ? fb.candidates : []).slice(0, 5)));
+        return { ok: false, reason: "no-link-button", res: res };
+      }
+      res.push("button=" + fb.best.label + " (" + fb.best.cls.slice(0, 60) + ") score=" + fb.best.score + " [" + fb.best.why + "]");
+      await armNoFocusGuard(frame);
+      const c1 = await clickTagged(frame, "[data-fsl-linkbtn='1']", T(4000));
+      res.push("button-click=" + c1.ok + (c1.ok ? "" : " err=" + c1.err.slice(0, 100)));
+      if (!c1.ok) return { ok: false, reason: "button-click-failed", res: res };
+    } else {
+      await page.keyboard.press("Control+K");
+      res.push("sent Control+K");
+    }
+    await humanSleep(300, 700);
+    const probe = await waitForLinkDialog(frame, T(3000));
+    res.push("dialog=" + (probe.hasDialog ? "open" : "none") + " selAfterOpen=" + (probe.selLen || 0) + (probe.sel === url ? " exact" : ""));
+    if (!probe.hasDialog) {
+      res.push("afterOpen inputs=" + JSON.stringify((probe.inputs || []).slice(0, 4).map((x) => ({ type: x.type, ph: x.ph, cls: x.cls, layer: x.layerCls }))));
+      res.push("linkBtns=" + JSON.stringify((probe.linkBtns || []).slice(0, 6)));
+      // 다이얼로그가 안 떴어도 혹시 글자가 바뀌었으면 원복 확인
+      const snapNow = await editorSnapshot(frame);
+      if (snapNow && snapNow.ok && !sameSnapshotCore(snapNow, snapBefore)) {
+        const undone0 = await safeUndo(page, frame, snapBefore, geom, 8);
+        res.push("no-dialog snapshot changed → undo=" + undone0);
+        if (!undone0) return { ok: false, reason: "undo-failed", res: res, fatal: true };
+      }
+      return { ok: false, reason: "no-dialog", res: res, probe: probe };
+    }
+    const inpLoc = frame.locator("[data-fsl-dlginput='1']").first();
+    let filled = "";
+    let fillHow = "";
+    try {
+      await inpLoc.click({ timeout: T(3000) }).catch(() => {});
+      await humanSleep(120, 300);
+      await page.keyboard.press("Control+A").catch(() => {});
+      await page.keyboard.type(url, { delay: 12 });
+      await sleep(T(250));
+      filled = await inpLoc.inputValue().catch(() => "");
+      fillHow = "type";
+      if (filled !== url) {
+        await inpLoc.fill(url).catch(() => {});
+        await sleep(T(200));
+        filled = await inpLoc.inputValue().catch(() => "");
+        fillHow = "fill";
+      }
+    } catch (e) {
+      res.push("fill error " + shortErr(e));
+    }
+    res.push("input.value=" + (filled === url ? "ok" : JSON.stringify(String(filled).slice(0, 60))) + " how=" + fillHow + " input=" + JSON.stringify(probe.bestInput && { type: probe.bestInput.type, ph: probe.bestInput.ph, cls: probe.bestInput.cls.slice(0, 40), layer: probe.bestInput.layerCls.slice(0, 40) }));
+    if (filled !== url) {
+      await closeLinkDialog(page, frame);
+      return { ok: false, reason: "input-not-filled", res: res };
+    }
+    // 선택이 살아 있는지(Range 연결 + 글자) 확인 — 풀렸으면 저장해 둔 범위로 복원 시도
+    const alive = await selectionAlive(frame, url);
+    res.push("savedSel=" + (alive.connected ? "connected" : "stale") + " len=" + String(alive.text || "").length + (alive.exact ? " exact" : ""));
+    if (!alive.exact) {
+      const rs = await restoreSelection(frame);
+      res.push("restore=" + JSON.stringify(rs).slice(0, 100));
+    }
+    // 확인 버튼
+    const probe2 = await linkDialogProbe(frame);
+    if (probe2.bestConfirm) {
+      await armNoFocusGuard(frame);
+      const c2 = await clickTagged(frame, "[data-fsl-dlgconfirm='1']", T(3000));
+      res.push("confirm=" + probe2.bestConfirm.t + " (" + probe2.bestConfirm.cls.slice(0, 50) + ") click=" + c2.ok + (c2.ok ? "" : " err=" + c2.err.slice(0, 100)));
+      if (!c2.ok) {
+        await closeLinkDialog(page, frame);
+        return { ok: false, reason: "confirm-click-failed", res: res };
+      }
+    } else {
+      res.push("confirm=none buttons=" + JSON.stringify((probe2.buttons || []).slice(0, 6).map((b) => b.t + "|" + b.cls.slice(0, 40))));
+      try {
+        await inpLoc.press("Enter");
+        res.push("confirm=Enter");
+      } catch (e) {
+        res.push("Enter error " + shortErr(e));
+      }
+    }
+    await humanSleep(HUMAN_CFG.afterPaste[0], HUMAN_CFG.afterPaste[1]);
     await sleep(T(400));
-    // 확인/적용 버튼
-    const confirmHit = await frame.evaluate(() => {
-      document.querySelectorAll("[data-fsl-confirm]").forEach((e) => e.removeAttribute("data-fsl-confirm"));
-      const btns = Array.from(document.querySelectorAll("button, [role='button'], input[type='button'], input[type='submit']"));
-      for (const b of btns) {
-        const r = b.getBoundingClientRect();
-        const cs = getComputedStyle(b);
-        if (r.width < 4 || r.height < 4 || cs.display === "none" || cs.visibility === "hidden") continue;
-        const t = String(b.innerText || b.value || b.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
-        if (!/^(확인|적용|저장|등록|추가)$/.test(t)) continue;
-        const near = b.closest(".se-flayer, [class*='popup'], [role='dialog'], [class*='layer']");
-        if (!near) continue;
-        b.setAttribute("data-fsl-confirm", "1");
-        return t;
-      }
-      return null;
-    });
-    if (!confirmHit) return { ok: false, reason: "no-confirm-button", res: res };
-    res.push("confirm=" + confirmHit);
-    await frame.locator("[data-fsl-confirm='1']").first().click({ timeout: T(3000) }).catch(() => {});
-    await sleep(T(1200));
     const after = await editorSnapshot(frame);
     const probs = verifyBoxFix(snapBefore, after, new Set([boxIdx]), [url]);
-    if (!probs.length) return { ok: true, how: "toolbar-link", after: after, res: res };
-    res.push("verify: " + probs.join(" / ").slice(0, 200));
-    if (!sameSnapshotCore(after, snapBefore)) {
-      await page.keyboard.press("Escape").catch(() => {});
-      await undoToSnapshot(page, frame, snapBefore, 8);
-    } else {
-      await page.keyboard.press("Escape").catch(() => {});
+    const still = await linkDialogProbe(frame);
+    if (!probs.length) {
+      if (still.hasDialog) await closeLinkDialog(page, frame);
+      return { ok: true, how: opener === "ctrl+k" ? "ctrl+k-link" : "toolbar-link", after: after, res: res };
     }
-    return { ok: false, reason: "verify-failed", res: res };
+    res.push("verify: " + probs.join(" / ").slice(0, 240));
+    if (still.hasDialog) {
+      const closed = await closeLinkDialog(page, frame);
+      res.push("dialogStillOpen → close=" + closed);
+    }
+    if (!sameSnapshotCore(after, snapBefore)) {
+      const undone = await safeUndo(page, frame, snapBefore, geom, 10);
+      res.push("undo=" + undone);
+      if (!undone) return { ok: false, reason: "undo-failed", res: res, after: after, fatal: true };
+    }
+    return { ok: false, reason: "verify-failed", res: res, after: after };
   } catch (e) {
     res.push("error " + shortErr(e));
+    await closeLinkDialog(page, frame).catch(() => {});
     return { ok: false, reason: "error", res: res };
   }
 }
 
-// 한 링크 박스 수정: 선택 → 붙여넣기(검증) → 실패 시 툴바 폴백 → 다 실패하면 원복 확인 후 실패 반환.
-async function fixOneBox(page, frame, snapBefore, boxIdx, url) {
-  const geom = await boxGeometry(frame, boxIdx, url);
-  if (!geom || !geom.ok) return { ok: false, how: "geometry", reason: geom ? geom.reason : "no-geometry", results: [] };
-  if (geom.url !== url) return { ok: false, how: "geometry", reason: "url-mismatch " + geom.url + " != " + url, results: [] };
+// 다시 선택: 레이아웃이 바뀌었을 수 있으니 좌표를 새로 재고 URL 25글자를 정확히 선택한다.
+async function reselectUrl(page, frame, boxIdx, url, geomPrev) {
+  let geom = geomPrev;
+  const g2 = await boxGeometry(frame, boxIdx, url);
+  if (g2 && g2.ok && g2.url === url) geom = g2;
   await humanSleep(HUMAN_CFG.click[0], HUMAN_CFG.click[1]);
   const selRes = await selectUrlRange(page, frame, geom, url);
-  const log = { sel: selRes.how, attempts: selRes.attempts, paste: [], toolbar: [] };
+  const ok = !!(selRes && selRes.ok);
+  return { ok: ok, geom: geom, selRes: selRes };
+}
+
+// 한 링크 박스 수정:
+//   ① 선택 → 속성 도구 막대 [링크] 다이얼로그 (1순위 · SE ONE 표 셀에서 합성 paste-event 가 안 먹는 실측 반영)
+//   ② Ctrl+K 링크 팝업 → ③ 클립보드 Ctrl+V → ④ 합성 paste-event
+// 각 방법은 실행 전 선택(정확히 URL 25글자)을 다시 잡고, 어긋나면 원복한 뒤 다음 방법으로 넘어간다.
+async function fixOneBox(page, frame, snapBefore, boxIdx, url) {
+  const geom0 = await boxGeometry(frame, boxIdx, url);
+  if (!geom0 || !geom0.ok) return { ok: false, how: "geometry", reason: geom0 ? geom0.reason : "no-geometry", results: [], log: {} };
+  if (geom0.url !== url) return { ok: false, how: "geometry", reason: "url-mismatch " + geom0.url + " != " + url, results: [], log: {} };
+  await humanSleep(HUMAN_CFG.click[0], HUMAN_CFG.click[1]);
+  const selRes = await selectUrlRange(page, frame, geom0, url);
+  const log = { sel: selRes.how, attempts: (selRes.attempts || []).slice(), steps: [], paste: [], toolbar: [] };
   if (!selRes.ok) {
-    // 선택 글자를 못 읽는 SE ONE 도 있어(네이티브 선택 숨김) — 선택 없이도 붙여넣기를 한 번 시도해 보고 스냅샷으로 판정한다.
-    event("SEL", "선택 글자 확인 실패 → 키보드 선택 상태 그대로 붙여넣기 시도 (attempts: " + selRes.attempts.join(" ; ") + ")");
+    // 선택 글자를 못 읽는 SE ONE 도 있어(네이티브 선택 숨김) — 선택 상태 그대로 링크 적용을 시도하고 스냅샷으로 판정한다.
+    event("SEL", "선택 글자 확인 실패 → 키보드 선택 상태 그대로 링크 적용 시도 (attempts: " + (selRes.attempts || []).join(" ; ") + ")");
   }
-  await humanSleep(HUMAN_CFG.beforePaste[0], HUMAN_CFG.beforePaste[1]);
-  const pr = await pasteAnchorAndVerify(page, frame, snapBefore, boxIdx, url);
-  log.paste = pr.results || [];
-  if (pr.ok) return { ok: true, how: (selRes.how || "sel?") + "+" + pr.how, after: pr.after, log: log };
-  event("PASTE", "링크 박스 idx=" + boxIdx + " 붙여넣기 실패: " + JSON.stringify(log.paste));
-  // 선택 상태 다시 잡고 툴바 링크 폴백
-  const sel2 = await selectUrlRange(page, frame, geom, url);
-  log.toolbar = sel2.attempts || [];
-  const tb = await tryToolbarLink(page, frame, snapBefore, boxIdx, url);
-  log.toolbar = log.toolbar.concat(tb.res || [tb.reason || ""]);
-  if (tb.ok) return { ok: true, how: "toolbar-link", after: tb.after, log: log };
-  event("TOOLBAR", "링크 툴바 폴백 실패: " + JSON.stringify(tb.res || tb.reason));
-  return { ok: false, how: "failed", reason: tb.reason || "paste-failed", log: log };
+  const cap0 = await captureSelection(frame);
+  log.selSaved = cap0.where + ":" + cap0.len;
+  let geom = geom0;
+  let lastReason = "failed";
+
+  // ① 속성 도구 막대 [링크] 다이얼로그 (1순위)
+  let r = await applyViaLinkDialog(page, frame, snapBefore, boxIdx, url, "toolbar", geom);
+  log.toolbar = (r.res || []).slice();
+  log.steps.push("toolbar:" + (r.ok ? "ok" : r.reason));
+  if (r.ok) return { ok: true, how: (selRes.how || "sel?") + "+toolbar-link", after: r.after, log: log };
+  if (r.fatal) return { ok: false, how: "undo-failed", reason: "undo-failed", log: log };
+  lastReason = r.reason || "toolbar-failed";
+  event("TOOLBAR", "링크 박스 idx=" + boxIdx + " 속성 도구막대 [링크] 실패(" + r.reason + "): " + JSON.stringify((r.res || []).slice(-5)));
+
+  // ② Ctrl+K 링크 팝업
+  {
+    const re2 = await reselectUrl(page, frame, boxIdx, url, geom);
+    geom = re2.geom || geom;
+    await captureSelection(frame);
+    log.toolbar.push("ctrl+k reselect=" + (re2.ok ? "exact" : "failed"));
+    r = await applyViaLinkDialog(page, frame, snapBefore, boxIdx, url, "ctrl+k", geom);
+    log.steps.push("ctrl+k:" + (r.ok ? "ok" : r.reason));
+    if (r.res && r.res.length) log.toolbar = log.toolbar.concat(["ctrl+k " + r.res[0]]);
+    if (r.ok) return { ok: true, how: (selRes.how || "sel?") + "+ctrl+k-link", after: r.after, log: log };
+    if (r.fatal) return { ok: false, how: "undo-failed", reason: "undo-failed", log: log };
+    lastReason = r.reason || "ctrl+k-failed";
+    event("TOOLBAR", "링크 박스 idx=" + boxIdx + " Ctrl+K 링크 실패(" + r.reason + "): " + JSON.stringify((r.res || []).slice(-5)));
+  }
+
+  // ③ 실제 클립보드 Ctrl+V
+  {
+    const re3 = await reselectUrl(page, frame, boxIdx, url, geom);
+    geom = re3.geom || geom;
+    const pr = await tryPasteMethod(page, frame, "clipboard", snapBefore, boxIdx, url);
+    log.paste = (log.paste || []).concat(pr.results || []);
+    log.steps.push("clipboard:" + (pr.ok ? "ok" : pr.how));
+    if (pr.ok) return { ok: true, how: (selRes.how || "sel?") + "+" + pr.how, after: pr.after, log: log };
+    if (pr.fatal) return { ok: false, how: "undo-failed", reason: "undo-failed", log: log };
+    lastReason = pr.how;
+    event("PASTE", "링크 박스 idx=" + boxIdx + " 클립보드 붙여넣기 실패: " + JSON.stringify(pr.results || []));
+  }
+
+  // ④ 합성 paste-event (마지막)
+  {
+    const re4 = await reselectUrl(page, frame, boxIdx, url, geom);
+    geom = re4.geom || geom;
+    const pr = await tryPasteMethod(page, frame, "event", snapBefore, boxIdx, url);
+    log.paste = (log.paste || []).concat(pr.results || []);
+    log.steps.push("event:" + (pr.ok ? "ok" : pr.how));
+    if (pr.ok) return { ok: true, how: (selRes.how || "sel?") + "+" + pr.how, after: pr.after, log: log };
+    if (pr.fatal) return { ok: false, how: "undo-failed", reason: "undo-failed", log: log };
+    lastReason = pr.how;
+    event("PASTE", "링크 박스 idx=" + boxIdx + " 합성 paste-event 실패: " + JSON.stringify(pr.results || []));
+  }
+  return { ok: false, how: "failed", reason: lastReason, log: log };
 }
 
 // 실패 시 진단 덤프 (저장 없이 중단할 때 원인 파악용)
@@ -1308,6 +1798,37 @@ async function dumpDiagnostics(page, frame, logNo, boxIdx, reason) {
         .filter(vis)
         .slice(0, 40)
         .map((b) => ({ t: String(b.innerText || b.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 30), cls: String(b.className || "").slice(0, 70) }));
+      // 링크 관련 버튼 후보 (숨김 포함 — 실제 DOM 후보를 자세히 남긴다)
+      const linkCandidates = Array.from(document.querySelectorAll("button, [role='button']"))
+        .map((b) => {
+          const t = String(b.innerText || "").replace(/\s+/g, " ").trim().slice(0, 30);
+          const aria = String(b.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 30);
+          const cls = String(b.className || "");
+          if (!/링크|link|url/i.test(t + " " + aria + " " + cls)) return null;
+          const r = b.getBoundingClientRect();
+          return { t: t, aria: aria, cls: cls.slice(0, 90), top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height), visible: vis(b), inDocToolbar: !!(b.closest && b.closest(".se-document-toolbar, [class*='document-toolbar']")) };
+        })
+        .filter(Boolean)
+        .slice(0, 20);
+      // 보이는 입력칸 · 레이어(링크 다이얼로그 후보)
+      const visibleInputs = Array.from(document.querySelectorAll("input, textarea"))
+        .filter((el) => !/^(hidden|checkbox|radio|file|submit|button|image)$/i.test(String(el.getAttribute("type") || "")))
+        .filter(vis)
+        .slice(0, 15)
+        .map((el) => { const r = el.getBoundingClientRect(); const lay = el.closest && el.closest(".se-flayer, [class*='se-popup'], [role='dialog'], [class*='layer']"); return { type: String(el.getAttribute("type") || el.tagName).toLowerCase(), ph: String(el.getAttribute("placeholder") || "").slice(0, 40), id: String(el.id || "").slice(0, 40), cls: String(el.className || "").slice(0, 60), value: String(el.value || "").slice(0, 60), layer: lay ? String(lay.className || "").slice(0, 60) : "", top: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; });
+      const visibleLayers = Array.from(document.querySelectorAll(".se-flayer, [class*='se-popup'], [class*='flayer'], [role='dialog'], [class*='layer']"))
+        .filter((el) => vis(el) && !/layer_publish|publish_layer/i.test(String(el.className || "")))
+        .slice(0, 10)
+        .map((el) => ({ cls: String(el.className || "").slice(0, 80), inputs: el.querySelectorAll("input:not([type='hidden']), textarea").length, buttons: Array.from(el.querySelectorAll("button, [role='button']")).filter(vis).slice(0, 6).map((x) => String(x.innerText || x.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 16)), text: String(el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 80) }));
+      // 다이얼로그가 닫힌 뒤에도 후보 DOM 을 남기도록 숨김 포함(visible 플래그)
+      const inputsAny = Array.from(document.querySelectorAll("input, textarea"))
+        .filter((el) => !/^(hidden|checkbox|radio|file|submit|button|image)$/i.test(String(el.getAttribute("type") || "")))
+        .slice(0, 15)
+        .map((el) => { const lay = el.closest && el.closest(".se-flayer, [class*='se-popup'], [role='dialog'], [class*='layer']"); return { type: String(el.getAttribute("type") || el.tagName).toLowerCase(), ph: String(el.getAttribute("placeholder") || "").slice(0, 40), id: String(el.id || "").slice(0, 40), cls: String(el.className || "").slice(0, 60), visible: vis(el), layer: lay ? String(lay.className || "").slice(0, 60) : "" }; });
+      const layersAny = Array.from(document.querySelectorAll(".se-flayer, [class*='se-popup'], [class*='flayer'], [role='dialog'], [class*='layer']"))
+        .filter((el) => !/layer_publish|publish_layer/i.test(String(el.className || "")))
+        .slice(0, 10)
+        .map((el) => ({ cls: String(el.className || "").slice(0, 80), visible: vis(el), inputs: el.querySelectorAll("input:not([type='hidden']), textarea").length, buttons: Array.from(el.querySelectorAll("button, [role='button']")).slice(0, 6).map((x) => String(x.innerText || x.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 16)), text: String(el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 80) }));
       return {
         reason: arg.reason,
         url: location.href,
@@ -1317,6 +1838,11 @@ async function dumpDiagnostics(page, frame, logNo, boxIdx, reason) {
         active: active,
         sel: sel,
         visibleButtons: visibleButtons,
+        linkCandidates: linkCandidates,
+        visibleInputs: visibleInputs,
+        visibleLayers: visibleLayers,
+        inputsAny: inputsAny,
+        layersAny: layersAny,
       };
     }, { idx: boxIdx, reason: reason });
     const line = "[" + stampKst() + "] [DUMP] " + JSON.stringify(d);
@@ -2500,13 +3026,33 @@ function runSelftest() {
     "verifyBoxFix",
     "structuralDiff",
     "selectionAdjustment",
-    "tryToolbarLink",
+    "applyViaLinkDialog",
+    "findLinkButton",
+    "linkDialogProbe",
+    "captureSelection",
+    "restoreSelection",
+    "tryPasteMethod",
+    "Control+K",
+    "data-fsl-linkbtn",
+    "data-fsl-dlginput",
+    "data-fsl-dlgconfirm",
+    "data-fsl-dlgcancel",
+    "se-oglink-toolbar-button",
+    "mousedown",
     "undoToSnapshot",
     "verify-live",
   ];
   for (const r of required) {
     if (src.toLowerCase().indexOf(r.toLowerCase()) < 0) problems.push("required token missing in source: " + r);
   }
+  // 링크 적용 순서: 속성 도구막대 [링크] 다이얼로그(1순위) → Ctrl+K → 클립보드 Ctrl+V → 합성 paste-event(마지막)
+  const iOrderTb = src.indexOf('applyViaLinkDialog(page, frame, snapBefore, boxIdx, url, "toolbar"');
+  const iOrderK = src.indexOf('applyViaLinkDialog(page, frame, snapBefore, boxIdx, url, "ctrl+k"');
+  const iOrderCb = src.indexOf('tryPasteMethod(page, frame, "clipboard"');
+  const iOrderEv = src.indexOf('tryPasteMethod(page, frame, "event"');
+  ok(iOrderTb > 0 && iOrderK > iOrderTb && iOrderCb > iOrderK && iOrderEv > iOrderCb, "method order must be toolbar-link → Ctrl+K → clipboard → paste-event (" + [iOrderTb, iOrderK, iOrderCb, iOrderEv].join(",") + ")");
+  ok(src.indexOf("window.addEventListener(\"mousedown\", window.__fslMdownGuard, true)") >= 0, "mousedown capture guard (선택 유지) missing");
+  ok(src.indexOf("sc -= 1000") >= 0 && src.indexOf("/oglink/i.test(cls + \" \" + aria)") >= 0, "oglink toolbar button exclusion missing");
   ok(src.indexOf("chromiumSandbox: CHROMIUM_SANDBOX") >= 0, "chromiumSandbox: CHROMIUM_SANDBOX missing");
   ok(src.indexOf("clone.querySelectorAll(UI_SEL).forEach") >= 0, "editorSnapshot must strip component toolbar UI (UI_SEL)");
   ok(src.indexOf("clone.querySelectorAll(IMG_UI_SEL).forEach") >= 0, "editorSnapshot must strip image overlay UI (IMG_UI_SEL)");
