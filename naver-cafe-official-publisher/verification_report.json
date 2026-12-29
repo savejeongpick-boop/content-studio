@@ -1,6 +1,6 @@
 {
   "schema": "naver-cafe-official-publisher-verify/v1",
-  "checked_at_kst": "2026-12-29T13:53:37+09:00",
+  "checked_at_kst": "2026-12-29T13:55:03+09:00",
   "checks": {
     "item_count": 29,
     "missing_fields": [],
@@ -91,11 +91,11 @@
     ],
     "secret_hits": [],
     "file_sha256": {
-      "publish_cafe_official.ps1": "36732819ed54f9540fc557666a85de1b3d0d2f243e62019fe1c38f0a3022336e",
-      "setup_cafe_official.ps1": "02c8e3018114776150a27e87939d6a889eeb31d1a75243d5e8fdb79516659b15",
+      "publish_cafe_official.ps1": "cd8353b23198ae51ac135ca996698c4e931f2ae09b9f622e84a3469af936ad15",
+      "setup_cafe_official.ps1": "3a9ebbdef2249e8a03f582dc8a3e8afdc2e0ccab3f545e5a8f8b4aff7d9bcd6e",
       "cafe_queue.json": "9d320b449d1db8eefdf50cd6c7bf4052cabd843e336dfc373612317765b7b2ec",
       "README.md": "d6ee91f3ee6169bdca0c1c75e32af0c77a4e1ae8a8cd0cd53eb8371b2d0f69fe",
-      "install_summary.json": "309499d62d277ac7a1e995cec174051f2bd4093b1032ca093b9ae85cfe3015cc"
+      "install_summary.json": "a8eb6c90772659506d5024de76b02459f0d77e80cbda17ea7bacce2bffeedfc6"
     },
     "active_ids": [
       "CAFE-01",
@@ -279,6 +279,7 @@
       "__pycache__",
       "build_queue.py",
       "cafe_queue.json",
+      "drive_verify",
       "gen_docs.py",
       "install_summary.json",
       "probe.py",
