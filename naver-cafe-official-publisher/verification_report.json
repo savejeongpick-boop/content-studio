@@ -1,0 +1,325 @@
+{
+  "schema": "naver-cafe-official-publisher-verify/v1",
+  "checked_at_kst": "2026-12-29T13:53:37+09:00",
+  "checks": {
+    "item_count": 29,
+    "missing_fields": [],
+    "ms949_roundtrip_fail": [],
+    "ms949_total_chars": 24626,
+    "ms949_total_bytes": 38766,
+    "subject_ms949_bytes_range": [
+      40,
+      73
+    ],
+    "content_ms949_bytes_range": [
+      996,
+      1749
+    ],
+    "html_bad": [],
+    "insurance_items": 23,
+    "금소법_금지어_hits": {},
+    "금소법_phone_hits": [],
+    "금소법_rewording_fixes": [
+      {
+        "id": "CAFE-07",
+        "fixes": [
+          {
+            "from": "부정맥 진단비나 심혈관질환 특약이 따로 있어야 보장됩니다.",
+            "to": "부정맥 진단비나 심혈관질환 특약이 따로 있어야 보장 대상에 들어갑니다."
+          }
+        ]
+      },
+      {
+        "id": "CAFE-08",
+        "fixes": [
+          {
+            "from": "자살은 원칙적으로 보장개시일부터 2년이 지나야 보장됩니다.",
+            "to": "자살은 원칙적으로 보장개시일부터 2년이 지나야 보장 대상이 됩니다."
+          }
+        ]
+      },
+      {
+        "id": "CAFE-15",
+        "fixes": [
+          {
+            "from": "계약일이 1일째이고 91일째부터 보장됩니다.",
+            "to": "계약일이 1일째이고 91일째부터 보장이 시작됩니다."
+          }
+        ]
+      }
+    ],
+    "mapping_bad": [],
+    "board_distribution": {
+      "moneysidejobnote (31837326) #7 배당·주식·세금 정리": 4,
+      "moneysidejobnote (31837326) #6 부업·수익화 기록": 2,
+      "savejeongins (31837305) #7 생활·건강·병원비 정보": 3,
+      "savejeongins (31837305) #6 약관·용어 쉽게 읽기": 19,
+      "savejeongins (31837305) #8 자유 질문방": 1
+    },
+    "cafe_distribution": {
+      "moneysidejobnote": 6,
+      "other": 23
+    },
+    "scheduled_gap_bad": [],
+    "all_min_gap_270": [],
+    "dup_ids": [],
+    "duplicate_subjects": {
+      "주택화재보험, 내 집 보상과 옆집 배상은 따로 봅니다": [
+        "CAFE-09",
+        "CAFE-20"
+      ]
+    },
+    "legacy_blog_style_ids": [
+      "CAFE-19",
+      "CAFE-20",
+      "CAFE-21",
+      "CAFE-22",
+      "CAFE-23",
+      "CAFE-24",
+      "CAFE-25",
+      "CAFE-26",
+      "CAFE-27",
+      "CAFE-28",
+      "CAFE-29"
+    ],
+    "secret_scan_files": [
+      "publish_cafe_official.ps1",
+      "setup_cafe_official.ps1",
+      "cafe_queue.json",
+      "README.md",
+      "install_summary.json"
+    ],
+    "secret_hits": [],
+    "file_sha256": {
+      "publish_cafe_official.ps1": "36732819ed54f9540fc557666a85de1b3d0d2f243e62019fe1c38f0a3022336e",
+      "setup_cafe_official.ps1": "02c8e3018114776150a27e87939d6a889eeb31d1a75243d5e8fdb79516659b15",
+      "cafe_queue.json": "9d320b449d1db8eefdf50cd6c7bf4052cabd843e336dfc373612317765b7b2ec",
+      "README.md": "d6ee91f3ee6169bdca0c1c75e32af0c77a4e1ae8a8cd0cd53eb8371b2d0f69fe",
+      "install_summary.json": "309499d62d277ac7a1e995cec174051f2bd4093b1032ca093b9ae85cfe3015cc"
+    },
+    "active_ids": [
+      "CAFE-01",
+      "CAFE-02",
+      "CAFE-03",
+      "CAFE-04",
+      "CAFE-05",
+      "CAFE-06",
+      "CAFE-07",
+      "CAFE-08",
+      "CAFE-09",
+      "CAFE-10",
+      "CAFE-11",
+      "CAFE-12",
+      "CAFE-13",
+      "CAFE-14",
+      "CAFE-15",
+      "CAFE-16",
+      "CAFE-17",
+      "CAFE-18"
+    ],
+    "held_ids": [
+      "CAFE-19",
+      "CAFE-20",
+      "CAFE-21",
+      "CAFE-22",
+      "CAFE-23",
+      "CAFE-24",
+      "CAFE-25",
+      "CAFE-26",
+      "CAFE-27",
+      "CAFE-28",
+      "CAFE-29"
+    ],
+    "counts": {
+      "active": 18,
+      "hold": 11,
+      "total": 29
+    },
+    "simulation": {
+      "published_count": 18,
+      "published_order": [
+        "CAFE-01",
+        "CAFE-02",
+        "CAFE-03",
+        "CAFE-04",
+        "CAFE-05",
+        "CAFE-06",
+        "CAFE-07",
+        "CAFE-08",
+        "CAFE-09",
+        "CAFE-10",
+        "CAFE-11",
+        "CAFE-12",
+        "CAFE-13",
+        "CAFE-14",
+        "CAFE-15",
+        "CAFE-16",
+        "CAFE-17",
+        "CAFE-18"
+      ],
+      "active_order": [
+        "CAFE-01",
+        "CAFE-02",
+        "CAFE-03",
+        "CAFE-04",
+        "CAFE-05",
+        "CAFE-06",
+        "CAFE-07",
+        "CAFE-08",
+        "CAFE-09",
+        "CAFE-10",
+        "CAFE-11",
+        "CAFE-12",
+        "CAFE-13",
+        "CAFE-14",
+        "CAFE-15",
+        "CAFE-16",
+        "CAFE-17",
+        "CAFE-18"
+      ],
+      "held_skipped": [
+        "CAFE-19",
+        "CAFE-20",
+        "CAFE-21",
+        "CAFE-22",
+        "CAFE-23",
+        "CAFE-24",
+        "CAFE-25",
+        "CAFE-26",
+        "CAFE-27",
+        "CAFE-28",
+        "CAFE-29"
+      ],
+      "same_order": true,
+      "skip_reasons": [
+        [
+          "2026-12-30T09:30:00+09:00",
+          "AFTER_WAIT",
+          "CAFE-01",
+          "2026-12-31T09:30:00+09:00"
+        ],
+        [
+          "2026-12-30T14:00:00+09:00",
+          "AFTER_WAIT",
+          "CAFE-01",
+          "2026-12-31T09:30:00+09:00"
+        ],
+        [
+          "2026-12-30T18:30:00+09:00",
+          "AFTER_WAIT",
+          "CAFE-01",
+          "2026-12-31T09:30:00+09:00"
+        ],
+        [
+          "2027-01-06T09:30:00+09:00",
+          "QUEUE_EMPTY"
+        ]
+      ],
+      "slot_log_tail": [
+        [
+          "2027-01-03T18:30:00+09:00",
+          "PUBLISHED",
+          "CAFE-12",
+          "savejeongins",
+          6
+        ],
+        [
+          "2027-01-04T09:30:00+09:00",
+          "PUBLISHED",
+          "CAFE-13",
+          "savejeongins",
+          6
+        ],
+        [
+          "2027-01-04T14:00:00+09:00",
+          "PUBLISHED",
+          "CAFE-14",
+          "savejeongins",
+          6
+        ],
+        [
+          "2027-01-04T18:30:00+09:00",
+          "PUBLISHED",
+          "CAFE-15",
+          "savejeongins",
+          6
+        ],
+        [
+          "2027-01-05T09:30:00+09:00",
+          "PUBLISHED",
+          "CAFE-16",
+          "savejeongins",
+          6
+        ],
+        [
+          "2027-01-05T14:00:00+09:00",
+          "PUBLISHED",
+          "CAFE-17",
+          "savejeongins",
+          6
+        ],
+        [
+          "2027-01-05T18:30:00+09:00",
+          "PUBLISHED",
+          "CAFE-18",
+          "savejeongins",
+          6
+        ],
+        [
+          "2027-01-06T09:30:00+09:00",
+          "QUEUE_EMPTY"
+        ]
+      ]
+    },
+    "simulation_gap_block_after_1min": true,
+    "simulation_gap_pass_after_270min": true,
+    "stop_file_logic_ok": true,
+    "package_files": [
+      "README.md",
+      "__pycache__",
+      "build_queue.py",
+      "cafe_queue.json",
+      "gen_docs.py",
+      "install_summary.json",
+      "probe.py",
+      "publish_cafe_official.ps1",
+      "qc_report.json",
+      "setup_cafe_official.ps1",
+      "verification_report.json",
+      "verify_queue.py",
+      "write_ps1.py",
+      "write_setup_ps1.py"
+    ]
+  },
+  "findings": [
+    {
+      "type": "duplicate_subject",
+      "detail": {
+        "주택화재보험, 내 집 보상과 옆집 배상은 따로 봅니다": [
+          "CAFE-09",
+          "CAFE-20"
+        ]
+      },
+      "note": "12-26 원본과 12-27 재작성본이 같은 제목으로 둘 다 큐에 있음 — CAFE-20(12-26판)은 hold=true(보류), CAFE-09(12-27판)만 활성"
+    },
+    {
+      "type": "legacy_blog_style",
+      "ids": [
+        "CAFE-19",
+        "CAFE-20",
+        "CAFE-21",
+        "CAFE-22",
+        "CAFE-23",
+        "CAFE-24",
+        "CAFE-25",
+        "CAFE-26",
+        "CAFE-27",
+        "CAFE-28",
+        "CAFE-29"
+      ],
+      "note": "12-26 작성 구형 블로그형(마무리 질문·댓글 유도 포함) 11편 — 원영님 확정 \"뉴스 브리핑형 고정 4칸만\" 기준에 따라 hold=true(자동 발행 보류) 적용"
+    }
+  ],
+  "errors": [],
+  "ok": true
+}
