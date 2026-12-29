@@ -2,7 +2,7 @@
   "schema": "naver-cafe-official-publisher-install-summary/v1",
   "package": "naver-cafe-official-publisher",
   "version": "1.0.0",
-  "generated_at_kst": "2026-12-29T13:53:37+09:00",
+  "generated_at_kst": "2026-12-29T13:55:03+09:00",
   "note": "원영님 PC 전용 패키지 요약 — 토큰·Client ID·Secret 값은 포함하지 않음",
   "raw_base_url": "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-official-publisher",
   "repo_url": "https://github.com/savejeongpick-boop/content-studio/tree/main/naver-cafe-official-publisher",
@@ -13,12 +13,12 @@
     {
       "name": "publish_cafe_official.ps1",
       "role": "발행기 본체 (PowerShell 5.1)",
-      "bytes": 25594
+      "bytes": 26160
     },
     {
       "name": "setup_cafe_official.ps1",
       "role": "PC 1줄 설치 스크립트",
-      "bytes": 9270
+      "bytes": 9429
     },
     {
       "name": "cafe_queue.json",
@@ -40,8 +40,8 @@
     }
   ],
   "file_hashes_sha256": {
-    "publish_cafe_official.ps1": "36732819ed54f9540fc557666a85de1b3d0d2f243e62019fe1c38f0a3022336e",
-    "setup_cafe_official.ps1": "02c8e3018114776150a27e87939d6a889eeb31d1a75243d5e8fdb79516659b15",
+    "publish_cafe_official.ps1": "cd8353b23198ae51ac135ca996698c4e931f2ae09b9f622e84a3469af936ad15",
+    "setup_cafe_official.ps1": "3a9ebbdef2249e8a03f582dc8a3e8afdc2e0ccab3f545e5a8f8b4aff7d9bcd6e",
     "cafe_queue.json": "9d320b449d1db8eefdf50cd6c7bf4052cabd843e336dfc373612317765b7b2ec",
     "README.md": "d6ee91f3ee6169bdca0c1c75e32af0c77a4e1ae8a8cd0cd53eb8371b2d0f69fe"
   },
