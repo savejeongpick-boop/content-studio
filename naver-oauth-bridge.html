@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Naver OAuth bridge (temporary)</title>
+<meta name="robots" content="noindex,nofollow">
+</head>
+<body>
+<h3>Temporary Naver OAuth bridge</h3>
+<p>This page only forwards to nid.naver.com/oauth2.0/authorize. It stores nothing.</p>
+<form id="f" method="get" action="https://nid.naver.com/oauth2.0/authorize">
+  <p><label>client_id <input id="cid" name="client_id" type="text" autocomplete="off" size="34"></label></p>
+  <p><label>redirect_uri <input id="ru" name="redirect_uri" type="text" size="40" value="http://127.0.0.1/naver-callback"></label></p>
+  <p><label>state <input id="st" name="state" type="text" size="40"></label></p>
+  <input type="hidden" name="response_type" value="code">
+  <p><button type="submit" id="go">Continue to Naver</button></p>
+</form>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  if (q.get('state')) document.getElementById('st').value = q.get('state');
+  if (q.get('redirect_uri')) document.getElementById('ru').value = q.get('redirect_uri');
+})();
+</script>
+</body>
+</html>
