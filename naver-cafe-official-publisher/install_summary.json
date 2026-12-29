@@ -1,0 +1,149 @@
+{
+  "schema": "naver-cafe-official-publisher-install-summary/v1",
+  "package": "naver-cafe-official-publisher",
+  "version": "1.0.0",
+  "generated_at_kst": "2026-12-29T13:53:37+09:00",
+  "note": "원영님 PC 전용 패키지 요약 — 토큰·Client ID·Secret 값은 포함하지 않음",
+  "raw_base_url": "https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-official-publisher",
+  "repo_url": "https://github.com/savejeongpick-boop/content-studio/tree/main/naver-cafe-official-publisher",
+  "drive_folder": "자동화/pickle-test/cafe-official-publisher",
+  "install_dir_default": "C:\\naver-cafe-official",
+  "oauth_dir": "C:\\naver-oauth",
+  "files": [
+    {
+      "name": "publish_cafe_official.ps1",
+      "role": "발행기 본체 (PowerShell 5.1)",
+      "bytes": 25594
+    },
+    {
+      "name": "setup_cafe_official.ps1",
+      "role": "PC 1줄 설치 스크립트",
+      "bytes": 9270
+    },
+    {
+      "name": "cafe_queue.json",
+      "role": "발행 큐 29편",
+      "bytes": 127322
+    },
+    {
+      "name": "README.md",
+      "role": "설명서",
+      "bytes": 18937
+    },
+    {
+      "name": "install_summary.json",
+      "role": "이 요약 파일"
+    },
+    {
+      "name": "verification_report.json",
+      "role": "검증 결과 (downloads/Drive에만, 설치 폴더에는 없어도 됨)"
+    }
+  ],
+  "file_hashes_sha256": {
+    "publish_cafe_official.ps1": "36732819ed54f9540fc557666a85de1b3d0d2f243e62019fe1c38f0a3022336e",
+    "setup_cafe_official.ps1": "02c8e3018114776150a27e87939d6a889eeb31d1a75243d5e8fdb79516659b15",
+    "cafe_queue.json": "9d320b449d1db8eefdf50cd6c7bf4052cabd843e336dfc373612317765b7b2ec",
+    "README.md": "d6ee91f3ee6169bdca0c1c75e32af0c77a4e1ae8a8cd0cd53eb8371b2d0f69fe"
+  },
+  "queue": {
+    "path": "cafe_queue.json",
+    "total": 29,
+    "by_cafe": {
+      "moneysidejobnote": 6,
+      "savejeongins": 23
+    },
+    "by_hold": {
+      "active": 18,
+      "hold": 11
+    },
+    "by_content_state": {
+      "final_html": 27,
+      "draft": 2
+    },
+    "by_board": {
+      "moneysidejobnote#07 배당·주식·세금 정리": 4,
+      "moneysidejobnote#06 부업·수익화 기록": 2,
+      "savejeongins#07 생활·건강·병원비 정보": 3,
+      "savejeongins#06 약관·용어 쉽게 읽기": 19,
+      "savejeongins#08 자유 질문방": 1
+    },
+    "all_scheduled_gap_min_ok": true
+  },
+  "api": {
+    "endpoint": "POST https://openapi.naver.com/v1/cafe/{clubid}/menu/{menuid}/articles",
+    "encoding": "multipart/form-data · subject/content = MS949 bytes · openyn = true",
+    "openyn": true,
+    "one_article_per_run": true,
+    "fields_sent": [
+      "subject",
+      "content",
+      "openyn"
+    ],
+    "token_path": "C:\\naver-oauth\\naver_token.json",
+    "client_credentials_path_optional": "C:\\naver-oauth\\naver_client.json",
+    "state_path": "C:\\naver-oauth\\state.json",
+    "stop_path": "C:\\naver-oauth\\STOP",
+    "log_dir": "C:\\naver-cafe-official\\logs"
+  },
+  "safety": {
+    "min_gap_minutes": 270,
+    "max_posts_per_run": 1,
+    "duplicate_guard": "state.json published_ids",
+    "uncertain_guard": "state.json uncertain_ids (응답 없음 시 건너뜀)",
+    "publish_after_gate": true,
+    "stop_file": "C:\\naver-oauth\\STOP",
+    "hold_flag": "cafe_queue.json 항목의 \"hold\": true 이면 건너뜀 (기본 보류 11편 CAFE-19~29, 활성 18편 CAFE-01~18)",
+    "active_count": 18,
+    "hold_count": 11,
+    "extra_cost_krw": 0,
+    "browser_automation": 0
+  },
+  "schedule": {
+    "task_name": "NaverCafeOfficialAuto",
+    "triggers_kst": [
+      "09:30",
+      "14:00",
+      "18:30"
+    ],
+    "trigger_gap_minutes": [
+      270,
+      270,
+      900
+    ],
+    "first_publish_after_kst": "2026-12-31T09:30:00+09:00",
+    "last_active_publish_after_kst": "2027-01-05T18:30:00+09:00",
+    "last_queue_publish_after_kst": "2027-01-09T14:00:00+09:00"
+  },
+  "commands": {
+    "install_1line": "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; iwr -UseBasicParsing \"https://raw.githubusercontent.com/savejeongpick-boop/content-studio/main/naver-cafe-official-publisher/setup_cafe_official.ps1\" -OutFile \"$env:TEMP\\setup_cafe_official.ps1\"; powershell -ExecutionPolicy Bypass -File \"$env:TEMP\\setup_cafe_official.ps1\"",
+    "dry_run": "powershell -ExecutionPolicy Bypass -File C:\\naver-cafe-official\\publish_cafe_official.ps1 -DryRun",
+    "publish_once": "powershell -ExecutionPolicy Bypass -File C:\\naver-cafe-official\\publish_cafe_official.ps1",
+    "install_task": "powershell -ExecutionPolicy Bypass -File C:\\naver-cafe-official\\publish_cafe_official.ps1 -InstallTask",
+    "uninstall_task": "powershell -ExecutionPolicy Bypass -File C:\\naver-cafe-official\\publish_cafe_official.ps1 -UninstallTask",
+    "stop": "New-Item -ItemType File -Path C:\\naver-oauth\\STOP -Force",
+    "resume": "Remove-Item C:\\naver-oauth\\STOP"
+  },
+  "exit_codes": {
+    "0": "정상 (발행 완료 / 할 일 없음 / 간격 대기 / 예정 시각 대기 / STOP)",
+    "2": "토큰 파일 없음·읽기 불가",
+    "3": "토큰 만료·무효 (갱신 실패 포함)",
+    "4": "MS949로 표현할 수 없는 문자",
+    "5": "API 발행 실패 (응답 받음)",
+    "6": "응답 없음 (결과 불확실 → uncertain_ids 기록 후 건너뜀)",
+    "7": "발행 성공 후 state.json 저장 실패",
+    "10": "큐 파일 없음",
+    "11": "작업 스케줄러 등록 실패"
+  },
+  "qc_summary": {
+    "ok": true,
+    "errors": [],
+    "findings": [
+      "duplicate_subject",
+      "legacy_blog_style"
+    ],
+    "ms949_roundtrip_fail": [],
+    "금소법_금지어_hits": {},
+    "mapping_bad": [],
+    "secret_hits": []
+  }
+}
